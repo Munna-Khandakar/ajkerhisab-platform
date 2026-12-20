@@ -1,0 +1,4 @@
+{
+  "extends": "@ajkerhisab/config/typescript/library.json",
+  "include": ["src"]
+}

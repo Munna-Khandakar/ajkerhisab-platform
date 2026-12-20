@@ -1,0 +1,148 @@
+# AjkerHisab — Feature Matrix
+
+> Last updated: 2026-12-20 (Phase 0/1).
+> Statuses: **Not started** · **In progress** · **Implemented** · **Tested** · **Ready for production** · **Coming Soon**
+> Definition: _Implemented_ = business logic + persistence + authorization + UI states. _Tested_ = Implemented + passing unit/integration/E2E tests as relevant. A rendering UI alone is never _Implemented_.
+> Update this file in the same change that moves a feature's status.
+
+## Engineering foundation (Phase 1)
+
+| Item                                                                  | Status      | Notes                                                                       |
+| --------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------- |
+| pnpm + Turborepo monorepo                                             | Tested      | Phase 1                                                                     |
+| Astro marketing scaffold                                              | Tested      | Phase 1                                                                     |
+| Next.js dashboard scaffold                                            | Tested      | Phase 1                                                                     |
+| NestJS API scaffold, health checks                                    | Tested      | Phase 1                                                                     |
+| Shared packages (ui, contracts, db, calculators, money, i18n, config) | Tested      | Phase 1                                                                     |
+| Local Docker Compose infrastructure                                   | Tested      | Phase 1                                                                     |
+| Drizzle migrations and seed workflow                                  | Tested      | Phase 1. Only the `feature_catalog` table.                                  |
+| Environment validation                                                | Tested      | Phase 1                                                                     |
+| Design tokens from prototypes                                         | Tested      | Phase 1                                                                     |
+| Production Dockerfiles                                                | Tested      | Phase 1                                                                     |
+| CI foundation (GitHub Actions)                                        | Implemented | Phase 1. Workflow written; first run happens once the GitHub remote exists. |
+| Dokploy deployment strategy (documented)                              | Implemented | Phase 1. No deployment performed.                                           |
+
+> Phase 1 statuses are set to their final values by the main implementation thread in [PROGRESS.md](../engineering/PROGRESS.md) when Phase 1 completes.
+
+## Platform
+
+| Feature              | Sub-feature                                               | Status      |
+| -------------------- | --------------------------------------------------------- | ----------- |
+| Authentication       | Google sign-in                                            | Not started |
+|                      | Email sign-in                                             | Not started |
+|                      | Sessions, session list and revocation                     | Not started |
+|                      | Account linking                                           | Not started |
+|                      | Data export                                               | Not started |
+|                      | Account deletion                                          | Not started |
+| Onboarding           | 4-step flow and personalization                           | Not started |
+| Workspaces           | Personal workspace, membership, roles, permissions        | Not started |
+| Feature availability | Catalog, enforcement, Explore Features, Notify me         | Not started |
+| App shell            | Nested navigation, search, theme, language, notifications | Not started |
+| Activity / audit log | —                                                         | Not started |
+| Settings             | Profile, preferences, data                                | Not started |
+
+## Personal Finance
+
+| Feature        | Sub-feature                                                   | Status      |
+| -------------- | ------------------------------------------------------------- | ----------- |
+| Ledger         | Double-entry journal, balances, idempotency                   | Not started |
+| Dashboard      | KPIs                                                          | Not started |
+|                | Widgets and customization                                     | Not started |
+|                | Getting-started checklist, empty states                       | Not started |
+|                | Rule-based insights                                           | Not started |
+| Accounts       | Types: cash, bank, bKash, Nagad, Rocket, card, savings, other | Not started |
+|                | Opening balances                                              | Not started |
+|                | Groups                                                        | Not started |
+|                | Details, history, balance history                             | Not started |
+|                | Archive                                                       | Not started |
+|                | Reconcile (statement comparison)                              | Not started |
+| Transactions   | Income and expense                                            | Not started |
+|                | Transfers                                                     | Not started |
+|                | Card payments                                                 | Not started |
+|                | Splits                                                        | Not started |
+|                | Refunds                                                       | Not started |
+|                | Reversals                                                     | Not started |
+|                | Search and filters                                            | Not started |
+|                | CSV export                                                    | Not started |
+|                | CSV import (preview, duplicates)                              | Not started |
+| Organization   | Categories and subcategories                                  | Not started |
+|                | Payees                                                        | Not started |
+|                | Tags                                                          | Not started |
+| Budgets        | Monthly and category budgets, progress, history               | Not started |
+| Savings goals  | Goals, allocations, estimates, lifecycle                      | Not started |
+| Bills          | Bills and subscriptions, partial payments, reminders          | Not started |
+| Recurring      | Templates, anchored recurrence, safe generation               | Not started |
+| Debt & lending | Borrowed and lent, repayments, interest, settlement           | Not started |
+| Reports        | Income vs expenses, cash flow                                 | Not started |
+|                | Spending by category                                          | Not started |
+|                | Balances and net worth                                        | Not started |
+|                | Budget, savings and debt summaries                            | Not started |
+|                | Export                                                        | Not started |
+
+## Calculators and localization
+
+| Feature      | Sub-feature                                        | Status      |
+| ------------ | -------------------------------------------------- | ----------- |
+| Calculators  | Savings (public and app)                           | Not started |
+|              | Loan (public and app)                              | Not started |
+|              | Income tax: public manual                          | Not started |
+|              | Income tax: workspace-linked estimate and forecast | Not started |
+|              | Tax rule verification against official source      | Not started |
+|              | Tax savings goal                                   | Not started |
+| Localization | Bangla and English UI                              | Not started |
+|              | Bangla digit input, BDT formatting                 | Not started |
+|              | Asia/Dhaka dates, July–June income year            | Not started |
+
+## AI Connect (MCP)
+
+| Feature                               | Sub-feature                                            | Status      |
+| ------------------------------------- | ------------------------------------------------------ | ----------- |
+| Compatibility spike                   | ChatGPT, Claude, other clients                         | Not started |
+| MCP transport and OAuth authorization | —                                                      | Not started |
+| Read tools                            | accounts, transactions, summary, budgets, goals, bills | Not started |
+| Draft tools                           | create, status, cancel                                 | Not started |
+| Approvals                             | review, approve, reject                                | Not started |
+| Connected applications                | list, details, last use, expiry                        | Not started |
+| Revocation                            | —                                                      | Not started |
+| Activity audit                        | —                                                      | Not started |
+| Tool explorer                         | —                                                      | Not started |
+| Rate limiting                         | —                                                      | Not started |
+
+## Marketing site
+
+| Feature                           | Status      |
+| --------------------------------- | ----------- |
+| Landing page (prototype sections) | Not started |
+| Public calculators (islands)      | Not started |
+| Coming Soon section               | Not started |
+| FAQ                               | Not started |
+| Privacy policy and terms          | Not started |
+| SEO, metadata, sitemap            | Not started |
+
+## Operations
+
+| Feature                                      | Status      |
+| -------------------------------------------- | ----------- |
+| Staging environment                          | Not started |
+| Production environment                       | Not started |
+| Automated encrypted off-site backups         | Not started |
+| Restore procedure validated                  | Not started |
+| Monitoring, error reporting, structured logs | Not started |
+
+## Future features (locked in Explore Features)
+
+| Catalog key (app prototype) | Feature                | Category       | Marketing group       | Status      |
+| --------------------------- | ---------------------- | -------------- | --------------------- | ----------- |
+| `sharing`                   | Family & Collaboration | Shared finance | Family Finance        | Coming Soon |
+| `automations`               | Automations            | Intelligence   | Automations           | Coming Soon |
+| `invoices`                  | Invoicing              | Business       | Freelance & Invoicing | Coming Soon |
+| `inventory`                 | Inventory              | Business       | Business & POS        | Coming Soon |
+| `purchases`                 | Purchasing             | Business       | Business & POS        | Coming Soon |
+| `pos`                       | Point of Sale          | Business       | Business & POS        | Coming Soon |
+| `restaurant`                | Restaurant             | Industry       | Mess & Restaurant     | Coming Soon |
+| `property`                  | Property management    | Industry       | Property Management   | Coming Soon |
+| `projects`                  | Projects & freelance   | Business       | Freelance & Invoicing | Coming Soon |
+| `mess`                      | Mess management        | Shared finance | Mess & Restaurant     | Coming Soon |
+| `connections`               | Connected workspaces   | Shared finance | Automations           | Coming Soon |
+
+Business Finance (named in the master instructions) has no separate catalog entry in the prototype. It's covered by the Business-category features. See open question Q-09 in [IMPLEMENTATION-PLAN.md](../engineering/IMPLEMENTATION-PLAN.md).

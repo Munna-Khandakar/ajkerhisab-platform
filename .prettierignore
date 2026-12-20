@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+design/
+**/dist/
+**/.next/
+**/.astro/
+**/migrations/meta/
+**/next-env.d.ts
+**/playwright-report/
+**/test-results/

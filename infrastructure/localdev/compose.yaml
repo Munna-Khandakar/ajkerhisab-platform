@@ -1,0 +1,70 @@
+# AjkerHisab local development infrastructure.
+# Application servers run on the host (pnpm dev) for hot reload; only dependencies run here.
+# Every port binds to 127.0.0.1 so nothing is exposed on your network.
+#
+#   pnpm dev:infra                      # postgres + mailpit
+#   COMPOSE_PROFILES=cache pnpm dev:infra   # + redis
+#   COMPOSE_PROFILES=tools pnpm dev:infra   # + adminer
+name: ajkerhisab-localdev
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ajkerhisab}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ajkerhisab}
+      POSTGRES_DB: ${POSTGRES_DB:-ajkerhisab}
+      TZ: UTC
+    ports:
+      - 127.0.0.1:${POSTGRES_PORT:-5432}:5432
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${MAILPIT_WEB_PORT:-8025}:8025
+      - 127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    healthcheck:
+      test: [CMD, /mailpit, readyz]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.6.10-alpine
+    profiles: [cache]
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${REDIS_PORT:-6379}:6379
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  adminer:
+    image: adminer:6.3.2-standalone
+    profiles: [tools]
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${ADMINER_PORT:-8080}:8080
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

@@ -1,0 +1,40 @@
+{
+  "name": "@ajkerhisab/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AjkerHisab web application (Next.js App Router) — app.ajkerhisab.com.",
+  "scripts": {
+    "dev": "next dev --port ${WEB_PORT:-3001}",
+    "build": "next build",
+    "start": "next start --port ${WEB_PORT:-3001}",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@ajkerhisab/contracts": "workspace:*",
+    "@ajkerhisab/i18n": "workspace:*",
+    "@ajkerhisab/money": "workspace:*",
+    "@ajkerhisab/ui": "workspace:*",
+    "next": "16.5.3",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "server-only": "0.0.1",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ajkerhisab/config": "workspace:*",
+    "@playwright/test": "catalog:",
+    "@tailwindcss/turbopack": "4.3.5",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

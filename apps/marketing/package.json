@@ -1,0 +1,39 @@
+{
+  "name": "@ajkerhisab/marketing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AjkerHisab public website (Astro, static output) — www.ajkerhisab.com.",
+  "scripts": {
+    "dev": "astro dev --port ${MARKETING_PORT:-3000}",
+    "build": "astro build",
+    "preview": "astro preview --port ${MARKETING_PORT:-3000}",
+    "typecheck": "astro check",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@ajkerhisab/calculators": "workspace:*",
+    "@ajkerhisab/i18n": "workspace:*",
+    "@ajkerhisab/money": "workspace:*",
+    "@ajkerhisab/ui": "workspace:*",
+    "@astrojs/react": "7.1.10",
+    "@astrojs/sitemap": "3.7.8",
+    "astro": "7.5.2",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@ajkerhisab/config": "workspace:*",
+    "@astrojs/check": "0.9.12",
+    "@playwright/test": "catalog:",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "eslint": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

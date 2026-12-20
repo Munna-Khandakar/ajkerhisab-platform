@@ -1,0 +1,134 @@
+/*
+ * Tailwind CSS v4 theme for AjkerHisab. Import after `@import "tailwindcss";`:
+ *
+ *   @import "tailwindcss";
+ *   @import "@ajkerhisab/ui/theme.css";
+ *   @source "<path-to>/packages/ui/src";
+ */
+@import './tokens.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* shadcn/ui semantic tokens, mapped onto the AjkerHisab palette. */
+:root,
+[data-theme='dark'] {
+  --background: var(--ah-canvas);
+  --foreground: var(--ah-ink);
+  --card: var(--ah-glass);
+  --card-foreground: var(--ah-ink);
+  --popover: var(--ah-glass-strong);
+  --popover-foreground: var(--ah-ink);
+  --primary: var(--ah-button);
+  --primary-foreground: var(--ah-button-fg);
+  --secondary: var(--ah-control-bg);
+  --secondary-foreground: var(--ah-ink);
+  --muted: var(--ah-neutral-soft);
+  --muted-foreground: var(--ah-muted);
+  --accent: var(--ah-accent-soft);
+  --accent-foreground: var(--ah-green);
+  --destructive: var(--ah-danger);
+  --border: var(--ah-border);
+  --input: var(--ah-control-border);
+  --ring: var(--ah-focus);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-forest: var(--ah-forest);
+  --color-emerald: var(--ah-emerald);
+  --color-brand: var(--ah-green);
+  --color-lime: var(--ah-lime);
+  --color-glass: var(--ah-glass);
+  --color-glass-strong: var(--ah-glass-strong);
+  --color-glass-stroke: var(--ah-glass-stroke);
+  --color-control: var(--ah-control-bg);
+  --color-control-border: var(--ah-control-border);
+  --color-line: var(--ah-line);
+  --color-subtle: var(--ah-subtle);
+  --color-success: var(--ah-success);
+  --color-warning: var(--ah-warning);
+  --color-danger: var(--ah-danger);
+  --color-chart-1: var(--ah-chart-1);
+  --color-chart-2: var(--ah-chart-2);
+
+  --radius-sm: var(--ah-radius-sm);
+  --radius-md: var(--ah-radius-md);
+  --radius-lg: var(--ah-radius-lg);
+  --radius-xl: var(--ah-radius-xl);
+
+  --shadow-glass: var(--ah-glass-shadow);
+
+  --font-sans: var(--ah-font-sans);
+  --font-bangla: var(--ah-font-bangla);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  html:lang(bn) {
+    --ah-font-sans: var(--ah-font-bangla);
+  }
+
+  body {
+    min-height: 100dvh;
+    color: var(--ah-ink);
+    font-family: var(--ah-font-sans);
+    letter-spacing: -0.13px;
+    line-height: 1.48;
+    background:
+      radial-gradient(ellipse at 88% -15%, var(--ah-canvas-halo-1) 0%, transparent 48%),
+      radial-gradient(ellipse at -8% 60%, var(--ah-canvas-halo-3) 0%, transparent 58%),
+      radial-gradient(ellipse at 72% 110%, var(--ah-canvas-halo-2) 0%, transparent 50%),
+      var(--ah-canvas);
+    background-attachment: fixed;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ah-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility glass {
+  background: var(--ah-glass);
+  border: 1px solid var(--ah-glass-stroke);
+  box-shadow: var(--ah-glass-shadow);
+  backdrop-filter: var(--ah-blur);
+  -webkit-backdrop-filter: var(--ah-blur);
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

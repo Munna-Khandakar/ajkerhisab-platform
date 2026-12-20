@@ -1,0 +1,4 @@
+{
+  "extends": "@ajkerhisab/config/typescript/react-library.json",
+  "include": ["src"]
+}

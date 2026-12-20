@@ -1,0 +1,35 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Fail fast when the local Node.js version does not match `engines`.
+engineStrict: true
+
+# Only these dependencies may run install scripts.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+  '@nestjs/core': false
+  # Usage telemetry from swagger-ui-dist; never needed.
+  '@scarf/scarf': false
+
+# Single source of truth for shared dependency versions (pinned).
+catalog:
+  '@types/node': 26.6.12
+  '@types/react': 19.3.4
+  '@types/react-dom': 19.3.0
+  '@playwright/test': 1.66.1
+  eslint: 10.17.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  tailwindcss: 4.3.5
+  tsx: 4.23.16
+  typescript: 6.0.3
+  vitest: 5.1.2
+  zod: 4.6.7
+
+# eslint-config-next 16 bundles plugins (import, jsx-a11y, react) whose peer ranges stop at
+# ESLint 9; create-next-app 16.5 itself pairs it with ESLint 10. Revisit when they update.
+overrides:
+  'eslint:peer': '^10.0.0'

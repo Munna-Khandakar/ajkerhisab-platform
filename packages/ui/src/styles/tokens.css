@@ -1,0 +1,113 @@
+/*
+ * AjkerHisab design tokens.
+ * Source of truth: design/prototypes/dashboard/assets/glass.css (light "green glass") and
+ * connect.css (near-black "charcoal glass" dark theme). See docs/engineering/DESIGN-SYSTEM.md.
+ * Theme is selected with <html data-theme="light|dark">.
+ */
+:root {
+  color-scheme: light;
+
+  /* Brand palette */
+  --ah-forest: #123b2f;
+  --ah-forest-2: #1b4a3a;
+  --ah-emerald: #14815b;
+  --ah-green: #106b4a;
+  --ah-lime: #c5f175;
+
+  /* Canvas (page background with soft halos) */
+  --ah-canvas: #edf4ee;
+  --ah-canvas-halo-1: #c9e4d0;
+  --ah-canvas-halo-2: #e9ead8;
+  --ah-canvas-halo-3: #d7e8e5;
+
+  /* Glass surfaces */
+  --ah-glass: rgb(255 255 255 / 0.72);
+  --ah-glass-strong: rgb(255 255 255 / 0.88);
+  --ah-glass-stroke: rgb(255 255 255 / 0.9);
+  --ah-glass-shadow: 0 16px 45px rgb(26 62 43 / 0.065), 0 2px 5px rgb(39 70 50 / 0.025);
+  --ah-blur: blur(22px) saturate(120%);
+
+  /* Text */
+  --ah-ink: #20322a;
+  --ah-muted: #5d7065;
+  --ah-subtle: #71867a;
+  --ah-nav-ink: #486156;
+
+  /* Controls and lines */
+  --ah-control-bg: rgb(255 255 255 / 0.82);
+  --ah-control-border: rgb(105 142 114 / 0.19);
+  --ah-border: #dce7de;
+  --ah-line: rgb(98 129 105 / 0.15);
+  --ah-accent-soft: #dcebe0;
+  --ah-neutral-soft: #edf3ee;
+  --ah-table-head: rgb(233 242 235 / 0.8);
+
+  /* Actions and status */
+  --ah-button: #123b2f;
+  --ah-button-fg: #ffffff;
+  --ah-success: #127652;
+  --ah-danger: #b14a4a;
+  --ah-warning: #985711;
+  --ah-focus: #89ba9b;
+
+  /* Charts */
+  --ah-chart-grid: #dce8dd;
+  --ah-chart-1: #258663;
+  --ah-chart-2: #a9cda2;
+
+  /* Shape and type */
+  --ah-radius-sm: 10px;
+  --ah-radius-md: 14px;
+  --ah-radius-lg: 18px;
+  --ah-radius-xl: 25px;
+  --ah-font-sans:
+    Manrope, Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --ah-font-bangla:
+    'Noto Sans Bengali', 'Hind Siliguri', 'Nirmala UI', Vrinda, system-ui, sans-serif;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ah-forest: #101318;
+  --ah-forest-2: #1d2128;
+  --ah-emerald: #70d4a8;
+  --ah-green: #8adab7;
+  --ah-lime: #c5f175;
+
+  /* Near-black canvas — deliberately not green (see design principles). */
+  --ah-canvas: #0c0e11;
+  --ah-canvas-halo-1: #20242e;
+  --ah-canvas-halo-2: #181b23;
+  --ah-canvas-halo-3: #111419;
+
+  --ah-glass: rgb(24 27 33 / 0.86);
+  --ah-glass-strong: rgb(28 31 38 / 0.96);
+  --ah-glass-stroke: rgb(206 216 233 / 0.12);
+  --ah-glass-shadow: 0 14px 42px rgb(0 0 0 / 0.32), 0 2px 6px rgb(0 0 0 / 0.18);
+  --ah-blur: blur(20px) saturate(108%);
+
+  --ah-ink: #eef0f3;
+  --ah-muted: #adb1bc;
+  --ah-subtle: #949aa6;
+  --ah-nav-ink: #bcc1ca;
+
+  --ah-control-bg: rgb(31 35 42 / 0.97);
+  --ah-control-border: rgb(205 215 233 / 0.17);
+  --ah-border: #333943;
+  --ah-line: rgb(202 211 226 / 0.11);
+  --ah-accent-soft: #26332f;
+  --ah-neutral-soft: #252930;
+  --ah-table-head: rgb(32 36 43 / 0.96);
+
+  --ah-button: #a4e9c5;
+  --ah-button-fg: #14241d;
+  --ah-success: #82dab3;
+  --ah-danger: #f3a3a8;
+  --ah-warning: #f0c28c;
+  --ah-focus: #70d4a8;
+
+  --ah-chart-grid: #343942;
+  --ah-chart-1: #72cba4;
+  --ah-chart-2: #758094;
+}

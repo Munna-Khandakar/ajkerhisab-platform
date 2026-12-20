@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: 1
+  NEXT_TELEMETRY_DISABLED: 1
+  ASTRO_TELEMETRY_DISABLED: 1
+
+jobs:
+  verify:
+    name: Lint, typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # version from package.json "packageManager"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - name: Dokploy watch paths match workspace dependencies
+        run: node infrastructure/docker/watch-paths.mjs --check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  integration:
+    name: Integration tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: ajkerhisab
+          POSTGRES_PASSWORD: ajkerhisab
+          POSTGRES_DB: ajkerhisab_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ajkerhisab" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      # CI-only throwaway database. Never use production credentials in CI.
+      DATABASE_URL: postgres://ajkerhisab:ajkerhisab@127.0.0.1:5432/ajkerhisab_test
+      TEST_DATABASE_URL: postgres://ajkerhisab:ajkerhisab@127.0.0.1:5432/ajkerhisab_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migrations apply cleanly from scratch
+        run: pnpm db:migrate
+      - name: Schema and migrations are in sync
+        run: |
+          pnpm db:generate --name ci_drift_check
+          git diff --exit-code --stat packages/db/migrations || (echo "::error::Schema changed without a committed migration. Run pnpm db:generate." && exit 1)
+          test -z "$(git ls-files --others --exclude-standard packages/db/migrations)" || (echo "::error::Uncommitted migration generated. Run pnpm db:generate." && exit 1)
+      - run: pnpm test:integration
+
+  e2e:
+    name: End-to-end tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ajkerhisab/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: apps/*/playwright-report
+          retention-days: 7
+
+  security:
+    name: Dependency and security checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level high
+      - name: Review new dependencies
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v3
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+  docker:
+    name: Docker image (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [marketing, web, api]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build (not pushed — Dokploy builds and deploys)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: infrastructure/docker/${{ matrix.app }}.Dockerfile
+          push: false
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
