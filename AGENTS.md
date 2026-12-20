@@ -22,7 +22,8 @@ Docs: `docs/product` (PRD, requirements, feature matrix), `docs/architecture`,
   domain services. Organize code by domain under `src/modules/<domain>`. No microservices.
 - `apps/web` (Next.js 16 App Router) is UI and BFF only. No business rules, no DB access. Never
   cache authenticated financial data in a shared cache (Cache Components are on, so caching is
-  opt-in; never `"use cache"` user data without per-user keys and review).
+  opt-in; never `"use cache"` user data without per-user keys and review). Browsers reach the
+  API only through the same-origin proxy (`/api/auth/*`, `/api/v1/*`); see ADR-0008.
 - `apps/marketing` (Astro 7, static): public pages and public calculators. No private data, no
   authenticated API calls. React islands only where interaction is needed.
 - Packages (`@ajkerhisab/*`) compile to `dist`. Dependency direction is in ADR-0003. No cycles.
@@ -82,6 +83,11 @@ node infrastructure/docker/watch-paths.mjs   # after changing workspace deps →
   item is not authorization.
 - Every tenant table has `workspace_id`. Queries are tenant-scoped. Add a cross-workspace
   leakage test for every new data endpoint.
+- In the API, every route needs a session unless marked `@Public()`. Workspace routes use
+  `/:workspaceId` with `@UseGuards(WorkspaceGuard)` + `@RequirePermission(...)` (and
+  `FeatureGuard` + `@RequireFeature(...)` for feature-gated routes); take the workspace from
+  `@CurrentWorkspace()`, never from the body. Record important changes with `AuditService`
+  inside the same transaction. Don't re-enable Better Auth endpoints listed in `disabledPaths`.
 - MCP clients get explicit, scoped, revocable grants (separate from Google login). They can
   create **drafts** only and can never approve, post or delete.
 - Never log passwords, tokens, financial notes or unnecessary transaction details. Never commit

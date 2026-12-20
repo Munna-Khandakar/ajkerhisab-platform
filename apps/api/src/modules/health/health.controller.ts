@@ -6,10 +6,12 @@ import type { Response } from 'express';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
 import { DATABASE } from '../database/database.module.js';
+import { Public } from '../../common/decorators.js';
 
 const READINESS_TIMEOUT_MS = 2_000;
 
 @ApiTags('health')
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(

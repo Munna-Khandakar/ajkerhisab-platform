@@ -29,6 +29,21 @@
 - Runtime environment variables go in Dokploy's environment settings, never in images or Git. The authoritative list for each app is its `.env.example`. The API validates its environment at startup and refuses to start if anything is invalid.
 - All images run as non-root, use exec-form `CMD` (SIGTERM reaches Node/Nginx directly) and define `HEALTHCHECK`.
 
+### Runtime configuration added in Phase 2
+
+| App | Variable                                   | Notes                                                                                                                                             |
+| --- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API | `WEB_ORIGIN`                               | `https://app.ajkerhisab.com`. Better Auth's base URL (emailed links, OAuth callbacks) and the trusted origin for cookies and CSRF. Must be https. |
+| API | `BETTER_AUTH_SECRET`                       | ≥ 32 random characters (`openssl rand -base64 32`), different per environment. Rotating it signs everyone out.                                    |
+| API | `SMTP_URL`, `MAIL_FROM`                    | Production email provider (Q-12). The sending domain needs SPF, DKIM and DMARC.                                                                   |
+| API | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. One OAuth client per environment; redirect URI `https://app.ajkerhisab.com/api/auth/callback/google`.                                   |
+| API | `TRUST_PROXY`, `RATE_LIMIT_PER_MINUTE`     | Proxy hops in front of the API (default 1); `/v1` limit per client per minute.                                                                    |
+| API | `CORS_ORIGINS`                             | Extra browser origins only (e.g. the marketing site if it ever calls the API). The web app needs none: it uses the same-origin proxy.             |
+| Web | `API_INTERNAL_URL`                         | The API on the Dokploy network (e.g. `http://ajkerhisab-api:4000`). The browser never sees it.                                                    |
+
+Run **one API replica** until Better Auth's rate-limit storage moves to the database or Redis
+(ADR-0008).
+
 ## Watch paths (independent deployments)
 
 Configure each Dokploy application's **Watch Paths** so a push redeploys only the affected apps.
@@ -59,7 +74,8 @@ settings in the same pull request. CI fails until this file matches. Changes to 
 - They are applied by a **single one-off step per release**, before the new API version starts:
   `node dist/cli/migrate.js` inside the API image (Dokploy pre-deploy command or a one-off
   container with the API's `DATABASE_URL`). The API never migrates on boot, so replicas never race.
-  A PostgreSQL advisory lock also serializes accidental concurrent runs.
+  A PostgreSQL advisory lock also serializes accidental concurrent runs. The same step upserts
+  reference data (the feature catalog), so a new environment never starts with an empty catalog.
 - **Expand → migrate → contract.** Write backward-compatible migrations: add nullable columns or
   new tables, deploy code that writes both, backfill, then remove the old shape in a later release.
   The currently running API version must keep working on the new schema.
@@ -82,10 +98,10 @@ applications to deploy only from the protected `production` branch.
 
 | Area                         | Plan                                                                                                                        |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| HTTPS / proxy                | Dokploy Traefik with Let's Encrypt; HSTS once the domains are stable                                                        |
+| HTTPS / proxy                | Dokploy Traefik with Let's Encrypt. The web app already sends HSTS (production builds); a nonce-based CSP is pending.       |
 | Logging                      | API logs structured JSON to stdout (Nest `ConsoleLogger` with `json: true`). No secrets, tokens or financial notes in logs. |
 | Error reporting / monitoring | Tool to be decided (Q-13); must scrub PII. Use Dokploy resource monitoring for CPU, memory and disk.                        |
-| Rate limiting                | Traefik middleware per host, plus application-level limits on auth and MCP (Phase 2/6)                                      |
+| Rate limiting                | Traefik middleware per host. Application limits exist since Phase 2 (Better Auth + `/v1` throttler); MCP limits in Phase 6. |
 | Backups                      | Scheduled `pg_dump` (Dokploy backups), encrypted and stored off-site (target: Q-06), with tested retention                  |
 | Restore                      | A documented restore drill into staging every release cycle; it must pass before launch                                     |
 | Volumes                      | PostgreSQL data on a persistent volume. App containers are stateless.                                                       |

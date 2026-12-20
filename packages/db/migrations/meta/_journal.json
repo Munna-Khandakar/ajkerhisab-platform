@@ -8,6 +8,20 @@
       "when": 1797770969664,
       "tag": "0000_feature_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797773676909,
+      "tag": "0001_identity_workspaces_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797773677272,
+      "tag": "0002_audit_append_only",
+      "breakpoints": true
     }
   ]
 }

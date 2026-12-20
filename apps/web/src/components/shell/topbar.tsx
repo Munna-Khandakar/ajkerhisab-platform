@@ -1,0 +1,119 @@
+'use client';
+
+import { Menu, Moon, Plus, Search, Sun } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { useSyncExternalStore } from 'react';
+import { Button } from '@ajkerhisab/ui';
+import { findPage, findParent } from '@/lib/navigation';
+import { useSession } from '../app-providers';
+import { useLocale, useT } from '../i18n-provider';
+import { useUpdateProfile } from '../use-preferences';
+
+function subscribeTheme(callback: () => void) {
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  return () => observer.disconnect();
+}
+const getTheme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+export function Topbar({
+  onOpenMenu,
+  onOpenSearch,
+}: {
+  onOpenMenu: () => void;
+  onOpenSearch: () => void;
+}) {
+  const tr = useT();
+  const locale = useLocale();
+  const pathname = usePathname();
+  const { me } = useSession();
+  const update = useUpdateProfile();
+  const theme = useSyncExternalStore(subscribeTheme, getTheme, () => 'light' as const);
+
+  const page = findPage(pathname);
+  const parent = findParent(pathname);
+
+  return (
+    <header className="glass sticky top-0 z-30 flex min-h-16 items-center gap-3 rounded-none border-0 border-b border-line px-4 lg:px-6">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="lg:hidden"
+        onClick={onOpenMenu}
+        aria-label={tr('nav.openMenu')}
+      >
+        <Menu />
+      </Button>
+      <nav aria-label={tr('nav.breadcrumb')} className="min-w-0 flex-1">
+        <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+          <li className="hidden text-muted-foreground sm:block">{tr('nav.personalFinance')}</li>
+          {parent && parent.children?.[0]?.href !== pathname ? (
+            <li className="hidden items-center gap-1.5 text-muted-foreground sm:flex">
+              <span aria-hidden>/</span>
+              {tr(parent.label)}
+            </li>
+          ) : null}
+          <li className="flex min-w-0 items-center gap-1.5">
+            <span aria-hidden className="hidden text-muted-foreground sm:inline">
+              /
+            </span>
+            <strong aria-current="page" className="truncate">
+              {page ? tr(page.label) : tr('nav.dashboard')}
+            </strong>
+          </li>
+        </ol>
+      </nav>
+      <div className="flex items-center gap-1.5">
+        <Button
+          variant="secondary"
+          onClick={onOpenSearch}
+          className="hidden md:inline-flex"
+          aria-keyshortcuts="Meta+K Control+K"
+        >
+          <Search />
+          <span>{tr('search.button')}</span>
+          <kbd className="rounded border border-line px-1.5 text-[10px] text-subtle">⌘ K</kbd>
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onOpenSearch}
+          className="md:hidden"
+          aria-label={tr('search.button')}
+        >
+          <Search />
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          lang={locale === 'bn' ? 'en' : 'bn'}
+          disabled={update.isPending}
+          onClick={() => update.mutate({ locale: locale === 'bn' ? 'en' : 'bn' })}
+          aria-label={`${tr('common.language')}: ${locale === 'bn' ? 'English' : 'বাংলা'}`}
+        >
+          {locale === 'bn' ? 'EN' : 'বাংলা'}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={tr('common.theme.toggle')}
+          aria-pressed={theme === 'dark'}
+          disabled={update.isPending}
+          onClick={() => update.mutate({ theme: theme === 'dark' ? 'light' : 'dark' })}
+        >
+          {theme === 'dark' ? <Sun /> : <Moon />}
+        </Button>
+        <Button
+          variant="primary"
+          disabled
+          title={tr('nav.addTransactionSoon')}
+          className="hidden sm:inline-flex"
+        >
+          <Plus />
+          <span className="hidden xl:inline">{tr('nav.addTransaction')}</span>
+        </Button>
+        <span className="sr-only">{me.user.email}</span>
+      </div>
+    </header>
+  );
+}

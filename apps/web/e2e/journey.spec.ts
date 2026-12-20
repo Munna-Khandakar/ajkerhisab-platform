@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test';
+import { completeOnboarding, navigate, signInWithEmail, uniqueEmail } from './support';
+
+test('new user: sign in, onboard, explore features, review activity and settings, sign out', async ({
+  page,
+}) => {
+  const email = uniqueEmail('journey');
+  await signInWithEmail(page, email);
+  await completeOnboarding(page);
+
+  // Dashboard
+  await expect(page.getByRole('heading', { name: 'Welcome, Rahim' })).toBeVisible();
+  await expect(page.getByText('Getting started')).toBeVisible();
+  await expect(page.getByText('Control my spending')).toBeVisible();
+
+  // Explore Features: AI Connect can be turned on; Coming Soon features take interest.
+  await navigate(page, 'Explore Features');
+  await expect(page).toHaveURL(/\/features$/);
+  const ai = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name: 'AI Connect' }) });
+  await ai.getByRole('button', { name: 'Turn on' }).click();
+  await expect(ai.getByText('On', { exact: true })).toBeVisible();
+  const restaurant = page
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('heading', { name: 'Restaurant' }) });
+  await restaurant.getByRole('button', { name: 'Notify me' }).click();
+  await expect(restaurant.getByText('We’ll let you know')).toBeVisible();
+
+  // An unbuilt Personal Finance page is honest about it.
+  await page.goto('/budgets');
+  await expect(page.getByRole('heading', { name: 'Budgets is being built' })).toBeVisible();
+
+  // Activity log
+  await navigate(page, 'Activity log');
+  await expect(page.getByText('Workspace created')).toBeVisible();
+  await expect(page.getByText('Feature turned on · AI Connect')).toBeVisible();
+
+  // Settings: theme preference applies and persists across reloads
+  await navigate(page, 'Settings');
+  await page.getByRole('combobox', { name: 'Theme' }).selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByText('This device')).toBeVisible();
+
+  // Language switches the whole shell
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('bn');
+  await expect(page.getByRole('heading', { name: 'সেটিংস' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
+
+  // Sign out ends the session
+  await page.getByRole('button', { name: 'সাইন আউট' }).first().click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await page.goto('/settings');
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test('search jumps to a page', async ({ page }) => {
+  await signInWithEmail(page, uniqueEmail('search'));
+  await completeOnboarding(page);
+  await page.getByRole('button', { name: 'Search pages' }).first().click();
+  await page.getByRole('combobox').fill('activ');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/activity$/);
+});
+
+test('account deletion requires the email and signs the user out', async ({ page }) => {
+  const email = uniqueEmail('delete');
+  await signInWithEmail(page, email);
+  await completeOnboarding(page);
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Delete account' }).click();
+  const dialog = page.getByRole('dialog');
+  const confirm = dialog.getByRole('button', { name: 'Delete my account permanently' });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(/Type your email address/).fill(email);
+  await confirm.click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+
+  // Signing in again starts from scratch.
+  await signInWithEmail(page, email);
+  await expect(page).toHaveURL(/\/onboarding$/);
+});

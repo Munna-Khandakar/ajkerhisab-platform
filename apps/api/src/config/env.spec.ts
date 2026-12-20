@@ -1,37 +1,62 @@
 import { parseEnv } from './env.js';
 
-const valid = { DATABASE_URL: 'postgres://u:p@127.0.0.1:5432/db' };
+const valid = {
+  DATABASE_URL: 'postgres://u:p@127.0.0.1:5432/db',
+  BETTER_AUTH_SECRET: 'x'.repeat(32),
+  SMTP_URL: 'smtp://127.0.0.1:1025',
+};
 
 describe('parseEnv', () => {
   it('applies safe defaults', () => {
     const env = parseEnv(valid);
     expect(env.PORT).toBe(4000);
     expect(env.NODE_ENV).toBe('development');
-    expect(env.CORS_ORIGINS).toEqual([]);
     expect(env.OPENAPI_ENABLED).toBe(true);
+    expect(env.GOOGLE_ENABLED).toBe(false);
+    expect(env.TRUSTED_ORIGINS).toEqual(['http://localhost:3001']);
   });
 
-  it('disables OpenAPI by default in production', () => {
-    expect(parseEnv({ ...valid, NODE_ENV: 'production' }).OPENAPI_ENABLED).toBe(false);
-    expect(
-      parseEnv({ ...valid, NODE_ENV: 'production', OPENAPI_ENABLED: 'true' }).OPENAPI_ENABLED,
-    ).toBe(true);
+  it('disables OpenAPI by default in production and requires https', () => {
+    const prod = parseEnv({
+      ...valid,
+      NODE_ENV: 'production',
+      WEB_ORIGIN: 'https://app.ajkerhisab.com',
+    });
+    expect(prod.OPENAPI_ENABLED).toBe(false);
+    expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(
+      /WEB_ORIGIN: must use https/,
+    );
   });
 
-  it('parses CORS origins', () => {
+  it('merges trusted origins without duplicates', () => {
     const env = parseEnv({
       ...valid,
-      CORS_ORIGINS: 'http://localhost:3001, https://app.ajkerhisab.com',
+      CORS_ORIGINS: 'http://localhost:3001, https://www.ajkerhisab.com/',
     });
-    expect(env.CORS_ORIGINS).toEqual(['http://localhost:3001', 'https://app.ajkerhisab.com']);
+    expect(env.TRUSTED_ORIGINS).toEqual(['http://localhost:3001', 'https://www.ajkerhisab.com']);
+  });
+
+  it('enables Google only when both credentials are present', () => {
+    expect(
+      parseEnv({ ...valid, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 's' }).GOOGLE_ENABLED,
+    ).toBe(true);
+    expect(
+      parseEnv({ ...valid, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' }).GOOGLE_ENABLED,
+    ).toBe(false);
+    expect(() => parseEnv({ ...valid, GOOGLE_CLIENT_ID: 'id' })).toThrow(/GOOGLE_CLIENT_SECRET/);
   });
 
   it('fails fast and lists every problem without echoing values', () => {
     const run = () =>
-      parseEnv({ DATABASE_URL: 'mysql://secret@x', PORT: 'abc', CORS_ORIGINS: 'not a url' });
+      parseEnv({
+        DATABASE_URL: 'mysql://secret@x',
+        PORT: 'abc',
+        BETTER_AUTH_SECRET: 'short-secret',
+        SMTP_URL: 'x',
+      });
     expect(run).toThrow(/DATABASE_URL/);
     expect(run).toThrow(/PORT/);
-    expect(run).toThrow(/CORS_ORIGINS/);
-    expect(run).not.toThrow(/secret/);
+    expect(run).toThrow(/BETTER_AUTH_SECRET/);
+    expect(run).not.toThrow(/secret@x|short-secret/);
   });
 });

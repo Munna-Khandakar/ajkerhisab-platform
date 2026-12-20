@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 
 const serverEnvSchema = z.object({
+  /** Where the web server reaches the NestJS API. Never exposed to the browser. */
   API_INTERNAL_URL: z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:4000'),
 });
 

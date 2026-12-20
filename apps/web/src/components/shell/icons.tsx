@@ -1,0 +1,37 @@
+import {
+  ArrowLeftRight,
+  Calculator,
+  CalendarDays,
+  ChartColumn,
+  ChartPie,
+  History,
+  Landmark,
+  Layers,
+  LayoutGrid,
+  Lock,
+  Puzzle,
+  Settings,
+  Sparkles,
+  Target,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import type { NavIcon } from '@/lib/navigation';
+
+export const navIcons: Record<NavIcon, LucideIcon> = {
+  grid: LayoutGrid,
+  arrows: ArrowLeftRight,
+  wallet: Wallet,
+  pie: ChartPie,
+  target: Target,
+  calendar: CalendarDays,
+  bank: Landmark,
+  chart: ChartColumn,
+  calculator: Calculator,
+  sparkles: Sparkles,
+  lock: Lock,
+  layers: Layers,
+  puzzle: Puzzle,
+  history: History,
+  settings: Settings,
+};

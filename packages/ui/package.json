@@ -27,9 +27,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@radix-ui/react-slot": "1.5.4",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "lucide-react": "catalog:",
+    "radix-ui": "1.9.1",
     "tailwind-merge": "3.7.3"
   },
   "peerDependencies": {

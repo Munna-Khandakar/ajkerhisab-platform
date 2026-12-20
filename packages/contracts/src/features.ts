@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Lifecycle of a platform feature. The backend enforces it; hiding a menu item is not enough. */
+/** Platform catalog state. The backend enforces it; hiding a menu item is not enough. */
 export const featureStateSchema = z.enum(['coming_soon', 'available', 'enabled', 'disabled']);
 export type FeatureState = z.infer<typeof featureStateSchema>;
 
@@ -15,3 +15,26 @@ export const featureSchema = z.object({
   sortOrder: z.number().int(),
 });
 export type Feature = z.infer<typeof featureSchema>;
+
+/**
+ * A feature as seen by one workspace.
+ * - `enabled`: usable now (core features, or an `available` feature the workspace turned on)
+ * - `available`: can be turned on by someone with `features.manage`
+ * - `coming_soon`: visible but locked; users may register interest
+ * - `disabled`: switched off platform-wide
+ */
+export const workspaceFeatureSchema = z.object({
+  key: featureKeySchema,
+  category: z.string(),
+  status: featureStateSchema,
+  /** True when the workspace may toggle it (catalog state `available`). */
+  toggleable: z.boolean(),
+  /** The signed-in user registered interest ("Notify me"). */
+  interested: z.boolean(),
+});
+export type WorkspaceFeature = z.infer<typeof workspaceFeatureSchema>;
+
+export const workspaceFeatureListSchema = z.object({ features: z.array(workspaceFeatureSchema) });
+
+export const setFeatureEnabledSchema = z.strictObject({ enabled: z.boolean() });
+export type SetFeatureEnabled = z.infer<typeof setFeatureEnabledSchema>;

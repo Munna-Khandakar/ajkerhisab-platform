@@ -11,7 +11,14 @@ async function controllerWith(execute: () => Promise<unknown>) {
     controllers: [HealthController],
     providers: [
       { provide: DATABASE, useValue: { db: { execute } } as unknown as DatabaseHandle },
-      { provide: APP_ENV, useValue: parseEnv({ DATABASE_URL: 'postgres://x@localhost/db' }) },
+      {
+        provide: APP_ENV,
+        useValue: parseEnv({
+          DATABASE_URL: 'postgres://x@localhost/db',
+          BETTER_AUTH_SECRET: 'x'.repeat(32),
+          SMTP_URL: 'smtp://127.0.0.1:1025',
+        }),
+      },
     ],
   }).compile();
   return moduleRef.get(HealthController);

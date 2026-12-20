@@ -30,7 +30,7 @@
 1. **Workspace resolved server-side.** A `workspaceId` from a URL or body is only a _request_. The `WorkspaceGuard` loads the membership for `(user, workspace)` and attaches a `WorkspaceContext`. With no membership, the guard returns 404 (to avoid confirming the workspace exists).
 2. **Repository discipline.** Every tenant repository method takes the `WorkspaceContext` and always filters `workspace_id`. There is no unscoped repository method for tenant tables.
 3. **Composite foreign keys** `(workspace_id, id)`, so cross-workspace references fail at the database (see [DATABASE.md](DATABASE.md)).
-4. **RLS (evaluate in Phase 2/3)** as a second layer, with a runtime DB role that lacks BYPASSRLS.
+4. **RLS deferred for V1** ([ADR-0009](../adr/0009-row-level-security.md), proposed): isolation is enforced in the application layer and proven by a cross-workspace leakage test for every data endpoint.
 5. **No cross-workspace sharing** in V1. Future sharing needs explicit, directional grants.
 6. **Caching:** Next.js must never put authenticated data in shared caches (`"use cache"` only on user-independent data; authenticated fetches use `no-store`). CDN or proxy caches are bypassed for `app.` and `api.` authenticated paths.
 
@@ -47,30 +47,32 @@ authenticate (session or OAuth access token)
   → audit event
 ```
 
-Implemented as Nest guards and decorators (`@RequirePermission('transactions:write')`, `@RequireFeature('personal_finance')`), applied by default. A route must explicitly opt out with `@Public()`.
+Implemented (Phase 2) as Nest guards: global `ThrottlerGuard` → `OriginGuard` (CSRF) → `SessionGuard` (opt out with `@Public()`), then per route `WorkspaceGuard` + `@RequirePermission('features.manage')` and `FeatureGuard` + `@RequireFeature('personal-finance')`. A workspace route without `@RequirePermission` fails closed. Permissions are defined in `apps/api/src/modules/workspaces/permissions.ts`.
 
-## 5. Authentication and sessions (Phase 2; provider decided by ADR)
+## 5. Authentication and sessions (Phase 2: Better Auth, [ADR-0008](../adr/0008-better-auth-and-bff.md))
 
-| Control         | Requirement                                                                                                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Solution        | Established library or service. No custom password hashing, token signing or OAuth flows.                                                                                             |
-| Google          | OIDC with PKCE and state. Accept only verified emails.                                                                                                                                |
-| Email           | Magic link or OTP: single-use, short-lived, hashed at rest, rate-limited                                                                                                              |
-| Session cookie  | `__Host-` prefix where possible, `HttpOnly`, `Secure`, `SameSite=Lax`, server-side session record so revocation works                                                                 |
-| Rotation        | New session ID at login and privilege change (prevents session fixation)                                                                                                              |
-| Revocation      | User can revoke any session. Logout deletes the server session. Account deletion revokes everything.                                                                                  |
-| Cross-subdomain | Cookie scope decision is pending (`app.` vs `api.`): either the BFF proxies API calls (cookie on `app.` only) or the cookie is set on `.ajkerhisab.com`. Document it in the auth ADR. |
+| Control         | Requirement                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Solution        | Established library or service. No custom password hashing, token signing or OAuth flows.                                                                                                                        |
+| Google          | OIDC with PKCE and state. Accept only verified emails.                                                                                                                                                           |
+| Email           | Magic link or OTP: single-use, short-lived, hashed at rest, rate-limited                                                                                                                                         |
+| Session cookie  | `ajkerhisab.session_token` (`__Secure-` prefix on HTTPS), `HttpOnly`, `Secure` on HTTPS, `SameSite=Lax`, path `/`; server-side session record so revocation works                                                |
+| Rotation        | New session ID at login and privilege change (prevents session fixation)                                                                                                                                         |
+| Revocation      | User can revoke any session. Logout deletes the server session. Account deletion revokes everything.                                                                                                             |
+| Cross-subdomain | Decided: the web app proxies `/api/auth/*` and `/api/v1/*` to the API (same-origin BFF), so the cookie lives on `app.` only. The proxy forwards an allowlist of headers and only the last `X-Forwarded-For` hop. |
+| Sensitive acts  | Account deletion requires a session created within 15 minutes and the account email typed back.                                                                                                                  |
+| Rate limits     | Better Auth: 60 req/min per IP, magic-link 5 per 5 min, social sign-in 10/min (in-memory: single API instance). `/v1`: `RATE_LIMIT_PER_MINUTE` (default 120).                                                    |
 
 ## 6. CSRF, CORS and headers
 
-| Control | Rule                                                                                                                                                                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| CSRF    | Cookie-authenticated state-changing requests require a CSRF token (double-submit or synchronizer) **or** strict Origin/`Sec-Fetch-Site` validation. GET is never state-changing. Bearer-token (MCP) requests are CSRF-exempt by nature.                      |
-| CORS    | Allow-list: `https://app.ajkerhisab.com` (plus staging and localhost in dev). Credentials only for allow-listed origins. No wildcard. `/mcp` allows the origins needed by verified clients only after the spike.                                             |
-| Headers | `Strict-Transport-Security`, `Content-Security-Policy` (nonce-based for Next.js), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `frame-ancestors 'none'` (except where embedding is intended) |
-| Input   | Zod validation at every boundary. Parameterized queries only (Drizzle). No raw SQL string building with user input.                                                                                                                                          |
-| Output  | React escaping. No `dangerouslySetInnerHTML` with user data. CSV export neutralizes formula injection (prefix `=`, `+`, `-`, `@` with `'`).                                                                                                                  |
-| Uploads | V1 CSV only: size and row limits, MIME and extension check, parsed in memory, never stored as executable. Attachments later need malware scanning and private object storage.                                                                                |
+| Control | Rule                                                                                                                                                                                                                                                                                                                                      |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CSRF    | Implemented: `SameSite=Lax` cookies, plus strict Origin validation on every cookie-authenticated write (Better Auth's own check for `/api/auth`, `OriginGuard` for `/v1`: trusted Origin or Referer required, `Sec-Fetch-Site: cross-site` rejected). GET is never state-changing. Bearer-token (MCP) requests are CSRF-exempt by nature. |
+| CORS    | Allow-list: `https://app.ajkerhisab.com` (plus staging and localhost in dev). Credentials only for allow-listed origins. No wildcard. `/mcp` allows the origins needed by verified clients only after the spike.                                                                                                                          |
+| Headers | Implemented: API `helmet` defaults; web `X-Frame-Options: DENY`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Strict-Transport-Security` (production builds). **Pending:** nonce-based `Content-Security-Policy` for Next.js (needs per-request nonces; Phase 7).                    |
+| Input   | Zod validation at every boundary. Parameterized queries only (Drizzle). No raw SQL string building with user input.                                                                                                                                                                                                                       |
+| Output  | React escaping. No `dangerouslySetInnerHTML` with user data. CSV export neutralizes formula injection (prefix `=`, `+`, `-`, `@` with `'`).                                                                                                                                                                                               |
+| Uploads | V1 CSV only: size and row limits, MIME and extension check, parsed in memory, never stored as executable. Attachments later need malware scanning and private object storage.                                                                                                                                                             |
 
 ## 7. Logging and redaction
 
@@ -82,7 +84,8 @@ Implemented as Nest guards and decorators (`@RequirePermission('transactions:wri
 
 ## 8. Audit log
 
-- Append-only `audit_events`. The runtime DB role has INSERT and SELECT only.
+- Append-only `audit_events`, enforced by a database trigger that rejects UPDATE, DELETE and TRUNCATE (migration `0002`). The only exception is account deletion, which sets `ajkerhisab.audit_erasure = 'on'` for its own transaction so the user's data can be erased. (Separate DB roles are a Phase 7 hardening item.)
+- Metadata passes through `redact()` (`apps/api/src/common/redact.ts`) before insert: keys that look like secrets, tokens, notes, descriptions, IPs or user agents are replaced with `[redacted]`; depth and size are bounded.
 - Covers: sign-in and sign-out, session revoke, workspace and feature changes, every financial write (post, reverse, refund, import commit, draft approve and reject), OAuth consent, deny, revoke and expiry, data export, account deletion.
 - Metadata holds IDs and the changed field names, not sensitive values.
 

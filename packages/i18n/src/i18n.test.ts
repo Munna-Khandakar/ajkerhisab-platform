@@ -5,6 +5,7 @@ import {
   formatInteger,
   groupSouthAsian,
   isLocale,
+  isMessageKey,
   t,
   toBanglaDigits,
   toDhakaDateString,
@@ -54,5 +55,23 @@ describe('messages', () => {
     expect(t('bn', 'brand.tagline')).toBe('আজকের হিসাব, আগামীর সঞ্চয়।');
     expect(isLocale('bn')).toBe(true);
     expect(isLocale('fr')).toBe(false);
+  });
+  it('fills placeholders, localizing numbers but not strings', () => {
+    expect(t('en', 'onboarding.step', { current: 1, total: 3 })).toBe('Step 1 of 3');
+    expect(t('bn', 'onboarding.step', { current: 1, total: 3 })).toBe('ধাপ ১ / ৩');
+    expect(t('bn', 'auth.checkEmailBody', { email: 'a1@example.test' })).toContain(
+      'a1@example.test',
+    );
+    expect(t('en', 'onboarding.step')).toBe('Step {current} of {total}');
+  });
+  it('keeps the same placeholders in both languages', () => {
+    const names = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    for (const key of Object.keys(englishMessages) as (keyof typeof englishMessages)[]) {
+      expect(names(banglaMessages[key]), key).toEqual(names(englishMessages[key]));
+    }
+  });
+  it('recognises message keys', () => {
+    expect(isMessageKey('nav.dashboard')).toBe(true);
+    expect(isMessageKey('constructor')).toBe(false);
   });
 });

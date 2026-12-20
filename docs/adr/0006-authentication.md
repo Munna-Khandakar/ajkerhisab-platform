@@ -1,6 +1,6 @@
 # 0006: Authentication solution
 
-- **Status:** **Proposed.** The decision is needed at the start of Phase 2, with the user's approval (Q-01).
+- **Status:** Superseded by [0008](0008-better-auth-and-bff.md) (2026-12-20): Better Auth was chosen.
 
 ## Requirements
 

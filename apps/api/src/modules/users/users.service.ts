@@ -1,0 +1,197 @@
+import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import type { MeResponse, SignInMethod, UpdateProfile, UserProfile } from '@ajkerhisab/contracts';
+import {
+  accounts,
+  and,
+  auditEvents,
+  count,
+  eq,
+  featureInterests,
+  inArray,
+  sessions,
+  sql,
+  users,
+  workspaceMembers,
+  workspaces,
+  type DatabaseHandle,
+} from '@ajkerhisab/db';
+import { AuditService } from '../audit/audit.service.js';
+import { DATABASE } from '../database/database.module.js';
+import { WorkspacesService } from '../workspaces/workspaces.service.js';
+
+/** Account deletion needs a recent sign-in (protects against a stolen, long-lived session). */
+export const FRESH_SESSION_MS = 15 * 60 * 1000;
+
+@Injectable()
+export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
+  constructor(
+    @Inject(DATABASE) private readonly database: DatabaseHandle,
+    private readonly workspaces: WorkspacesService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async getProfile(userId: string): Promise<UserProfile> {
+    const [u] = await this.database.db.select().from(users).where(eq(users.id, userId)).limit(1);
+    if (!u) throw new NotFoundException('User not found.');
+    return {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      emailVerified: u.emailVerified,
+      image: u.image,
+      locale: u.locale,
+      theme: u.theme,
+      onboarded: u.onboardedAt !== null,
+      createdAt: u.createdAt.toISOString(),
+    };
+  }
+
+  async me(userId: string): Promise<MeResponse> {
+    const [user, workspaceList] = await Promise.all([
+      this.getProfile(userId),
+      this.workspaces.listForUser(userId),
+    ]);
+    return { user, workspaces: workspaceList };
+  }
+
+  async updateProfile(
+    userId: string,
+    input: UpdateProfile,
+    requestId: string,
+  ): Promise<UserProfile> {
+    await this.database.db.update(users).set(input).where(eq(users.id, userId));
+    await this.audit.record({
+      action: 'user.profile_updated',
+      actorUserId: userId,
+      targetType: 'user',
+      targetId: userId,
+      metadata: { fields: Object.keys(input) },
+      requestId,
+    });
+    return this.getProfile(userId);
+  }
+
+  async signInMethods(userId: string): Promise<SignInMethod[]> {
+    const rows = await this.database.db
+      .select({ provider: accounts.providerId, linkedAt: accounts.createdAt })
+      .from(accounts)
+      .where(eq(accounts.userId, userId));
+    return rows.map((r) => ({ provider: r.provider, linkedAt: r.linkedAt.toISOString() }));
+  }
+
+  /**
+   * Everything AjkerHisab stores about the user, as JSON. Provider tokens, session tokens and
+   * IP addresses are excluded. Financial records join this export in Phase 3.
+   */
+  async exportData(userId: string, requestId: string) {
+    const db = this.database.db;
+    const profile = await this.getProfile(userId);
+    const [linked, activeSessions, memberships, interests] = await Promise.all([
+      db
+        .select({ provider: accounts.providerId, linkedAt: accounts.createdAt })
+        .from(accounts)
+        .where(eq(accounts.userId, userId)),
+      db
+        .select({
+          createdAt: sessions.createdAt,
+          expiresAt: sessions.expiresAt,
+          userAgent: sessions.userAgent,
+        })
+        .from(sessions)
+        .where(eq(sessions.userId, userId)),
+      db
+        .select({ workspace: workspaces, role: workspaceMembers.role })
+        .from(workspaceMembers)
+        .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
+        .where(eq(workspaceMembers.userId, userId)),
+      db
+        .select({ feature: featureInterests.featureKey, since: featureInterests.createdAt })
+        .from(featureInterests)
+        .where(eq(featureInterests.userId, userId)),
+    ]);
+    const activity = await db
+      .select({
+        at: auditEvents.occurredAt,
+        action: auditEvents.action,
+        workspaceId: auditEvents.workspaceId,
+        metadata: auditEvents.metadata,
+      })
+      .from(auditEvents)
+      .where(eq(auditEvents.actorUserId, userId))
+      .orderBy(auditEvents.occurredAt);
+    await this.audit.record({
+      action: 'user.data_exported',
+      actorUserId: userId,
+      targetType: 'user',
+      targetId: userId,
+      requestId,
+    });
+    return {
+      format: 'ajkerhisab-export',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      profile,
+      signInMethods: linked,
+      sessions: activeSessions,
+      workspaces: memberships.map((m) => ({
+        id: m.workspace.id,
+        type: m.workspace.type,
+        name: m.workspace.name,
+        role: m.role,
+        baseCurrency: m.workspace.baseCurrency,
+        timeZone: m.workspace.timeZone,
+        settings: m.workspace.settings,
+        createdAt: m.workspace.createdAt,
+      })),
+      featureInterests: interests,
+      activity,
+    };
+  }
+
+  /**
+   * Permanently delete the account: sessions, sign-in methods, memberships, interests and every
+   * workspace where the user is the only owner (with all of that workspace's data). Runs in one
+   * transaction with audit erasure explicitly allowed. Requires a recent sign-in and the
+   * account email typed back.
+   */
+  async deleteAccount(userId: string, confirmEmail: string, sessionCreatedAt: Date): Promise<void> {
+    if (Date.now() - sessionCreatedAt.getTime() > FRESH_SESSION_MS) {
+      throw new ForbiddenException({
+        error: 'Reauthentication Required',
+        message: 'For your security, sign in again before deleting your account.',
+      });
+    }
+    await this.database.db.transaction(async (tx) => {
+      const [u] = await tx
+        .select({ email: users.email })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('update');
+      if (!u) throw new NotFoundException('User not found.');
+      if (u.email.toLowerCase() !== confirmEmail.trim().toLowerCase()) {
+        throw new ForbiddenException('The email you typed doesn’t match this account.');
+      }
+      await tx.execute(sql`SET LOCAL ajkerhisab.audit_erasure = 'on'`);
+
+      // Workspaces where this user is the sole owner are deleted with all their data.
+      const owned = await tx
+        .select({ id: workspaceMembers.workspaceId })
+        .from(workspaceMembers)
+        .where(and(eq(workspaceMembers.userId, userId), eq(workspaceMembers.role, 'owner')));
+      const soleOwned: string[] = [];
+      for (const { id } of owned) {
+        const [row] = await tx
+          .select({ owners: count() })
+          .from(workspaceMembers)
+          .where(and(eq(workspaceMembers.workspaceId, id), eq(workspaceMembers.role, 'owner')));
+        if ((row?.owners ?? 0) <= 1) soleOwned.push(id);
+      }
+      if (soleOwned.length) await tx.delete(workspaces).where(inArray(workspaces.id, soleOwned));
+      await tx.delete(users).where(eq(users.id, userId));
+    });
+    // No user data in this log line by design.
+    this.logger.log('An account was deleted');
+  }
+}

@@ -1,24 +1,16 @@
-import { existsSync } from 'node:fs';
-import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { readinessResponseSchema } from '@ajkerhisab/contracts';
+import { boot, shutdown, type Harness } from './helpers.js';
 
-// Boots the real application against the test database.
-if (existsSync('.env')) process.loadEnvFile('.env');
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
-process.env.OPENAPI_ENABLED = 'true';
-
-let app: INestApplication;
+let h: Harness;
+let app: Harness['app'];
 
 beforeAll(async () => {
-  const { createApp } = await import('../src/bootstrap.js');
-  ({ app } = await createApp());
-  await app.init();
+  h = await boot();
+  app = h.app;
 });
 
-afterAll(async () => {
-  await app?.close();
-});
+afterAll(() => shutdown(h));
 
 describe('API (integration)', () => {
   it('GET /health/live', async () => {

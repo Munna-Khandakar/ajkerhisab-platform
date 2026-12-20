@@ -4,3 +4,7 @@ export * from './components/button.js';
 export * from './components/card.js';
 export * from './components/brand.js';
 export * from './components/theme-toggle.js';
+export * from './components/input.js';
+export * from './components/badge.js';
+export * from './components/skeleton.js';
+export * from './components/dialog.js';

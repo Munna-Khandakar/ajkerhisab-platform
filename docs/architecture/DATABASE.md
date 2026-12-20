@@ -44,31 +44,34 @@ users ─┬─ auth_identities (provider, subject)      [shape owned by the cho
 
 ## 3. Platform tables
 
-### 3.1 Identity (final shape depends on the Phase 2 auth ADR)
+### 3.1 Identity — implemented in Phase 2 (Better Auth, [ADR-0008](../adr/0008-better-auth-and-bff.md))
 
-| Table             | Key columns                                                                                            | Notes                                                                  |
-| ----------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `users`           | id, email (citext, unique), email_verified_at, name, locale (`bn`/`en`), theme, created_at, deleted_at | No passwords stored here. The auth library manages credentials if any. |
-| `auth_identities` | id, user_id, provider (`google`, `email`), provider_subject, unique(provider, provider_subject)        | Account linking                                                        |
-| `sessions`        | id, user_id, created_at, last_seen_at, expires_at, revoked_at, user_agent_hash, ip_prefix              | Server-side sessions so revocation works                               |
+| Table           | Key columns                                                                                                             | Notes                                                                                |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `users`         | id uuid, name, email (unique), email_verified, image, locale (`bn` default), theme (`system`), onboarded_at, timestamps | No passwords (email+password sign-in is disabled).                                   |
+| `sessions`      | id, user_id → users (cascade), token (unique), expires_at, ip_address, user_agent, timestamps                           | Revocation = delete the row. Tokens and IPs are never returned by `/v1` or exported. |
+| `accounts`      | id, user_id → users (cascade), provider_id, account_id, OAuth tokens, scope, timestamps                                 | Linked sign-in methods (Google). Provider tokens never leave the API.                |
+| `verifications` | id, identifier, value (hashed magic-link token), expires_at                                                             | Short-lived; Better Auth deletes used values.                                        |
 
 ### 3.2 Workspaces and access
 
-| Table                | Key columns                                                                                                                                                                   | Notes                                                                       |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `workspaces`         | id, type (`personal`,`family`,`business`,`restaurant`,`freelance`,`property`,`mess`), name, base_currency (`BDT`), timezone (`Asia/Dhaka`), locale, created_by, archived_at   | V1 creates `personal` only                                                  |
-| `workspace_members`  | workspace_id, user_id, role_id, status, joined_at; PK(workspace_id, user_id)                                                                                                  | V1: one owner                                                               |
-| `roles`              | id, key (`owner`,`admin`,`member`,`viewer`), is_system                                                                                                                        | Global system roles. Custom roles later.                                    |
-| `role_permissions`   | role_id, permission (e.g. `transactions:write`)                                                                                                                               | Permission strings are defined in code, mirrored in `@ajkerhisab/contracts` |
-| `workspace_features` | workspace_id, feature_key → feature_catalog, state (`enabled`/`disabled`), changed_by, changed_at                                                                             | Per-workspace availability                                                  |
-| `feature_interest`   | user_id, feature_key, workspace_id null, created_at; unique(user_id, feature_key)                                                                                             | "Notify me"                                                                 |
-| `audit_events`       | id, workspace_id null, actor_type (`user`,`system`,`oauth_client`), actor_id, grant_id null, action, target_type, target_id, metadata jsonb (redacted), ip_prefix, created_at | Append-only (no UPDATE/DELETE grants for the app role)                      |
+| Table                                                                                           | Key columns | Notes |
+| ----------------------------------------------------------------------------------------------- | ----------- | ----- |
+| Implemented in Phase 2 (migrations `0001_identity_workspaces_audit`, `0002_audit_append_only`): |
+
+| Table                | Key columns                                                                                                                                                                      | Notes                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `workspaces`         | id, type enum (`personal`,`family`,`business`,`restaurant`,`freelance`,`property`,`mess`), name, base_currency `BDT`, time_zone `Asia/Dhaka`, settings jsonb, created_by_user_id | Partial unique index: one `personal` workspace per user (race-safe onboarding)             |
+| `workspace_members`  | workspace_id, user_id, role enum (`owner`,`admin`,`member`,`viewer`); PK(workspace_id, user_id)                                                                                  | Roles map to permissions **in code** (`permissions.ts`); no role tables until custom roles |
+| `workspace_features` | workspace_id, feature_key → feature_catalog, enabled, updated_by_user_id; PK(workspace_id, feature_key)                                                                          | Opt-in for `available` features only                                                       |
+| `feature_interests`  | user_id, feature_key; PK(user_id, feature_key)                                                                                                                                   | "Notify me". No email is sent in V1.                                                       |
+| `audit_events`       | id, occurred_at, workspace_id null, actor_type (`user`,`system`,`client`), actor_user_id null, action, target_type, target_id, metadata jsonb (redacted), request_id             | Append-only via trigger; see SECURITY.md §8. No IP column.                                 |
 
 ### 3.3 Settings
 
-| Table                        | Notes                                                                                                  |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `user_workspace_preferences` | user_id, workspace_id, dashboard_widgets jsonb (ordered keys), nav_state jsonb, checklist_dismissed_at |
+| Table                         | Notes                                                                                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `workspaces.settings` (jsonb) | Phase 2: `{ objectives[], widgets[], checklistDismissed }`, validated by `workspaceSettingsSchema`. Per-user preferences move to their own table when workspaces get more than one member. |
 
 ### 3.4 `feature_catalog` — implemented in Phase 1
 
@@ -180,7 +183,7 @@ Recurring occurrences, bill-generated next occurrences, import rows and AI draft
 | `mcp_activity`       | id, workspace_id, grant_id, tool, result (`succeeded`,`denied`,`failed`), error_code, created_at                                                                        | No request or response payloads                                                                                    |
 | `transaction_drafts` | id, workspace_id, grant_id, proposed jsonb (validated contract), status (`pending`,`approved`,`rejected`,`cancelled`), approved_entry_id unique, decided_by, decided_at | Approval = one transaction posting the entry + setting status. `approved_entry_id` unique ensures it's idempotent. |
 
-## 7. Row Level Security (evaluation — decide in Phase 2/3)
+## 7. Row Level Security (evaluated — deferred for V1, [ADR-0009](../adr/0009-row-level-security.md), proposed)
 
 | Option                                                                                                                                                                                                                               | Pros                         | Cons                                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -196,12 +199,11 @@ Evaluation tasks: prototype with Drizzle + node-postgres; measure overhead; conf
 | `empty`    | New user, personal workspace, no activity                                                                                                                                                                                                           |
 | `salaried` | Salaried employee with 6 months of history: cash, bank, bKash, Nagad, Rocket, credit card; income, expenses, splits, transfers, card payment; budgets; 3 goals; recurring salary and rent; bills; one borrowed and one lent debt; pending AI drafts |
 
-All names, institutions and amounts are fictional. Never use real customer data. Phase 1 seeds only `feature_catalog`.
+All names, institutions and amounts are fictional. Never use real customer data. The feature catalog is reference data: `runMigrations` upserts it after every migration run (all environments). Development scenarios arrive with the tables they need.
 
 ## 9. Open items
 
-- Exact `users`/`sessions` shape after the auth ADR.
 - Whether the OAuth authorization server is embedded (own tables) or external.
-- RLS decision.
+- RLS confirmation (ADR-0009 is proposed).
 - Retention periods for audit events, import raw rows and deleted accounts.
 - Multi-currency: column-ready, but conversion and FX entries are out of scope.

@@ -1,83 +1,88 @@
 # AjkerHisab — Feature Matrix
 
-> Last updated: 2026-12-20 (Phase 0/1).
+> Last updated: 2026-12-20 (Phase 2).
 > Statuses: **Not started** · **In progress** · **Implemented** · **Tested** · **Ready for production** · **Coming Soon**
 > Definition: _Implemented_ = business logic + persistence + authorization + UI states. _Tested_ = Implemented + passing unit/integration/E2E tests as relevant. A rendering UI alone is never _Implemented_.
 > Update this file in the same change that moves a feature's status.
 
 ## Engineering foundation (Phase 1)
 
-| Item                                                                  | Status      | Notes                                                                       |
-| --------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------- |
-| pnpm + Turborepo monorepo                                             | Tested      | Phase 1                                                                     |
-| Astro marketing scaffold                                              | Tested      | Phase 1                                                                     |
-| Next.js dashboard scaffold                                            | Tested      | Phase 1                                                                     |
-| NestJS API scaffold, health checks                                    | Tested      | Phase 1                                                                     |
-| Shared packages (ui, contracts, db, calculators, money, i18n, config) | Tested      | Phase 1                                                                     |
-| Local Docker Compose infrastructure                                   | Tested      | Phase 1                                                                     |
-| Drizzle migrations and seed workflow                                  | Tested      | Phase 1. Only the `feature_catalog` table.                                  |
-| Environment validation                                                | Tested      | Phase 1                                                                     |
-| Design tokens from prototypes                                         | Tested      | Phase 1                                                                     |
-| Production Dockerfiles                                                | Tested      | Phase 1                                                                     |
-| CI foundation (GitHub Actions)                                        | Implemented | Phase 1. Workflow written; first run happens once the GitHub remote exists. |
-| Dokploy deployment strategy (documented)                              | Implemented | Phase 1. No deployment performed.                                           |
+| Item                                                                  | Status      | Notes                                                                                                                       |
+| --------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------- |
+| pnpm + Turborepo monorepo                                             | Tested      | Phase 1                                                                                                                     |
+| Astro marketing scaffold                                              | Tested      | Phase 1                                                                                                                     |
+| Next.js dashboard scaffold                                            | Tested      | Phase 1                                                                                                                     |
+| NestJS API scaffold, health checks                                    | Tested      | Phase 1                                                                                                                     |
+| Shared packages (ui, contracts, db, calculators, money, i18n, config) | Tested      | Phase 1                                                                                                                     |
+| Local Docker Compose infrastructure                                   | Tested      | Phase 1                                                                                                                     |
+| Drizzle migrations and seed workflow                                  | Tested      | Phase 1. Only the `feature_catalog` table.                                                                                  |
+| Environment validation                                                | Tested      | Phase 1                                                                                                                     |
+| Design tokens from prototypes                                         | Tested      | Phase 1                                                                                                                     |
+| Production Dockerfiles                                                | Tested      | Phase 1                                                                                                                     |
+| CI foundation (GitHub Actions)                                        | Implemented | Workflow written (Phase 2 adds Postgres + Mailpit to integration and e2e); first run happens once the GitHub remote exists. |
+| Dokploy deployment strategy (documented)                              | Implemented | Phase 1. No deployment performed.                                                                                           |
 
 > Phase 1 statuses are set to their final values by the main implementation thread in [PROGRESS.md](../engineering/PROGRESS.md) when Phase 1 completes.
 
 ## Platform
 
-| Feature              | Sub-feature                                               | Status      |
-| -------------------- | --------------------------------------------------------- | ----------- |
-| Authentication       | Google sign-in                                            | Not started |
-|                      | Email sign-in                                             | Not started |
-|                      | Sessions, session list and revocation                     | Not started |
-|                      | Account linking                                           | Not started |
-|                      | Data export                                               | Not started |
-|                      | Account deletion                                          | Not started |
-| Onboarding           | 4-step flow and personalization                           | Not started |
-| Workspaces           | Personal workspace, membership, roles, permissions        | Not started |
-| Feature availability | Catalog, enforcement, Explore Features, Notify me         | Not started |
-| App shell            | Nested navigation, search, theme, language, notifications | Not started |
-| Activity / audit log | —                                                         | Not started |
-| Settings             | Profile, preferences, data                                | Not started |
+| Feature              | Sub-feature                                                                   | Status                                                                            |
+| -------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Authentication       | Google sign-in                                                                | Implemented (not verified end to end: no OAuth credentials yet)                   |
+|                      | Email sign-in (magic link)                                                    | Tested                                                                            |
+|                      | Sessions, session list and revocation                                         | Tested                                                                            |
+|                      | Account linking                                                               | Implemented (Google → existing email account; needs Google credentials to verify) |
+|                      | Data export (profile, workspaces, activity; JSON)                             | Tested                                                                            |
+|                      | Account deletion                                                              | Tested                                                                            |
+| Onboarding           | Profile/language/theme, goals, review (3 steps)                               | Tested                                                                            |
+|                      | Accounts and opening balances step                                            | Not started (needs the ledger, P3-15)                                             |
+| Workspaces           | Personal workspace, membership, roles, permissions                            | Tested                                                                            |
+|                      | Invitations, multiple members                                                 | Not started (not in V1)                                                           |
+| Feature availability | Catalog, server enforcement, Explore Features, Notify me                      | Tested                                                                            |
+| App shell            | Nested navigation, breadcrumbs, ⌘K search, theme, language, responsive drawer | Tested                                                                            |
+|                      | Notifications                                                                 | Not started (P4-08)                                                               |
+| Themes               | Light green glass, charcoal dark, follows device                              | Tested                                                                            |
+| Activity / audit log | Append-only, redacted, workspace activity page                                | Tested                                                                            |
+| Settings             | Profile, preferences, sessions, sign-in methods, data                         | Tested                                                                            |
+| Security baseline    | CSRF (Origin), CORS, headers, rate limits, request ids                        | Tested (CSP pending, Phase 7)                                                     |
 
 ## Personal Finance
 
-| Feature        | Sub-feature                                                   | Status      |
-| -------------- | ------------------------------------------------------------- | ----------- |
-| Ledger         | Double-entry journal, balances, idempotency                   | Not started |
-| Dashboard      | KPIs                                                          | Not started |
-|                | Widgets and customization                                     | Not started |
-|                | Getting-started checklist, empty states                       | Not started |
-|                | Rule-based insights                                           | Not started |
-| Accounts       | Types: cash, bank, bKash, Nagad, Rocket, card, savings, other | Not started |
-|                | Opening balances                                              | Not started |
-|                | Groups                                                        | Not started |
-|                | Details, history, balance history                             | Not started |
-|                | Archive                                                       | Not started |
-|                | Reconcile (statement comparison)                              | Not started |
-| Transactions   | Income and expense                                            | Not started |
-|                | Transfers                                                     | Not started |
-|                | Card payments                                                 | Not started |
-|                | Splits                                                        | Not started |
-|                | Refunds                                                       | Not started |
-|                | Reversals                                                     | Not started |
-|                | Search and filters                                            | Not started |
-|                | CSV export                                                    | Not started |
-|                | CSV import (preview, duplicates)                              | Not started |
-| Organization   | Categories and subcategories                                  | Not started |
-|                | Payees                                                        | Not started |
-|                | Tags                                                          | Not started |
-| Budgets        | Monthly and category budgets, progress, history               | Not started |
-| Savings goals  | Goals, allocations, estimates, lifecycle                      | Not started |
-| Bills          | Bills and subscriptions, partial payments, reminders          | Not started |
-| Recurring      | Templates, anchored recurrence, safe generation               | Not started |
-| Debt & lending | Borrowed and lent, repayments, interest, settlement           | Not started |
-| Reports        | Income vs expenses, cash flow                                 | Not started |
-|                | Spending by category                                          | Not started |
-|                | Balances and net worth                                        | Not started |
-|                | Budget, savings and debt summaries                            | Not started |
-|                | Export                                                        | Not started |
+| Feature        | Sub-feature                                                   | Status                                                                 |
+| -------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Ledger         | Double-entry journal, balances, idempotency                   | Not started                                                            |
+| Dashboard      | KPIs                                                          | Not started                                                            |
+|                | Widgets and customization                                     | Not started                                                            |
+|                | Getting-started checklist, empty states                       | In progress (checklist + empty state in Phase 2; ledger items pending) |
+|                | Rule-based insights                                           | Not started                                                            |
+| Accounts       | Types: cash, bank, bKash, Nagad, Rocket, card, savings, other | Not started                                                            |
+|                | Opening balances                                              | Not started                                                            |
+|                | Groups                                                        | Not started                                                            |
+|                | Details, history, balance history                             | Not started                                                            |
+|                | Archive                                                       | Not started                                                            |
+|                | Reconcile (statement comparison)                              | Not started                                                            |
+| Transactions   | Income and expense                                            | Not started                                                            |
+|                | Transfers                                                     | Not started                                                            |
+|                | Card payments                                                 | Not started                                                            |
+|                | Splits                                                        | Not started                                                            |
+|                | Refunds                                                       | Not started                                                            |
+|                | Reversals                                                     | Not started                                                            |
+|                | Search and filters                                            | Not started                                                            |
+|                | CSV export                                                    | Not started                                                            |
+|                | CSV import (preview, duplicates)                              | Not started                                                            |
+| Organization   | Categories and subcategories                                  | Not started                                                            |
+|                | Payees                                                        | Not started                                                            |
+|                | Tags                                                          | Not started                                                            |
+| Budgets        | Monthly and category budgets, progress, history               | Not started                                                            |
+| Savings goals  | Goals, allocations, estimates, lifecycle                      | Not started                                                            |
+| Bills          | Bills and subscriptions, partial payments, reminders          | Not started                                                            |
+| Recurring      | Templates, anchored recurrence, safe generation               | Not started                                                            |
+| Debt & lending | Borrowed and lent, repayments, interest, settlement           | Not started                                                            |
+| Reports        | Income vs expenses, cash flow                                 | Not started                                                            |
+|                | Spending by category                                          | Not started                                                            |
+|                | Balances and net worth                                        | Not started                                                            |
+|                | Budget, savings and debt summaries                            | Not started                                                            |
+|                | Export                                                        | Not started                                                            |
 
 ## Calculators and localization
 

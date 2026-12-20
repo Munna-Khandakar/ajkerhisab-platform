@@ -32,6 +32,11 @@ describe('database (PostgreSQL integration)', () => {
     await expect(Promise.all([runMigrations(url), runMigrations(url)])).resolves.toBeDefined();
   });
 
+  it('migrations load reference data, so production never starts with an empty catalog', async () => {
+    const rows = await handle.db.select().from(featureCatalog);
+    expect(rows.map((r) => r.key)).toContain('personal-finance');
+  });
+
   it('reference seed is idempotent', async () => {
     await seedReferenceData(handle.db);
     await seedReferenceData(handle.db);

@@ -21,12 +21,25 @@ pnpm dev
 
 `pnpm dev:setup` is idempotent. Running it again is always safe. It:
 
-1. Creates missing env files from their examples. **It never overwrites existing files.**
+1. Creates missing env files from their examples and generates a random `BETTER_AUTH_SECRET`.
+   **It never changes an existing value.** When an example gains new settings, only the missing
+   keys are appended to your file.
    `infrastructure/localdev/.env`, `apps/api/.env`, `apps/web/.env.local`, `apps/marketing/.env`, `packages/db/.env`
 2. Starts Docker infrastructure and waits for the health checks (`docker compose up --wait`).
-3. Applies migrations to the development (`ajkerhisab`) and test (`ajkerhisab_test`) databases.
+3. Applies migrations (and reference data: the feature catalog) to the development
+   (`ajkerhisab`) and test (`ajkerhisab_test`) databases.
 4. Asks whether to load seed data (`--seed` / `--no-seed` skip the prompt).
-5. Reports missing external credentials (Google OAuth arrives in Phase 2).
+5. Reports whether Google sign-in is configured.
+
+## Signing in locally
+
+Open http://localhost:3001 and use **Continue with email**. The sign-in link is delivered to
+**Mailpit** at http://localhost:8025, never to a real inbox. New accounts go through onboarding.
+
+**Google sign-in** appears only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set in
+`apps/api/.env`. Create an OAuth client (type "Web application") in Google Cloud and add the
+redirect URI `http://localhost:3001/api/auth/callback/google`. Use a development OAuth client,
+never the production one.
 
 ## Services and ports
 
@@ -49,22 +62,22 @@ community image's availability is uncertain (Q-11).
 
 ## Commands
 
-| Command                                      | What it does                                                                                                        |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev:setup`                             | Idempotent bootstrap (above)                                                                                        |
-| `pnpm dev:infra`                             | Start the Docker services and wait until healthy                                                                    |
-| `pnpm dev`                                   | Run all apps with hot reload, plus `tsc --watch` for shared packages                                                |
-| `pnpm dev:stop`                              | Stop the Docker services (data is kept)                                                                             |
-| `pnpm dev:logs`                              | Follow infrastructure logs                                                                                          |
-| `pnpm dev:reset`                             | **Destructive:** deletes local Docker volumes after you type `reset`, then reruns setup                             |
-| `pnpm db:generate`                           | Generate a SQL migration from the Drizzle schema (`--name <slug>`)                                                  |
-| `pnpm db:migrate`                            | Apply migrations to `DATABASE_URL` (`packages/db/.env`)                                                             |
-| `pnpm db:seed`                               | Upsert reference data (refuses to run with `NODE_ENV=production`)                                                   |
-| `pnpm db:studio`                             | Drizzle Studio                                                                                                      |
-| `pnpm build` / `lint` / `typecheck` / `test` | Turborepo tasks across the workspace (cached)                                                                       |
-| `pnpm test:integration`                      | PostgreSQL-backed tests (needs `dev:infra`)                                                                         |
-| `pnpm test:e2e`                              | Playwright against production builds (first time: `pnpm --filter @ajkerhisab/web exec playwright install chromium`) |
-| `pnpm format`                                | Prettier                                                                                                            |
+| Command                                      | What it does                                                                                                                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm dev:setup`                             | Idempotent bootstrap (above)                                                                                                                                                                     |
+| `pnpm dev:infra`                             | Start the Docker services and wait until healthy                                                                                                                                                 |
+| `pnpm dev`                                   | Run all apps with hot reload, plus `tsc --watch` for shared packages                                                                                                                             |
+| `pnpm dev:stop`                              | Stop the Docker services (data is kept)                                                                                                                                                          |
+| `pnpm dev:logs`                              | Follow infrastructure logs                                                                                                                                                                       |
+| `pnpm dev:reset`                             | **Destructive:** deletes local Docker volumes after you type `reset`, then reruns setup                                                                                                          |
+| `pnpm db:generate`                           | Generate a SQL migration from the Drizzle schema (`--name <slug>`)                                                                                                                               |
+| `pnpm db:migrate`                            | Apply migrations to `DATABASE_URL` (`packages/db/.env`)                                                                                                                                          |
+| `pnpm db:seed`                               | Development seed (refuses to run with `NODE_ENV=production`). Reference data is also applied by `db:migrate`.                                                                                    |
+| `pnpm db:studio`                             | Drizzle Studio                                                                                                                                                                                   |
+| `pnpm build` / `lint` / `typecheck` / `test` | Turborepo tasks across the workspace (cached)                                                                                                                                                    |
+| `pnpm test:integration`                      | PostgreSQL-backed tests (needs `dev:infra`)                                                                                                                                                      |
+| `pnpm test:e2e`                              | Playwright against production builds; web e2e starts its own API (:4101) and web (:3101) on the test DB + Mailpit (first time: `pnpm --filter @ajkerhisab/web exec playwright install chromium`) |
+| `pnpm format`                                | Prettier                                                                                                                                                                                         |
 
 Run a single workspace with `pnpm --filter @ajkerhisab/<name> <script>`.
 
@@ -90,5 +103,7 @@ Running one app on its own? Build its dependencies first:
 | Port already allocated                                 | Change the port in `infrastructure/localdev/.env` and the matching URLs                                         |
 | `Can't find meta/_journal.json`                        | No migrations exist yet: run `pnpm db:generate`                                                                 |
 | API exits with `Invalid API environment configuration` | The message lists each invalid variable. Compare `apps/api/.env` with `.env.example`.                           |
-| Web shows "Unavailable" for API/Database               | Start the API (`pnpm dev`) and infrastructure (`pnpm dev:infra`)                                                |
+| Web shows "Something went wrong" right after sign-in   | The API isn't reachable from the web server: start it (`pnpm dev`) and infrastructure (`pnpm dev:infra`)        |
+| No sign-in email arrives                               | Open Mailpit (http://localhost:8025). Check `SMTP_URL` in `apps/api/.env` and that `pnpm dev:infra` is running. |
+| "Too many attempts" on sign-in                         | Magic links are limited to 5 per 5 minutes per IP. Wait, or restart the API (limits are in memory).             |
 | Integration tests can't connect                        | `pnpm dev:infra`. `ajkerhisab_test` is created on first volume creation. After an old volume: `pnpm dev:reset`. |

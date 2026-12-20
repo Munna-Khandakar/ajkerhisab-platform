@@ -42,13 +42,13 @@
   },
   "devDependencies": {
     "@ajkerhisab/config": "workspace:*",
+    "@ajkerhisab/contracts": "workspace:*",
     "@types/node": "catalog:",
     "@types/pg": "8.23.1",
     "drizzle-kit": "0.31.11",
     "eslint": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
-    "@ajkerhisab/contracts": "workspace:*"
+    "vitest": "catalog:"
   }
 }

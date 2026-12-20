@@ -8,7 +8,8 @@ authoritative backend.
                     Browser                               External AI client (Phase 6)
            ┌───────────┴───────────┐                                 │  OAuth 2.1 + MCP
    www.ajkerhisab.com      app.ajkerhisab.com                        │
-   ┌───────────────┐       ┌────────────────┐   REST (server-side)   ▼
+   ┌───────────────┐       ┌────────────────┐ /api/auth, /api/v1 ▼
+                                    (same-origin proxy, cookie forwarded)
    │ apps/marketing│       │   apps/web     │──────────────►┌──────────────────────┐
    │ Astro static  │       │ Next.js 16 BFF │               │      apps/api        │
    │ + React       │       │ (no business   │◄──────────────│ NestJS 12 modular    │
@@ -39,13 +40,19 @@ authoritative backend.
 
 ```
 config/            validated environment (Zod), injected as APP_ENV
+common/            request id, error filter, validation pipe, decorators, redaction
 modules/
   database/        Drizzle pool provider (DATABASE), closed on shutdown
   health/          /health/live, /health/ready
-  # added per phase, one folder per domain (controller + service + repository + tests):
-  # auth users workspaces features ledger accounts transactions categories budgets goals
-  # recurring bills debts reports calculators imports ai-connect audit
-bootstrap.ts       app factory (helmet, CORS, logging, OpenAPI, shutdown hooks)
+  mail/            SMTP sender + bilingual templates (magic links)
+  auth/            Better Auth instance (AUTH), SessionGuard, OriginGuard, /v1/auth/providers
+  audit/           append-only audit events (redacted) + activity queries
+  users/           /v1/me: profile, sessions, sign-in methods, export, deletion
+  workspaces/      workspaces, membership, roles → permissions, WorkspaceGuard, onboarding
+  features/        effective availability, FeatureGuard, Explore Features, Notify me
+  # next phases: ledger accounts transactions categories budgets goals recurring bills
+  # debts reports calculators imports ai-connect
+bootstrap.ts       app factory (Better Auth mount, body parsing, helmet, CORS, validation, errors, OpenAPI)
 main.ts            entry (loads .env in development only)
 cli/migrate.ts     production migration entry
 ```
@@ -56,8 +63,13 @@ Domain modules expose services. Controllers (REST) and MCP tools are thin adapte
 ## Cross-cutting rules
 
 - **Tenancy:** every workspace-owned row carries `workspace_id`. Every protected operation checks
-  identity → membership → permission → feature availability on the server. PostgreSQL RLS is
-  being evaluated as defense in depth ([DATABASE.md](DATABASE.md), [SECURITY.md](SECURITY.md)).
+  identity → membership → permission → feature availability on the server. RLS is deferred
+  for V1 ([ADR-0009](../adr/0009-row-level-security.md), proposed); every data endpoint has a
+  cross-workspace leakage test.
+- **Web ↔ API:** the browser calls only the web origin. `apps/web/src/app/api/[...path]`
+  proxies `/api/auth/*` and `/api/v1/*` to the API, so the Better Auth session cookie stays
+  first-party ([ADR-0008](../adr/0008-better-auth-and-bff.md)). Server components call the API
+  directly with the forwarded cookie (`src/lib/server-api.ts`), never cached.
 - **Money:** [ADR-0004](../adr/0004-money-representation.md). **Ledger:** balanced journal entries;
   writes are atomic and idempotent (design in DATABASE.md, reviewed before Phase 3 writes).
 - **Configuration:** each app validates its environment at startup. Only `PUBLIC_*` and

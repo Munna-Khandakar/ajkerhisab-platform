@@ -1,6 +1,7 @@
 // Shared helpers for the localdev scripts. Node.js built-ins only.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
@@ -49,16 +50,43 @@ export function compose(args, options = {}) {
   return run('docker', [...base, ...args], options);
 }
 
-/** Copy example → target only when the target does not exist. Never overwrites. */
-export function copyIfMissing(example, target) {
+/** Placeholders in .env.example files that setup replaces with fresh random values. */
+const GENERATED = { BETTER_AUTH_SECRET: () => randomBytes(32).toString('base64') };
+const PLACEHOLDER = /^replace-me/;
+
+function fillGenerated(text) {
+  return text.replace(/^([A-Z0-9_]+)=(.*)$/gm, (line, key, value) =>
+    GENERATED[key] && PLACEHOLDER.test(value) ? `${key}=${GENERATED[key]()}` : line,
+  );
+}
+
+/**
+ * Create target from example when missing (generating secrets). When the target exists, its
+ * values are never changed: only keys that are new in the example are appended.
+ */
+export function syncEnvFile(example, target) {
   const rel = relative(repoRoot, target);
-  if (existsSync(target)) {
-    ok(`${rel} ${dim('(kept existing)')}`);
-    return false;
+  if (!existsSync(target)) {
+    writeFileSync(target, fillGenerated(readFileSync(example, 'utf8')));
+    ok(`${rel} ${dim('(created from example)')}`);
+    return;
   }
-  copyFileSync(example, target);
-  ok(`${rel} ${dim('(created from example)')}`);
-  return true;
+  const current = readEnvFile(target);
+  const missing = readFileSync(example, 'utf8')
+    .split('\n')
+    .filter((line) => {
+      const m = /^([A-Z0-9_]+)=/.exec(line);
+      return m && !(m[1] in current);
+    });
+  if (missing.length === 0) {
+    ok(`${rel} ${dim('(kept existing)')}`);
+    return;
+  }
+  appendFileSync(
+    target,
+    `\n# Added by pnpm dev:setup (new settings; existing values untouched)\n${fillGenerated(missing.join('\n'))}\n`,
+  );
+  ok(`${rel} ${dim(`(kept existing, added ${missing.map((l) => l.split('=')[0]).join(', ')})`)}`);
 }
 
 /** Parse KEY=VALUE lines (no interpolation). */

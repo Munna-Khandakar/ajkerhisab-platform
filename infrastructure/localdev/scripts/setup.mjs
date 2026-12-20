@@ -7,7 +7,6 @@ import {
   ask,
   bold,
   compose,
-  copyIfMissing,
   localdevDir,
   ok,
   readEnvFile,
@@ -15,6 +14,7 @@ import {
   requireDocker,
   run,
   step,
+  syncEnvFile,
   warn,
 } from './lib.mjs';
 
@@ -29,7 +29,7 @@ if (major !== 26) {
 } else ok(`Node.js ${process.versions.node}`);
 requireDocker();
 
-step('Creating local environment files (existing files are never overwritten)');
+step('Local environment files (existing values are never changed; new settings are appended)');
 const envFiles = [
   ['infrastructure/localdev/.env.example', 'infrastructure/localdev/.env'],
   ['apps/api/.env.example', 'apps/api/.env'],
@@ -38,7 +38,7 @@ const envFiles = [
   ['packages/db/.env.example', 'packages/db/.env'],
 ];
 for (const [example, target] of envFiles)
-  copyIfMissing(resolve(repoRoot, example), resolve(repoRoot, target));
+  syncEnvFile(resolve(repoRoot, example), resolve(repoRoot, target));
 
 step('Starting Docker infrastructure and waiting for health checks');
 compose(['up', '--detach', '--wait']);
@@ -58,13 +58,11 @@ else ok('Skipped (run `pnpm db:seed` any time)');
 
 step('External credentials');
 const apiEnv = readEnvFile(resolve(repoRoot, 'apps/api/.env'));
-const pending = [
-  ['GOOGLE_CLIENT_ID', 'Google sign-in (Phase 2)'],
-  ['GOOGLE_CLIENT_SECRET', 'Google sign-in (Phase 2)'],
-].filter(([key]) => !apiEnv[key]);
-if (pending.length === 0) ok('All known credentials are set');
-for (const [key, purpose] of pending)
-  warn(`${key} is not set — needed for ${purpose}; not required yet.`);
+if (apiEnv.GOOGLE_CLIENT_ID && apiEnv.GOOGLE_CLIENT_SECRET) ok('Google sign-in is configured');
+else
+  warn(
+    'GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are not set in apps/api/.env — "Continue with Google" stays hidden. Email sign-in works through Mailpit.',
+  );
 
 const infra = readEnvFile(resolve(localdevDir, '.env'));
 console.log(`
