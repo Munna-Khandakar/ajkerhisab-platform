@@ -48,7 +48,7 @@
 - The API image (359 MB) can be slimmed (Phase 7).
 - `drizzle-kit` pulls deprecated `@esbuild-kit/*` (dev-only).
 
-## Phase 2: Platform foundation ✅, awaiting review (2026-12-20)
+## Phase 2: Platform foundation ✅ (2026-12-20, reviewed)
 
 | ID    | Item                           | Result                                                                                                                                                                                                                  |
 | ----- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -91,7 +91,29 @@
 - Full Bangla copy review by a native speaker is still needed (P5-01).
 - Phase 1 follow-ups still open: web container exit code 143 on SIGTERM; self-hosted fonts.
 
-## Next: Phase 3 (ledger), after review
+## Phase 3: Personal Finance core 🚧 (started 2026-12-20)
 
-Start with the ledger design sign-off (P3-01), then accounts, transactions, transfers and the
-onboarding accounts step. See [IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md).
+Decisions recorded before any ledger code: ledger design approved (DATABASE.md §4), RLS
+deferred ([ADR-0009](../adr/0009-row-level-security.md) accepted), edits shown as the latest
+version with history in details, splits up to 10 lines.
+
+| ID    | Item                          | Result                                                                                                                                                                                                                                                             |
+| ----- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P3-01 | Ledger design sign-off        | ✅ Approved by the product owner                                                                                                                                                                                                                                   |
+| P3-02 | Ledger schema and triggers    | ✅ Migrations 0003 (accounts, groups, entries, lines, idempotency keys; tenant-scoped composite FKs) and 0004 (deferred balance + single-currency check at commit; immutable lines and entries; no appending lines; no TRUNCATE; erasure only on account deletion) |
+| P3-03 | `LedgerService` + idempotency | ✅ post / reverse / correct (reverse + linked replacement) / balances / Opening Balance Equity; `IdempotencyService` (same key → replay, different body → 422, concurrent duplicates → one write). No REST endpoints yet: domain modules call it                   |
+| P3-04 | Accounts                      | Next                                                                                                                                                                                                                                                               |
+
+**Fixed in this increment:** the API integration tests had been running against the
+_development_ database (`apps/api/.env` had no `TEST_DATABASE_URL`). They now require a
+database whose name ends in `_test` and apply migrations themselves.
+
+### Verification (2026-12-20)
+
+| Check                                 | Result                                        |
+| ------------------------------------- | --------------------------------------------- |
+| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks                |
+| `pnpm test`                           | ✅ 122 unit tests                             |
+| `pnpm build`                          | ✅ 9/9                                        |
+| `pnpm test:integration`               | ✅ 59 (db 17, API 42), on `ajkerhisab_test`   |
+| `pnpm test:e2e`                       | ✅ web 17 (+1 desktop-only skip), marketing 8 |

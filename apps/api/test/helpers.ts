@@ -2,14 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { createDatabase, seedReferenceData, type DatabaseHandle } from '@ajkerhisab/db';
+import { createDatabase, runMigrations, type DatabaseHandle } from '@ajkerhisab/db';
 
 /**
  * Integration-test harness: the real Nest app (Better Auth included) against the test
  * database and the local Mailpit SMTP server (pnpm dev:infra / CI services).
  */
 if (existsSync('.env')) process.loadEnvFile('.env');
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
+// Tests never touch the development database: they require a separate *_test database.
+const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+if (!testDatabaseUrl || !new URL(testDatabaseUrl).pathname.endsWith('_test')) {
+  throw new Error(
+    'TEST_DATABASE_URL must point at a database whose name ends in _test (see apps/api/.env.example).',
+  );
+}
+process.env.DATABASE_URL = testDatabaseUrl;
 process.env.OPENAPI_ENABLED = 'true';
 process.env.BETTER_AUTH_SECRET ??= 'integration-test-secret-'.padEnd(40, 'x');
 process.env.SMTP_URL ??= 'smtp://127.0.0.1:1025';
@@ -25,8 +32,9 @@ export interface Harness {
 }
 
 export async function boot(): Promise<Harness> {
-  const database = createDatabase({ connectionString: process.env.DATABASE_URL!, max: 2 });
-  await seedReferenceData(database.db);
+  // Same path as production: migrations (with reference data) under an advisory lock.
+  await runMigrations(testDatabaseUrl!);
+  const database = createDatabase({ connectionString: testDatabaseUrl!, max: 2 });
   const { createApp } = await import('../src/bootstrap.js');
   const { app } = await createApp();
   await app.init();

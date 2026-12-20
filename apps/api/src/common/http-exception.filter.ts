@@ -39,6 +39,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
         error: typeof r.error === 'string' ? r.error : (HttpStatus[status] ?? 'Error'),
         message,
         ...(Array.isArray(r.issues) ? { issues: r.issues as ApiError['issues'] } : {}),
+        ...(typeof r.code === 'string' ? { code: r.code } : {}),
         requestId: req.requestId,
       };
     } else {

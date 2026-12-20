@@ -3,6 +3,7 @@ import {
   auditQuerySchema,
   completeOnboardingSchema,
   deleteAccountSchema,
+  idempotencyKeySchema,
   updateProfileSchema,
   updateWorkspaceSettingsSchema,
   workspaceSettingsSchema,
@@ -57,5 +58,14 @@ describe('platform contracts', () => {
   it('caps audit page size', () => {
     expect(auditQuerySchema.parse({}).limit).toBe(30);
     expect(auditQuerySchema.safeParse({ limit: '500' }).success).toBe(false);
+  });
+
+  it('idempotency keys accept UUIDs and reject short or unsafe values', () => {
+    expect(idempotencyKeySchema.safeParse('3f1c2b9e-8d4a-4f61-9a7e-2c5d8b1e0f42').success).toBe(
+      true,
+    );
+    expect(idempotencyKeySchema.safeParse('short').success).toBe(false);
+    expect(idempotencyKeySchema.safeParse('has spaces in it').success).toBe(false);
+    expect(idempotencyKeySchema.safeParse('x'.repeat(129)).success).toBe(false);
   });
 });

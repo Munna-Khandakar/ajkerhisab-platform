@@ -26,6 +26,17 @@ export const apiErrorSchema = z.object({
   message: z.string(),
   /** Field-level validation issues, when the request body or query was invalid. */
   issues: z.array(z.object({ path: z.string(), message: z.string() })).optional(),
+  /** Stable machine-readable reason for business-rule violations (e.g. "unbalanced"). */
+  code: z.string().optional(),
   requestId: z.string().optional(),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
+
+/**
+ * `Idempotency-Key` header for financial writes: a client-generated unique value (a UUID is
+ * ideal). Retrying with the same key returns the original result instead of writing twice.
+ */
+export const IDEMPOTENCY_KEY_HEADER = 'idempotency-key';
+export const idempotencyKeySchema = z
+  .string()
+  .regex(/^[A-Za-z0-9._:-]{8,128}$/, 'Expected 8–128 letters, digits or . _ : -');

@@ -10,6 +10,7 @@ import { SessionGuard } from './modules/auth/session.guard.js';
 import { DatabaseModule } from './modules/database/database.module.js';
 import { FeaturesModule } from './modules/features/features.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
@@ -37,6 +38,7 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
     WorkspacesModule,
     FeaturesModule,
     UsersModule,
+    LedgerModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

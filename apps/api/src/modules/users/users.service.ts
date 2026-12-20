@@ -173,7 +173,10 @@ export class UsersService {
       if (u.email.toLowerCase() !== confirmEmail.trim().toLowerCase()) {
         throw new ForbiddenException('The email you typed doesn’t match this account.');
       }
+      // The only places where history may be erased: the audit trail and the ledger
+      // (migrations 0002 and 0004), and only for the workspaces deleted below.
       await tx.execute(sql`SET LOCAL ajkerhisab.audit_erasure = 'on'`);
+      await tx.execute(sql`SET LOCAL ajkerhisab.erasure = 'on'`);
 
       // Workspaces where this user is the sole owner are deleted with all their data.
       const owned = await tx

@@ -22,6 +22,20 @@
       "when": 1797773677272,
       "tag": "0002_audit_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797779082575,
+      "tag": "0003_ledger_core",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797779087976,
+      "tag": "0004_ledger_guards",
+      "breakpoints": true
     }
   ]
 }

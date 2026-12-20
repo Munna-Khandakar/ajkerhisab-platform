@@ -1,8 +1,7 @@
 # 0009: Tenant isolation in the application layer for V1; RLS deferred
 
-- **Status:** **Proposed** (2026-12-20). Recommended by engineering and implemented this way in
-  Phase 2; it needs the product owner's confirmation at the Phase 2 review. Revisit before shared
-  (multi-member) workspaces or MCP access ships.
+- **Status:** **Accepted** (2026-12-20, confirmed by the product owner before Phase 3). Revisit
+  before shared (multi-member) workspaces or MCP access ships.
 
 ## Context
 
