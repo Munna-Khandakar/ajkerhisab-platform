@@ -1,6 +1,6 @@
 # AjkerHisab — Feature Matrix
 
-> Last updated: 2026-12-20 (Phase 2).
+> Last updated: 2026-12-20 (Phase 3 + marketing landing increment).
 > Statuses: **Not started** · **In progress** · **Implemented** · **Tested** · **Ready for production** · **Coming Soon**
 > Definition: _Implemented_ = business logic + persistence + authorization + UI states. _Tested_ = Implemented + passing unit/integration/E2E tests as relevant. A rendering UI alone is never _Implemented_.
 > Update this file in the same change that moves a feature's status.
@@ -87,17 +87,17 @@
 
 ## Calculators and localization
 
-| Feature      | Sub-feature                                        | Status      |
-| ------------ | -------------------------------------------------- | ----------- |
-| Calculators  | Savings (public and app)                           | Not started |
-|              | Loan (public and app)                              | Not started |
-|              | Income tax: public manual                          | Not started |
-|              | Income tax: workspace-linked estimate and forecast | Not started |
-|              | Tax rule verification against official source      | Not started |
-|              | Tax savings goal                                   | Not started |
-| Localization | Bangla and English UI                              | Not started |
-|              | Bangla digit input, BDT formatting                 | Not started |
-|              | Asia/Dhaka dates, July–June income year            | Not started |
+| Feature      | Sub-feature                                        | Status                                   |
+| ------------ | -------------------------------------------------- | ---------------------------------------- |
+| Calculators  | Savings (public and app)                           | Public: Tested (en/bn); app: Not started |
+|              | Loan (public and app)                              | Not started                              |
+|              | Income tax: public manual                          | Not started                              |
+|              | Income tax: workspace-linked estimate and forecast | Not started                              |
+|              | Tax rule verification against official source      | Not started                              |
+|              | Tax savings goal                                   | Not started                              |
+| Localization | Bangla and English UI                              | Not started                              |
+|              | Bangla digit input, BDT formatting                 | Not started                              |
+|              | Asia/Dhaka dates, July–June income year            | Not started                              |
 
 ## AI Connect (MCP)
 
@@ -116,14 +116,24 @@
 
 ## Marketing site
 
-| Feature                           | Status      |
-| --------------------------------- | ----------- |
-| Landing page (prototype sections) | Not started |
-| Public calculators (islands)      | Not started |
-| Coming Soon section               | Not started |
-| FAQ                               | Not started |
-| Privacy policy and terms          | Not started |
-| SEO, metadata, sitemap            | Not started |
+| Feature                           | Status                                                                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Landing page (prototype sections) | Tested — Bangla default at `/`, English at `/en/`; light/dark, keyboard-accessible sample preview, layered hero, asymmetric stories, local fonts and reduced motion |
+| Public calculators (islands)      | Savings: Tested (en/bn, browser-only); tax and loan: Not started, shown as Coming Soon                                                                              |
+| Coming Soon section               | Tested — six grouped cards; links to the existing workspace feature catalog; no public notification collection                                                      |
+| FAQ                               | Tested — native details, localized answers matching current product availability                                                                                    |
+| Privacy policy and terms          | Not started                                                                                                                                                         |
+| SEO, metadata, sitemap            | In progress — localized metadata, canonical and language alternates, sitemap and robots; social image and launch-domain verification remain                         |
+
+The marketing page presents accounts as available, and transactions, budgets, goals, AI
+Connect, and tax/loan calculators as planned. Dashboard amounts are fictional sample data;
+the preview does not call authenticated APIs. The landing implementation does not change
+the delivery status of any application feature. Privacy/terms, verified tax rules, public
+notification collection (Q-08), app font hosting, and final launch readiness remain separate work.
+
+The sample account cards, dashboard Overview/Accounts lists and floating bKash card use
+the owner's supplied images through one shared renderer, with locally optimized images,
+source records, and support for both languages and themes.
 
 ## Operations
 

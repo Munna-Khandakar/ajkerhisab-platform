@@ -20,16 +20,24 @@ export function calculateSavingsPlan(
   input: SavingsFormInput,
   locale: Locale = 'en',
 ): SavingsFormResult {
+  const l = (en: string, bn: string) => (locale === 'bn' ? bn : en);
   const target = safeParseMoney(input.target);
   if (!target.success || target.data.minor <= 0n) {
-    return { ok: false, field: 'target', message: 'Enter a target amount greater than zero.' };
+    return {
+      ok: false,
+      field: 'target',
+      message: l('Enter a target amount greater than zero.', 'শূন্যের চেয়ে বেশি লক্ষ্যের পরিমাণ লিখুন।'),
+    };
   }
   const saved = input.saved.trim() === '' ? safeParseMoney('0') : safeParseMoney(input.saved);
   if (!saved.success || saved.data.minor < 0n) {
     return {
       ok: false,
       field: 'saved',
-      message: 'Enter the amount saved so far (or leave it empty).',
+      message: l(
+        'Enter the amount saved so far (or leave it empty).',
+        'ইতিমধ্যে জমানো পরিমাণ লিখুন অথবা ঘরটি খালি রাখুন।',
+      ),
     };
   }
   const months = Number(toLatinDigits(input.months.trim()));
@@ -37,7 +45,10 @@ export function calculateSavingsPlan(
     return {
       ok: false,
       field: 'months',
-      message: 'Enter a whole number of months between 1 and 600.',
+      message: l(
+        'Enter a whole number of months between 1 and 600.',
+        '১ থেকে ৬০০-এর মধ্যে পূর্ণসংখ্যায় মাস লিখুন।',
+      ),
     };
   }
   const result = monthlySavingRequired({ target: target.data, saved: saved.data, months });

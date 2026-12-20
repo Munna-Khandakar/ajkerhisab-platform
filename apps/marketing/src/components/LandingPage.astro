@@ -1,0 +1,648 @@
+---
+import { Brand, ThemeToggle } from '@ajkerhisab/ui';
+import { t, type Locale } from '@ajkerhisab/i18n';
+import Base from '../layouts/Base.astro';
+import Icon from './Icon.astro';
+import FeatureStories from './FeatureStories.astro';
+import { ProductPreview } from './ProductPreview';
+import { SavingsCalculator } from './SavingsCalculator';
+import { getAccountIconImages } from '../lib/account-icons';
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const accountIcons = await getAccountIconImages();
+const l = (en: string, bn: string) => (locale === 'bn' ? bn : en);
+const appUrl = new URL(import.meta.env.PUBLIC_APP_URL ?? 'https://app.ajkerhisab.com');
+const app = (path = '/') => new URL(path, appUrl).href;
+const home = locale === 'bn' ? '/' : '/en/';
+const soon = l('Coming Soon', 'শীঘ্রই আসছে');
+const nav = [
+  ['#personal', l('Personal Finance', 'ব্যক্তিগত হিসাব')],
+  ['#calculators', l('Calculators', 'ক্যালকুলেটর')],
+  ['#upcoming', l('Coming Soon', 'শীঘ্রই আসছে')],
+  ['#faq', l('FAQ', 'জিজ্ঞাসা')],
+];
+const upcoming = [
+  {
+    icon: 'users',
+    title: l('Family Finance', 'পারিবারিক হিসাব'),
+    copy: l('A shared view of household money.', 'পরিবারের আয়-ব্যয়ের যৌথ হিসাব।'),
+  },
+  {
+    icon: 'store',
+    title: l('Business & POS', 'ব্যবসা ও POS'),
+    copy: l('Sales, stock, and everyday operations.', 'বিক্রয়, মজুত ও দৈনন্দিন কার্যক্রম।'),
+  },
+  {
+    icon: 'briefcase',
+    title: l('Freelance & Invoicing', 'ফ্রিল্যান্স ও ইনভয়েস'),
+    copy: l('Client work and invoices, organized.', 'ক্লায়েন্টের কাজ ও ইনভয়েসের হিসাব।'),
+  },
+  {
+    icon: 'house',
+    title: l('Property Management', 'সম্পত্তি ব্যবস্থাপনা'),
+    copy: l('Keep rent and property records together.', 'ভাড়া ও সম্পত্তির হিসাব এক জায়গায়।'),
+  },
+  {
+    icon: 'utensils',
+    title: l('Mess & Restaurant', 'মেস ও রেস্তোরাঁ'),
+    copy: l('Meal costs and daily food operations.', 'খাবারের খরচ ও দৈনন্দিন ব্যবস্থাপনা।'),
+  },
+  {
+    icon: 'workflow',
+    title: l('Automations', 'অটোমেশন'),
+    copy: l('Less repetition in your daily হিসাব.', 'দৈনন্দিন হিসাবে কম পুনরাবৃত্তি।'),
+  },
+] as const;
+const faqs = [
+  [
+    l('What can I use today?', 'এখন কোন সুবিধা ব্যবহার করতে পারব?'),
+    l(
+      'Create a personal workspace, organize cash, bank and mobile wallet accounts, record opening balances, and use the public savings calculator. Transactions, budgets, goals and reports are coming later.',
+      'ব্যক্তিগত ওয়ার্কস্পেস তৈরি করুন, নগদ, ব্যাংক ও মোবাইল ওয়ালেট অ্যাকাউন্ট সাজান, প্রারম্ভিক ব্যালেন্স লিখুন এবং সঞ্চয় ক্যালকুলেটর ব্যবহার করুন। লেনদেন, বাজেট, লক্ষ্য ও রিপোর্ট পরে আসবে।',
+    ),
+  ],
+  [
+    l(
+      'Does AjkerHisab connect to my bank or bKash?',
+      'আজকের হিসাব কি ব্যাংক বা বিকাশে সরাসরি যুক্ত হয়?',
+    ),
+    l(
+      'No. You enter account information yourself. AjkerHisab does not automatically access your bank or mobile wallet, and you do not need to provide their passwords or PINs.',
+      'না। অ্যাকাউন্টের তথ্য আপনি নিজে লিখবেন। আজকের হিসাব ব্যাংক বা মোবাইল ওয়ালেটে স্বয়ংক্রিয়ভাবে প্রবেশ করে না। সেগুলোর পাসওয়ার্ড বা পিন দেওয়ার প্রয়োজন নেই।',
+    ),
+  ],
+  [
+    l('Do I need an account for the savings calculator?', 'সঞ্চয় ক্যালকুলেটরের জন্য অ্যাকাউন্ট লাগবে?'),
+    l(
+      'No. It works on this page without signing in. The amounts you enter stay in your browser and are not saved to a workspace.',
+      'না। সাইন ইন ছাড়াই এই পাতায় হিসাব করা যায়। আপনার লেখা পরিমাণ ব্রাউজারেই থাকে, কোনো ওয়ার্কস্পেসে সংরক্ষণ করা হয় না।',
+    ),
+  ],
+  [
+    l('Can I use Bangla and Bangla numbers?', 'বাংলা ভাষা ও বাংলা সংখ্যা ব্যবহার করা যাবে?'),
+    l(
+      'Yes. Switch between English and Bangla at the top of the page. The savings calculator accepts both English and Bangla digits.',
+      'হ্যাঁ। পাতার ওপর থেকে বাংলা ও ইংরেজি বদলাতে পারবেন। সঞ্চয় ক্যালকুলেটরে বাংলা ও ইংরেজি দুই ধরনের সংখ্যাই লেখা যায়।',
+    ),
+  ],
+  [
+    l('Do I have to connect an AI assistant?', 'AI সহকারী যুক্ত করা কি বাধ্যতামূলক?'),
+    l(
+      'No. AI Connect is an optional, planned feature. No external AI connection is available on this page, and you can use the account workspace without one.',
+      'না। AI সংযোগ একটি ঐচ্ছিক, পরিকল্পিত সুবিধা। এই পাতায় কোনো বাহ্যিক AI সংযোগ নেই। এটি ছাড়াই অ্যাকাউন্ট ওয়ার্কস্পেস ব্যবহার করতে পারবেন।',
+    ),
+  ],
+  [
+    l('When will the other features be available?', 'অন্যান্য সুবিধা কবে আসবে?'),
+    l(
+      'They will appear as Coming Soon until they are ready. There are no announced release dates. You can explore planned features in your workspace.',
+      'প্রস্তুত না হওয়া পর্যন্ত সেগুলো শীঘ্রই আসছে হিসেবে দেখানো হবে। প্রকাশের তারিখ এখনো ঘোষণা করা হয়নি। ওয়ার্কস্পেসে পরিকল্পিত সুবিধাগুলো দেখতে পারবেন।',
+    ),
+  ],
+];
+---
+
+<Base
+  lang={locale}
+  title={l(
+    'AjkerHisab — All your Taka. One clear picture.',
+    'আজকের হিসাব — সব টাকার হিসাব, এক জায়গায়।',
+  )}
+  description={l(
+    'Bring cash, bank and mobile wallet accounts together. Personal finance for Bangladesh, in Bangla and English, with a free savings calculator.',
+    'নগদ, ব্যাংক ও মোবাইল ওয়ালেটের হিসাব এক জায়গায়। বাংলাদেশের জন্য ব্যক্তিগত অর্থ ব্যবস্থাপনা, বাংলা ও ইংরেজিতে। সঞ্চয় ক্যালকুলেটর ব্যবহার করুন বিনামূল্যে।',
+  )}
+>
+  <a class="skip-link" href="#main">
+    {l('Skip to content', 'মূল বিষয়বস্তুতে যান')}
+  </a>
+  <header class="site-header">
+    <div class="landing-container header-inner">
+      <a class="brand-link" href={home} aria-label={l('AjkerHisab home', 'আজকের হিসাব হোম')}>
+        <Brand />
+      </a>
+      <nav class="desktop-nav" aria-label={l('Main navigation', 'প্রধান নেভিগেশন')}>
+        {nav.map(([href, label]) => (
+          <a href={href}>{label}</a>
+        ))}
+      </nav>
+      <div class="header-actions">
+        <ThemeToggle client:load label={t(locale, 'common.theme.toggle')} />
+        <a
+          class="language-link"
+          href={locale === 'bn' ? '/en/' : '/'}
+          lang={locale === 'bn' ? 'en' : 'bn'}
+          hreflang={locale === 'bn' ? 'en' : 'bn'}
+          aria-label={l('Read in Bangla', 'Read in English')}
+        >
+          {l('বাংলা', 'EN')}
+        </a>
+        <a class="signin-link" href={app()}>
+          {l('Sign in', 'সাইন ইন')}
+        </a>
+        <a class="landing-button primary header-cta" href={app()}>
+          {l('Get started', 'শুরু করুন')}
+          <Icon name="arrow" />
+        </a>
+        <details class="mobile-menu">
+          <summary aria-label={l('Open navigation', 'নেভিগেশন খুলুন')}>
+            <span aria-hidden="true" class="menu-lines"></span>
+          </summary>
+          <nav aria-label={l('Mobile navigation', 'মোবাইল নেভিগেশন')}>
+            {nav.map(([href, label]) => (
+              <a href={href}>{label}</a>
+            ))}
+            <a href={app()}>
+              {l('Sign in', 'সাইন ইন')}
+              <Icon name="arrow" />
+            </a>
+          </nav>
+        </details>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="landing-hero" aria-labelledby="hero-title">
+      <div class="landing-container">
+        <div class="hero-copy">
+          <p class="hero-tagline" lang="bn">
+            আজকের হিসাব, আগামীর সঞ্চয়।
+          </p>
+          <h1 id="hero-title">
+            {l('All your Taka.', 'সব টাকার হিসাব।')}
+            <span class="hero-accent">
+              {l('One clear picture.', 'এক জায়গায়, সহজেই।')}
+              <svg class="hero-underline" viewBox="0 0 620 18" fill="none" aria-hidden="true">
+                <path
+                  d="M4 12C146 1 363 1 616 9M117 16C273 9 436 9 558 14"
+                  stroke="currentColor"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </span>
+          </h1>
+          <p class="hero-description">
+            {l(
+              'Bring your cash, bank, bKash, Nagad and Rocket accounts together. Start with your balances today. Build better money habits for tomorrow.',
+              'নগদ টাকা, ব্যাংক, বিকাশ, নগদ ও রকেট অ্যাকাউন্ট একসঙ্গে রাখুন। আজ থেকেই নিজের ব্যালেন্স বুঝুন, আগামীর জন্য ভালো অভ্যাস গড়ুন।',
+            )}
+          </p>
+          <div class="hero-actions">
+            <a class="landing-button primary large" href={app()}>
+              {l('Create your workspace', 'ওয়ার্কস্পেস তৈরি করুন')}
+              <Icon name="arrow" />
+            </a>
+            <a class="landing-button secondary large" href="#calculators">
+              <Icon name="target" />
+              {l('Plan your savings', 'সঞ্চয়ের পরিকল্পনা করুন')}
+            </a>
+          </div>
+          <div class="hero-local">
+            <span>
+              <span class="bd-flag" aria-hidden="true">
+                🇧🇩
+              </span>
+              {l('Made for Bangladesh', 'বাংলাদেশের জন্য তৈরি')}
+            </span>
+            <span>
+              <Icon name="globe" />
+              {l('Bangla & English', 'বাংলা ও ইংরেজি')}
+            </span>
+            <span>
+              <b aria-hidden="true">৳</b>
+              {l('BDT-first', 'টাকায় হিসাব')}
+            </span>
+          </div>
+        </div>
+        <ProductPreview client:visible locale={locale} accountIcons={accountIcons} />
+        <noscript>
+          <p class="hero-caption">
+            {l(
+              'Enable JavaScript to switch preview views and use the savings calculator. You can still browse this page and open your workspace.',
+              'নমুনার দৃশ্য বদলাতে ও সঞ্চয় ক্যালকুলেটর ব্যবহার করতে JavaScript চালু করুন। পাতার লেখা পড়তে ও ওয়ার্কস্পেস খুলতে এটি দরকার নেই।',
+            )}
+          </p>
+        </noscript>
+        <p class="hero-caption">
+          {l(
+            'A look at where we’re headed. Accounts are available now; spending, budgets and goals are on the way.',
+            'আগামীর সুবিধার এক ঝলক। অ্যাকাউন্ট এখন ব্যবহার করা যায়; লেনদেন, বাজেট ও সঞ্চয়ের লক্ষ্য আসছে।',
+          )}
+        </p>
+      </div>
+    </section>
+
+    <section
+      class="landing-section personal-section"
+      id="personal"
+      aria-labelledby="personal-title"
+    >
+      <div class="landing-container">
+        <div class="section-intro">
+          <div>
+            <p class="eyebrow">{l('PERSONAL FINANCE, FIRST', 'প্রথমে ব্যক্তিগত হিসাব')}</p>
+            <h2 id="personal-title">
+              {l('A little less guesswork.', 'হিসাব হোক স্পষ্ট।')}
+              <br />
+              {l('A lot more clarity.', 'সিদ্ধান্ত হোক সহজ।')}
+            </h2>
+          </div>
+          <p>
+            {l(
+              'Your everyday money deserves a place of its own. Start with your accounts, then grow into a fuller picture as new features arrive.',
+              'নিজের টাকার হিসাবের জন্য নিজের একটি জায়গা। অ্যাকাউন্ট দিয়ে শুরু করুন, নতুন সুবিধা এলে ধীরে ধীরে হিসাবের পরিধি বাড়ান।',
+            )}
+          </p>
+        </div>
+        <FeatureStories
+          locale={locale}
+          accountsUrl={app('/accounts')}
+          accountIcons={accountIcons}
+        />
+      </div>
+    </section>
+
+    <section class="local-section" id="bangladesh" aria-labelledby="local-title">
+      <div class="landing-container local-inner">
+        <div>
+          <p class="eyebrow">{l('ROOTED IN BANGLADESH', 'বাংলাদেশের জন্য')}</p>
+          <h2 id="local-title">
+            {l('Built around your everyday হিসাব.', 'আপনার প্রতিদিনের হিসাবের জন্য।')}
+          </h2>
+        </div>
+        <div class="local-points">
+          <div>
+            <span class="feature-icon">৳</span>
+            <span>
+              <b>{l('Taka, naturally', 'টাকায় হিসাব')}</b>
+              <small>{l('BDT amounts & local grouping', 'টাকা ও স্থানীয় সংখ্যা বিন্যাস')}</small>
+            </span>
+          </div>
+          <div>
+            <span class="feature-icon">
+              <Icon name="globe" />
+            </span>
+            <span>
+              <b>{l('Your language', 'নিজের ভাষায়')}</b>
+              <small>{l('English or বাংলা', 'বাংলা অথবা English')}</small>
+            </span>
+          </div>
+          <div>
+            <span class="feature-icon">
+              <Icon name="wallet" />
+            </span>
+            <span>
+              <b>{l('Familiar wallets', 'পরিচিত ওয়ালেট')}</b>
+              <small>bKash, Nagad, Rocket</small>
+            </span>
+          </div>
+          <div>
+            <span class="feature-icon">
+              <Icon name="check" />
+            </span>
+            <span>
+              <b>{l('Type your way', 'নিজের মতো লিখুন')}</b>
+              <small>{l('English & Bangla digits', 'বাংলা ও ইংরেজি সংখ্যা')}</small>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section
+      class="landing-section calculator-section"
+      id="calculators"
+      aria-labelledby="calculators-title"
+    >
+      <div class="landing-container">
+        <div class="section-intro">
+          <div>
+            <p class="eyebrow">{l('A SMALL PLAN. A REAL START.', 'ছোট পরিকল্পনা, ভালো শুরু।')}</p>
+            <h2 id="calculators-title">
+              {l('Your next goal starts', 'পরের লক্ষ্য পূরণ হোক')}
+              <br />
+              {l('with a little হিসাব.', 'একটু হিসাব দিয়ে।')}
+            </h2>
+          </div>
+          <p>
+            {l(
+              'An emergency fund, a new laptop, or something just for you. Find a monthly amount you can work toward. No account needed.',
+              'জরুরি তহবিল, নতুন ল্যাপটপ অথবা নিজের জন্য কিছু। প্রতি মাসে কতটা জমাবেন, হিসাব করুন। কোনো অ্যাকাউন্ট লাগবে না।',
+            )}
+          </p>
+        </div>
+        <div class="calculator-layout">
+          <div class="calculator-context">
+            <span class="feature-icon">
+              <Icon name="target" />
+            </span>
+            <h3>{l('Small steps add up.', 'অল্প অল্প করেই বড় সঞ্চয়।')}</h3>
+            <p>
+              {l(
+                'Set a target. Add what you’ve already saved. Choose your timeline. We’ll do the arithmetic.',
+                'লক্ষ্য ঠিক করুন। ইতিমধ্যে কতটা জমেছে লিখুন। সময় বেছে নিন। হিসাবটা ক্যালকুলেটর করবে।',
+              )}
+            </p>
+            <ul class="check-list">
+              <li>
+                <Icon name="check" />
+                {l('Works without signing in', 'সাইন ইন ছাড়াই ব্যবহার করুন')}
+              </li>
+              <li>
+                <Icon name="check" />
+                {l('Amounts stay in your browser', 'পরিমাণ ব্রাউজারেই থাকে')}
+              </li>
+              <li>
+                <Icon name="check" />
+                {l('Accepts 123 and ১২৩', '১২৩ ও 123 দুইভাবেই লিখুন')}
+              </li>
+            </ul>
+            <div class="planned-tools">
+              <span>{l('More tools on the way', 'আরও টুল আসছে')}</span>
+              <b>{l('Income tax · Loan EMI', 'আয়কর · ঋণ EMI')}</b>
+              <small>{soon}</small>
+            </div>
+          </div>
+          <SavingsCalculator client:visible locale={locale} />
+        </div>
+      </div>
+    </section>
+
+    <section class="ai-section" id="ai-connect" aria-labelledby="ai-title">
+      <div class="landing-container ai-inner">
+        <div class="ai-copy">
+          <div class="eyebrow-row">
+            <p class="eyebrow">AI CONNECT</p>
+            <span class="status-badge">{soon}</span>
+          </div>
+          <h2 id="ai-title">
+            {l('Your finances.', 'আপনার হিসাব।')}
+            <br />
+            {l('An optional helping hand.', 'চাইলে AI-এর সহায়তা।')}
+          </h2>
+          <p>
+            {l(
+              'Personal finance comes first. Later, connect a compatible AI assistant to ask questions or prepare drafts—with access you choose and changes you approve.',
+              'প্রথমে নিজের হিসাব। পরে চাইলে সমর্থিত AI সহকারীকে প্রশ্ন করতে বা খসড়া তৈরি করতে যুক্ত করুন। কী দেখা যাবে, কী রেকর্ড হবে—সিদ্ধান্ত আপনার।',
+            )}
+          </p>
+          <div class="ai-policies">
+            <span>
+              <Icon name="shield" />
+              {l('Scoped access', 'সীমিত অনুমতি')}
+            </span>
+            <span>
+              <Icon name="check" />
+              {l('Drafts for your review', 'আপনার অনুমোদনের জন্য খসড়া')}
+            </span>
+            <span>
+              <Icon name="lock" />
+              {l('Optional connection', 'ঐচ্ছিক সংযোগ')}
+            </span>
+          </div>
+        </div>
+        <div class="ai-example">
+          <div class="ai-example-title">
+            <span class="feature-icon">
+              <Icon name="sparkles" />
+            </span>
+            <b>{l('A glimpse of what’s planned', 'পরিকল্পিত সুবিধার এক ঝলক')}</b>
+          </div>
+          <p class="example-prompt">
+            {l('“How much did I spend this month?”', '“এই মাসে কত টাকা খরচ করেছি?”')}
+          </p>
+          <p>
+            {l(
+              'An assistant could summarize your recorded spending, using only the workspace access you allow.',
+              'আপনার অনুমোদিত ওয়ার্কস্পেসের তথ্য থেকে সহকারী রেকর্ড করা খরচের সারসংক্ষেপ দিতে পারবে।',
+            )}
+          </p>
+          <small>
+            {l(
+              'Illustration only. No AI connection is active.',
+              'শুধু উদাহরণ। কোনো AI সংযোগ সক্রিয় নেই।',
+            )}
+          </small>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-section trust-section" id="trust" aria-labelledby="trust-title">
+      <div class="landing-container">
+        <div class="centered-intro">
+          <p class="eyebrow">{l('YOUR RECORDS. YOUR CHOICES.', 'আপনার হিসাব, আপনার সিদ্ধান্ত।')}</p>
+          <h2 id="trust-title">{l('Clarity includes control.', 'হিসাবের নিয়ন্ত্রণও আপনার।')}</h2>
+        </div>
+        <div class="trust-grid">
+          <article>
+            <span class="feature-icon">
+              <Icon name="lock" />
+            </span>
+            <h3>{l('A personal workspace', 'ব্যক্তিগত ওয়ার্কস্পেস')}</h3>
+            <p>
+              {l(
+                'Sign in to access your own accounts. No bank password or mobile wallet PIN is needed.',
+                'নিজের অ্যাকাউন্ট দেখতে সাইন ইন করুন। ব্যাংকের পাসওয়ার্ড বা মোবাইল ওয়ালেটের পিন লাগবে না।',
+              )}
+            </p>
+          </article>
+          <article>
+            <span class="feature-icon">
+              <Icon name="target" />
+            </span>
+            <h3>{l('Private calculations', 'ব্রাউজারেই হিসাব')}</h3>
+            <p>
+              {l(
+                'The savings calculator runs in your browser. The amounts you enter stay there and are not saved to your workspace.',
+                'সঞ্চয় ক্যালকুলেটর ব্রাউজারেই চলে। আপনার লেখা পরিমাণ সেখানেই থাকে, ওয়ার্কস্পেসে সংরক্ষণ করা হয় না।',
+              )}
+            </p>
+          </article>
+          <article>
+            <span class="feature-icon">
+              <Icon name="shield" />
+            </span>
+            <h3>{l('Account controls', 'অ্যাকাউন্টের নিয়ন্ত্রণ')}</h3>
+            <p>
+              {l(
+                'Review and revoke sessions, export your account data, or delete your account from settings.',
+                'সেটিংস থেকে সেশন দেখুন ও বাতিল করুন, নিজের তথ্য রপ্তানি করুন অথবা অ্যাকাউন্ট মুছে ফেলুন।',
+              )}
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section
+      class="landing-section upcoming-section"
+      id="upcoming"
+      aria-labelledby="upcoming-title"
+    >
+      <div class="landing-container">
+        <div class="section-intro">
+          <div>
+            <p class="eyebrow">{l('ROOM TO GROW', 'আরও সম্ভাবনা')}</p>
+            <h2 id="upcoming-title">
+              {l('Start personal.', 'নিজের হিসাব দিয়ে শুরু।')}
+              <br />
+              {l('More possibilities ahead.', 'সামনে আরও অনেক কিছু।')}
+            </h2>
+          </div>
+          <p>
+            {l(
+              'We’re starting with your money. Specialized spaces for families, work and business are planned for the future.',
+              'শুরুটা আপনার নিজের হিসাব দিয়ে। পরিবার, কাজ ও ব্যবসার জন্য বিশেষ সুবিধা ভবিষ্যতে আসবে।',
+            )}
+          </p>
+        </div>
+        <div class="upcoming-grid">
+          {upcoming.map((feature) => (
+            <article class="upcoming-card">
+              <span class="feature-icon">
+                <Icon name={feature.icon} />
+              </span>
+              <div>
+                <h3>{feature.title}</h3>
+                <p>{feature.copy}</p>
+                <span class="status-badge">{soon}</span>
+              </div>
+            </article>
+          ))}
+        </div>
+        <a class="text-link upcoming-link" href={app('/features')}>
+          {l('Explore planned features in your workspace', 'ওয়ার্কস্পেসে পরিকল্পিত সুবিধা দেখুন')}
+          <Icon name="arrow" />
+        </a>
+      </div>
+    </section>
+
+    <section class="landing-section faq-section" id="faq" aria-labelledby="faq-title">
+      <div class="landing-container faq-layout">
+        <div>
+          <p class="eyebrow">{l('GOOD TO KNOW', 'জেনে রাখুন')}</p>
+          <h2 id="faq-title">
+            {l('A few things', 'আপনার কিছু প্রশ্নের')}
+            <br />
+            {l('you might be wondering.', 'উত্তর।')}
+          </h2>
+          <p>{l('Clear answers, before you get started.', 'শুরু করার আগেই জেনে নিন।')}</p>
+        </div>
+        <div class="faq-list">
+          {faqs.map(([question, answer]) => (
+            <details>
+              <summary>
+                {question}
+                <Icon name="chevron" />
+              </summary>
+              <p>{answer}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="closing-section" aria-labelledby="closing-title">
+      <div class="landing-container">
+        <p class="hero-tagline" lang="bn">
+          আজকের হিসাব, আগামীর সঞ্চয়।
+        </p>
+        <h2 id="closing-title">
+          {l('A clearer picture.', 'আরও স্পষ্ট হিসাব।')}
+          <br />
+          {l('Starting with today.', 'আজ থেকেই শুরু।')}
+        </h2>
+        <p>
+          {l(
+            'Give your accounts a home. Take the first small step.',
+            'অ্যাকাউন্টগুলো এক জায়গায় রাখুন। প্রথম ছোট পদক্ষেপটি নিন।',
+          )}
+        </p>
+        <a class="landing-button lime large" href={app()}>
+          {l('Create your workspace', 'ওয়ার্কস্পেস তৈরি করুন')}
+          <Icon name="arrow" />
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="landing-container footer-grid">
+      <div class="footer-brand">
+        <a href={home} aria-label={l('AjkerHisab home', 'আজকের হিসাব হোম')}>
+          <Brand />
+        </a>
+        <p lang="bn">আজকের হিসাব, আগামীর সঞ্চয়।</p>
+        <small>{l('A little clarity, every day.', 'প্রতিদিনের হিসাবে স্বচ্ছতা।')}</small>
+      </div>
+      <nav aria-label={l('Product links', 'পণ্যের লিংক')}>
+        <h3>{l('Product', 'প্রোডাক্ট')}</h3>
+        <a href="#personal">{l('Personal Finance', 'ব্যক্তিগত হিসাব')}</a>
+        <a href="#ai-connect">AI Connect</a>
+        <a href="#upcoming">{soon}</a>
+      </nav>
+      <nav aria-label={l('Tools links', 'টুলের লিংক')}>
+        <h3>{l('Tools', 'টুলস')}</h3>
+        <a href="#calculators">{l('Savings calculator', 'সঞ্চয় ক্যালকুলেটর')}</a>
+        <a href="#product-preview">{l('Product preview', 'পণ্যের নমুনা')}</a>
+        <a href={app('/accounts')}>{l('Your accounts', 'আপনার অ্যাকাউন্ট')}</a>
+      </nav>
+      <nav aria-label={l('Help links', 'সহায়তার লিংক')}>
+        <h3>{l('Good to know', 'জেনে রাখুন')}</h3>
+        <a href="#faq">{l('Questions & answers', 'প্রশ্ন ও উত্তর')}</a>
+        <a href="#trust">{l('Data & control', 'তথ্য ও নিয়ন্ত্রণ')}</a>
+        <a href={app()}>{l('Open your workspace', 'ওয়ার্কস্পেস খুলুন')}</a>
+      </nav>
+    </div>
+    <div class="landing-container footer-base">
+      <span>© {new Date().getFullYear()} AjkerHisab</span>
+      <span>{l('Made for Bangladesh.', 'বাংলাদেশের জন্য তৈরি।')}</span>
+    </div>
+  </footer>
+</Base>
+
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>('.mobile-menu');
+  menu?.querySelectorAll('a').forEach((link) =>
+    link.addEventListener('click', () => {
+      menu.open = false;
+    }),
+  );
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && menu?.open) {
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (menu?.open && event.target instanceof Node && !menu.contains(event.target))
+      menu.open = false;
+  });
+
+  // Content is visible by default, including without JavaScript. Animate once on entry.
+  if (
+    'IntersectionObserver' in window &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          (entry.target as HTMLElement).dataset.revealed = 'true';
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.08 },
+    );
+    document
+      .querySelectorAll(
+        '.section-intro, .feature-card, .local-inner, .calculator-layout, .ai-inner, .trust-grid article, .upcoming-card, .faq-layout, .closing-section .landing-container',
+      )
+      .forEach((element) => observer.observe(element));
+  }
+</script>

@@ -15,7 +15,8 @@ export default defineConfig({
   ],
   // Serves the static production build (`pnpm build` first).
   webServer: {
-    command: 'pnpm preview',
+    // Astro auto-backgrounds when invoked by an agent; Playwright must own the foreground process.
+    command: `pnpm exec astro preview --ignore-lock --port ${port}`,
     url: `http://localhost:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,

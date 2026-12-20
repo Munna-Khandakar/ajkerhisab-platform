@@ -53,6 +53,10 @@ never the production one.
 | Redis (optional)   | 127.0.0.1:6379                                             | `COMPOSE_PROFILES=cache`                          |
 | Adminer (optional) | http://localhost:8080                                      | `COMPOSE_PROFILES=tools`                          |
 
+The marketing homepage defaults to Bangla at http://localhost:3000/; English is at
+http://localhost:3000/en/. The language switcher navigates between these paths. The previous
+`/bn/` address redirects to `/` for existing links.
+
 All infrastructure ports bind to `127.0.0.1`. If you change a port, update the URLs that refer
 to it (`DATABASE_URL` in `apps/api/.env` and `packages/db/.env`, `API_INTERNAL_URL` in
 `apps/web/.env.local`, `CORS_ORIGINS`).

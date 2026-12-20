@@ -16,6 +16,19 @@ describe('calculateSavingsPlan', () => {
     expect(r).toMatchObject({ ok: true, monthly: '৳৩৩.৩৪' });
   });
 
+  it('localizes validation messages for the Bangla page', () => {
+    expect(calculateSavingsPlan({ target: '', saved: '', months: '12' }, 'bn')).toEqual({
+      ok: false,
+      field: 'target',
+      message: 'শূন্যের চেয়ে বেশি লক্ষ্যের পরিমাণ লিখুন।',
+    });
+    expect(calculateSavingsPlan({ target: '১০০', saved: '', months: '০' }, 'bn')).toMatchObject({
+      ok: false,
+      field: 'months',
+      message: '১ থেকে ৬০০-এর মধ্যে পূর্ণসংখ্যায় মাস লিখুন।',
+    });
+  });
+
   it.each([
     [{ target: '', saved: '', months: '12' }, 'target'],
     [{ target: '100', saved: '-5', months: '12' }, 'saved'],

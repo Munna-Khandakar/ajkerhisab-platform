@@ -119,3 +119,115 @@ database whose name ends in `_test` and apply migrations themselves.
 | `pnpm build`                          | ✅ 9/9                                                                            |
 | `pnpm test:integration`               | ✅ 74 (db 17, API 57), on `ajkerhisab_test`                                       |
 | `pnpm test:e2e`                       | ✅ web 21 (+1 desktop-only skip) incl. accounts journey in en and bn; marketing 8 |
+
+## Marketing landing increment (2026-12-20)
+
+Implemented the approved marketing design with the requested refinements. This is a public
+UI increment alongside the ongoing Personal Finance work, not completion of Phase 7.
+
+- Static Bangla (`/`, default) and English (`/en/`) pages share one Astro component, with localized
+  titles/descriptions, canonical links, language alternates, Open Graph locale, sitemap and robots.
+- Account-focused hero and clear workspace/savings actions; complete Personal Finance,
+  Bangladesh, calculators, optional AI, trust, six Coming Soon cards, FAQ, closing CTA and footer.
+- Interactive sample preview has keyboard-operated Overview/Accounts/Planning tabs, reconciled
+  fictional account amounts, and a simpler mobile layout with two balances and one chart.
+- Savings calculator uses the existing shared bigint engine, with localized fields, validation,
+  empty/success/error states and explicit rounding. Editing an input clears the previous result
+  so an old estimate cannot be mistaken for the new calculation. Controls stay disabled until
+  hydration to prevent native form submission if JavaScript is unavailable; a noscript message
+  explains this state. Amounts never leave the browser.
+- Copy distinguishes available accounts from planned transactions, budgets, goals, AI Connect,
+  tax and loan calculators. Trust copy reflects existing session/export/deletion controls.
+- Public Coming Soon links lead to the existing workspace feature catalog. No public waitlist
+  or notification storage was added; Q-08 remains open. No legal policy was invented.
+- Theme palette and responsive styling use shared UI tokens. Prototype references are unchanged.
+- Playwright starts Astro preview with `--ignore-lock`, keeping it in the foreground even
+  when Astro detects an agent, so the test runner can manage the server lifecycle.
+
+Verification: repository-wide lint, typecheck, unit tests (134), and production builds passed.
+Marketing browser suite: 23 passed, 1 mobile-only check skipped on desktop. Coverage includes
+both languages, Bangla input/output/errors, keyboard tabs, mobile menu, FAQ, theme persistence,
+section links, no calculator API requests, a safe no-JavaScript fallback, and no horizontal
+overflow at 320/768/1440px.
+Desktop/mobile screenshots were inspected in light/dark, including Bangla dark mode.
+No DB/auth/ledger logic changed, so integration tests were not rerun for this public UI increment.
+
+Still outside this increment: tax and loan engines, working AI Connect, privacy/terms with
+owner-reviewed copy, public notifications, self-hosted fonts, and deployment/launch approval.
+
+## Marketing visual refinement (2026-12-20)
+
+Completed the approved follow-up plan in the existing public landing implementation:
+
+- Self-hosted variable Manrope and Noto Sans Bengali, including Bengali/Latin subsets,
+  route-aware preloads, and SIL OFL copyright/license and source records. Browsers load
+  fonts from the marketing origin. No workspace dependency or shared app font setup changed.
+- Reworked the hero into a layered product scene with a subtle grid, headline underline,
+  decorative wallet and goal cards, and a fuller dashboard sample with recent activity.
+  The mobile layout removes the floating cards and uses one upright, readable preview.
+- Replaced three equal feature cards with a dominant accounts story and supporting spending
+  and savings stories. Sample account totals reconcile; charts, transaction examples and
+  goals are explicitly illustrative, and availability labels stay visible.
+- Gave the calculator a distinct heading, clearer form grouping, and a reserved result panel.
+  The existing integer engine, localized validation and browser-only input handling remain.
+- Tightened the Bangladesh strip, optional AI section, trust, upcoming features and closing CTA
+  so the page alternates compositions instead of repeating identical rows.
+- Added restrained card/link hover states, one-time entrances and preview tab transitions.
+  Static content stays visible without JavaScript; reduced motion disables entrance effects
+  and removes the dashboard tilt. No continuous animations or new animation library.
+
+Verification: repository-wide lint, typecheck, 134 unit tests and all 9 build tasks passed.
+Marketing production browser suite: 27 passed, 1 mobile-only check skipped on desktop.
+The suite now verifies local font loading, actual language-specific font selection and
+reduced motion, alongside existing calculator, keyboard, theme, no-JavaScript and responsive
+coverage. Desktop/mobile screenshots were reviewed in both themes and languages. An additional
+font-delay check at 1440px and 390px kept hero heights unchanged; observed layout shift stayed
+below 0.002 in those checks. No API, database or ledger changes; integration tests were not rerun.
+
+The prototype references remain unchanged. Fonts are now self-hosted for marketing; the
+web app font follow-up, legal pages, tax/loan engines, AI Connect and launch work remain open.
+
+## Bangla-first marketing URLs (2026-12-20)
+
+- Bangla is the marketing default at `/`; English is explicitly available at `/en/`.
+- Header/footer home links and language switches use the current language's canonical URL.
+  Page language, localized titles, Open Graph locale, font preloads and calculator copy follow
+  the selected route. The default HTML language and `x-default` alternate are now Bangla.
+- The former `/bn/` route is a static Astro redirect to `/`, preserving existing bookmarks.
+  It is excluded from the sitemap, which lists only the two canonical language pages.
+- This only changes the public marketing routes. Authenticated app preferences and the shared
+  translation package's fallback behavior are unchanged.
+
+Verification: repository-wide lint, typecheck, 134 unit tests and all 9 build tasks passed.
+Marketing production browser suite: 31 passed, 1 mobile-only check skipped on desktop.
+Verification covers default language, both directions of switching,
+canonical/hreflang metadata, the legacy redirect and sitemap, along with existing bilingual
+calculator, theme, accessibility and responsive checks. No API/DB changes; integration tests
+are not affected by this route-only change.
+
+## Landing sample account images (2026-12-20)
+
+Replaced the three stacked account cards' text placeholders with the product owner's supplied
+Bangladesh Bank, bKash and Taka/cash images. Original downloads and source records live in
+`apps/marketing/src/assets/account-icons`; Astro generates local 38px/76px WebP derivatives.
+Images use fixed dimensions and contain sizing, remain decorative beside the account labels,
+and keep their original artwork. Bangla/English labels and all sample balances are unchanged.
+
+Verification: repository-wide lint, typecheck, 134 unit tests and all 9 build tasks passed.
+Marketing browser suite: 31 passed, 1 mobile-only check skipped on desktop. Visual checks
+confirmed all three local images load in light/dark themes and fit at 320px, 390px and 1440px.
+No API, database or financial calculation logic changed.
+
+### Consistent account images across the landing page
+
+Extended the same images to the hero's floating bKash card and the dashboard preview's
+Overview/Accounts lists. `AccountIcon.tsx` now renders all account artwork, including the
+existing stacked cards. An Astro-only helper optimizes the originals and passes plain
+image URLs/srcsets to React, so the client does not import image-processing code or fetch
+full-size originals. Decorative images keep fixed dimensions and consistent containment;
+account names, sample amounts, language routing and financial calculations are unchanged.
+
+Verification: repository-wide lint, typecheck, 134 unit tests and builds passed; marketing
+browser suite 31 passed, 1 mobile-only check skipped on desktop. Desktop/light and mobile/dark
+checks confirmed image loading before/after tab switching, high-density image selection,
+no hydration errors and no horizontal overflow. No API/DB changes or integration-test impact.

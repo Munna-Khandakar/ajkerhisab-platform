@@ -1,0 +1,181 @@
+---
+import { formatMoney } from '@ajkerhisab/money';
+import type { Locale } from '@ajkerhisab/i18n';
+import Icon from './Icon.astro';
+import { AccountIcon, type AccountIconImages } from './AccountIcon';
+
+interface Props {
+  locale: Locale;
+  accountsUrl: string;
+  accountIcons: AccountIconImages;
+}
+const { locale, accountsUrl, accountIcons } = Astro.props;
+const l = (en: string, bn: string) => (locale === 'bn' ? bn : en);
+const money = (minor: bigint) =>
+  formatMoney({ minor, currency: 'BDT' }, { locale, trimZeroFraction: true });
+const accounts = [
+  {
+    icon: 'bank',
+    name: l('Bank account', 'ব্যাংক অ্যাকাউন্ট'),
+    type: l('Your everyday account', 'প্রতিদিনের অ্যাকাউন্ট'),
+    minor: 17495000n,
+  },
+  { icon: 'bkash', name: 'bKash', type: l('Mobile wallet', 'মোবাইল ওয়ালেট'), minor: 885000n },
+  {
+    icon: 'cash',
+    name: l('Cash wallet', 'নগদ টাকা'),
+    type: l('Always close at hand', 'সবসময় হাতের কাছেই'),
+    minor: 700000n,
+  },
+] as const;
+---
+
+<div class="feature-grid">
+  <article class="feature-card accounts-story" data-reveal>
+    <div class="feature-card-top">
+      <span class="feature-icon">
+        <Icon name="wallet" />
+      </span>
+      <span class="status-badge available">{l('Available now', 'এখনই ব্যবহার করুন')}</span>
+    </div>
+    <div class="story-copy">
+      <p class="story-number">01 / {l('A HOME FOR YOUR MONEY', 'সব টাকার এক ঠিকানা')}</p>
+      <h3>
+        {l('Different pockets.', 'টাকা থাকে নানা জায়গায়।')}
+        <br />
+        <span>{l('One picture.', 'হিসাব থাকুক একসঙ্গে।')}</span>
+      </h3>
+      <p>
+        {l(
+          'Cash in your pocket. Money in the bank. A little in bKash. Give every account a place in your personal workspace.',
+          'পকেটে নগদ টাকা, ব্যাংকে সঞ্চয়, বিকাশে কিছু ব্যালেন্স। ব্যক্তিগত ওয়ার্কস্পেসে প্রতিটি অ্যাকাউন্টের হিসাব একসঙ্গে রাখুন।',
+        )}
+      </p>
+    </div>
+    <div
+      class="accounts-art"
+      aria-label={l('Illustrative account balances', 'নমুনা অ্যাকাউন্ট ব্যালেন্স')}
+    >
+      <div class="account-orbit" aria-hidden="true"></div>
+      <div class="account-total-label">
+        <span>{l('A clearer total', 'এক নজরে মোট হিসাব')}</span>
+        <strong>{money(19080000n)}</strong>
+        <small>{l('Liquid balance · sample', 'মোট তরল ব্যালেন্স · নমুনা')}</small>
+      </div>
+      <div class="account-stack">
+        {accounts.map((account, index) => (
+          <div class={`account-tile account-tile-${index}`}>
+            <AccountIcon image={accountIcons[account.icon]} className="account-tile-mark" />
+            <div>
+              <b>{account.name}</b>
+              <small>{account.type}</small>
+            </div>
+            <strong>{money(account.minor)}</strong>
+          </div>
+        ))}
+      </div>
+    </div>
+    <div class="story-bottom">
+      <a class="text-link" href={accountsUrl}>
+        {l('Bring your accounts together', 'অ্যাকাউন্টগুলো একসঙ্গে রাখুন')}
+        <Icon name="arrow" />
+      </a>
+      <span>
+        {l('Cash · Bank · bKash · Nagad · Rocket', 'নগদ টাকা · ব্যাংক · বিকাশ · নগদ · রকেট')}
+      </span>
+    </div>
+  </article>
+
+  <article class="feature-card spending-story" data-reveal>
+    <div class="feature-card-top">
+      <span class="story-number">02 / {l('EVERYDAY SPENDING', 'প্রতিদিনের খরচ')}</span>
+      <span class="status-badge">{l('Coming Soon', 'শীঘ্রই আসছে')}</span>
+    </div>
+    <div class="story-copy">
+      <h3>
+        {l('See the story', 'খরচের পেছনের')}
+        <br />
+        <span>{l('behind your spending.', 'গল্পটা বুঝুন।')}</span>
+      </h3>
+      <p>
+        {l(
+          'Planned transactions, categories and budgets will turn everyday records into a clearer monthly picture.',
+          'পরিকল্পিত লেনদেন, ক্যাটাগরি ও বাজেটের সুবিধা মাসিক আয়-ব্যয়ের ছবি আরও স্পষ্ট করবে।',
+        )}
+      </p>
+    </div>
+    <div class="spending-art">
+      <div class="spending-ring" aria-hidden="true">
+        <div>
+          <small>{l('Sample spending', 'নমুনা ব্যয়')}</small>
+          <b>{money(3755000n)}</b>
+        </div>
+      </div>
+      <div class="sample-transactions">
+        <div>
+          <span class="transaction-mark">
+            <Icon name="store" />
+          </span>
+          <span>
+            <b>{l('Groceries', 'বাজার')}</b>
+            <small>{l('Cash wallet · sample', 'নগদ টাকা · নমুনা')}</small>
+          </span>
+          <strong>{money(-125000n)}</strong>
+        </div>
+        <div>
+          <span class="transaction-mark">
+            <Icon name="utensils" />
+          </span>
+          <span>
+            <b>{l('Lunch & coffee', 'দুপুরের খাবার')}</b>
+            <small>{l('Bank account · sample', 'ব্যাংক অ্যাকাউন্ট · নমুনা')}</small>
+          </span>
+          <strong>{money(-45000n)}</strong>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="feature-card savings-story" data-reveal>
+    <div class="feature-card-top">
+      <span class="story-number">03 / {l('A LITTLE FOR TOMORROW', 'আগামীর জন্য একটু সঞ্চয়')}</span>
+      <span class="status-badge">{l('Coming Soon', 'শীঘ্রই আসছে')}</span>
+    </div>
+    <div class="savings-story-body">
+      <div class="story-copy">
+        <h3>
+          {l('Big plans.', 'লক্ষ্য হোক বড়।')}
+          <br />
+          <span>{l('Small, steady steps.', 'প্রতিদিন এগোন একটু করে।')}</span>
+        </h3>
+        <p>
+          {l(
+            'Savings goals are on the way. Start planning your monthly contribution with the calculator today.',
+            'সঞ্চয়ের লক্ষ্য সুবিধা আসছে। আজই ক্যালকুলেটর দিয়ে মাসিক সঞ্চয়ের পরিকল্পনা করুন।',
+          )}
+        </p>
+      </div>
+      <div
+        class="goal-ring"
+        role="img"
+        aria-label={l(
+          'Illustrative emergency fund, 45 percent of 100,000 Taka saved',
+          'নমুনা জরুরি তহবিল, ১,০০,০০০ টাকার লক্ষ্যের ৪৫ শতাংশ জমানো হয়েছে',
+        )}
+      >
+        <div>
+          <Icon name="target" />
+          <strong>{l('45%', '৪৫%')}</strong>
+          <small>{l('Sample goal', 'নমুনা লক্ষ্য')}</small>
+        </div>
+      </div>
+    </div>
+    <div class="story-bottom">
+      <a class="text-link" href="#calculators">
+        {l('Find your monthly target', 'মাসিক সঞ্চয় ঠিক করুন')}
+        <Icon name="arrow" />
+      </a>
+      <span>{l('Emergency fund · illustrative', 'জরুরি তহবিল · নমুনা')}</span>
+    </div>
+  </article>
+</div>

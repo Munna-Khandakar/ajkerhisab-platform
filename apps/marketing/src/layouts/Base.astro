@@ -1,14 +1,17 @@
 ---
 import { themeInitScript } from '@ajkerhisab/ui';
 import '../styles/global.css';
+import '../styles/fonts.css';
 
 interface Props {
   title: string;
   description: string;
   lang?: 'en' | 'bn';
 }
-const { title, description, lang = 'en' } = Astro.props;
+const { title, description, lang = 'bn' } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const englishUrl = new URL('/en/', Astro.site);
+const banglaUrl = new URL('/', Astro.site);
 ---
 
 <!doctype html>
@@ -19,13 +22,40 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang="en" href={englishUrl} />
+    <link rel="alternate" hreflang="bn" href={banglaUrl} />
+    <link rel="alternate" hreflang="x-default" href={banglaUrl} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link
+      rel="preload"
+      href={
+        lang === 'bn'
+          ? '/fonts/noto-sans-bengali-variable.woff2'
+          : '/fonts/manrope-latin-variable.woff2'
+      }
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    <link
+      rel="preload"
+      href={
+        lang === 'bn'
+          ? '/fonts/noto-sans-bengali-latin-variable.woff2'
+          : '/fonts/noto-sans-bengali-variable.woff2'
+      }
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
     <meta name="theme-color" content="#edf4ee" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0c0e11" media="(prefers-color-scheme: dark)" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={lang === 'bn' ? 'bn_BD' : 'en_BD'} />
+    <meta property="og:locale:alternate" content={lang === 'bn' ? 'en_BD' : 'bn_BD'} />
     <script is:inline set:html={themeInitScript} />
   </head>
   <body class="antialiased">

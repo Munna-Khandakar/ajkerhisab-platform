@@ -80,5 +80,27 @@ loading, error and success states. Light and dark themes are both first-class.
 
 ## Not yet done
 
-- Self-hosted web fonts (Manrope, Noto Sans Bengali). The current font stacks fall back to system fonts.
+- Self-hosted fonts in `apps/web`. Marketing now serves Manrope and Noto Sans Bengali locally;
+  the web app still uses system fallbacks.
 - Full component inventory and a visual QA pass of both themes against the prototypes (Phase 2 and 7).
+
+## Marketing visual refinement
+
+The user-approved refinement keeps the prototype palette and section flow, with a layered
+hero preview and an asymmetric Personal Finance feature grid. The account story spans two
+rows; spending and savings use distinct charts, sample records, stacked account cards and
+goal rings. On mobile these become a single column; decorative hero cards are removed and
+the dashboard remains upright and readable.
+
+- Typography: `apps/marketing/src/styles/fonts.css` loads variable Manrope and Noto Sans
+  Bengali WOFF2 subsets from `public/fonts`. The route preloads its primary fonts. Font
+  provenance and SIL OFL copyright/license notices are included alongside the assets.
+- `html:lang(bn)` explicitly selects the Bengali stack in the marketing stylesheet; mixed
+  Bangla text on English pages has Noto Sans Bengali as its fallback.
+- Samples remain fictional and planned features retain visible Coming Soon labels.
+- Calculator results get a dedicated panel with reserved space; displayed amounts remain
+  static, readable text and continue to use the shared integer calculation engine.
+- Entrance effects run once on static Astro content. Tab changes have a short transition.
+  Content stays visible without JavaScript, and reduced motion disables these effects.
+- Colors, outlines, charts and shadows derive from shared UI tokens. No new animation
+  framework, image runtime, or external browser font service is required.

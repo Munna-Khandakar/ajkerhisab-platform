@@ -10,7 +10,12 @@ export default defineConfig({
   site: process.env.PUBLIC_SITE_URL ?? 'https://www.ajkerhisab.com',
   output: 'static',
   trailingSlash: 'ignore',
-  integrations: [react(), sitemap()],
+  i18n: { defaultLocale: 'bn', locales: ['bn', 'en'] },
+  redirects: { '/bn/': '/' },
+  integrations: [
+    react(),
+    sitemap({ filter: (page) => new URL(page).pathname.replace(/\/$/, '') !== '/bn' }),
+  ],
   server: { port: Number(process.env.MARKETING_PORT ?? 3000), host: 'localhost' },
   vite: {
     plugins: [tailwindcss()],

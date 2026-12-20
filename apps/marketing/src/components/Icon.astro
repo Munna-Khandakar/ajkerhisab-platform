@@ -1,0 +1,65 @@
+---
+interface Props {
+  name:
+    | 'arrow'
+    | 'wallet'
+    | 'chart'
+    | 'target'
+    | 'shield'
+    | 'sparkles'
+    | 'globe'
+    | 'lock'
+    | 'calendar'
+    | 'users'
+    | 'store'
+    | 'briefcase'
+    | 'house'
+    | 'utensils'
+    | 'workflow'
+    | 'check'
+    | 'chevron';
+  class?: string;
+}
+const { name, class: className } = Astro.props;
+const paths: Record<Props['name'], string[]> = {
+  arrow: ['M5 12h14m-6-6 6 6-6 6'],
+  wallet: ['M20 8V5H5a2 2 0 0 0 0 4h15v11H5a2 2 0 0 1-2-2V7', 'M20 12h-5v4h5m-3-2h.01'],
+  chart: ['M4 4v16h16M8 15v-4m4 4V7m4 8V9'],
+  target: ['M20 12a8 8 0 1 1-8-8m0 4a4 4 0 1 0 4 4m-4 0 8-8m-5 0h5v5'],
+  shield: ['m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z', 'm8 12 3 3 5-6'],
+  sparkles: ['m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Zm7 0v4m-2-2h4'],
+  globe: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z'],
+  lock: ['M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5V10Zm7 5v2'],
+  calendar: ['M4 5h16v16H4V5Zm3-3v6m10-6v6M4 10h16m-12 5h2m4 0h2'],
+  users: [
+    'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M13 3.1a4 4 0 0 1 0 7.8',
+    'M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  ],
+  store: [
+    'm3 10 2-7h14l2 7M3 10a3 3 0 0 0 4 2 3 3 0 0 0 5 0 3 3 0 0 0 5 0 3 3 0 0 0 4-2M4 13v8h16v-8M9 21v-6h6v6',
+  ],
+  briefcase: ['M8 7V3h8v4M3 7h18v14H3V7Zm0 6a22 22 0 0 0 18 0m-9-2v4'],
+  house: ['m3 11 9-8 9 8M5 9v12h14V9M9 21v-7h6v7'],
+  utensils: ['M4 3v6a3 3 0 0 0 6 0V3M7 3v18m12 0V3c-5 2-5 10 0 10'],
+  workflow: ['M9 3h6v6H9V3ZM3 15h6v6H3v-6Zm12 0h6v6h-6v-6ZM12 9v3m-6 3v-3h12v3'],
+  check: ['m5 12 4 4L19 6'],
+  chevron: ['m6 9 6 6 6-6'],
+};
+---
+
+<svg
+  class={className}
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.7"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  {paths[name].map((d) => (
+    <path d={d} />
+  ))}
+</svg>
