@@ -30,12 +30,12 @@ service. See `.github/workflows/ci.yml`.
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@ajkerhisab/money`       | 38 (exact arithmetic, rounding modes, allocation, parsing with Bangla digits, formatting)                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `@ajkerhisab/i18n`        | 10 (digits, lakh grouping, Asia/Dhaka dates, bn/en completeness, placeholder parity, interpolation)                                                                                                                                                                                                                                                                                                                                                                                             |
-| `@ajkerhisab/contracts`   | 18 (incl. onboarding, strict profile updates, deletion confirmation, audit paging caps, idempotency keys)                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@ajkerhisab/contracts`   | 21 (incl. onboarding with accounts, strict profile updates, deletion confirmation, audit paging caps, idempotency keys, non-negative bounded amounts)                                                                                                                                                                                                                                                                                                                                           |
 | `@ajkerhisab/calculators` | 6                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `@ajkerhisab/ui`          | 3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `@ajkerhisab/db`          | 2 unit + 17 integration (migrations idempotent and concurrent-safe, reference data, seed idempotent, enum constraint; **ledger guarantees with raw SQL**: unbalanced, single-line, empty and mixed-currency entries rejected at commit, cross-workspace lines rejected, immutable lines and entries, no appended lines, no TRUNCATE, posted → reversed only, one reversal per entry, account type/currency fixed with history, erasure only when explicitly enabled, amounts beyond 2^53 exact) |
-| `@ajkerhisab/api`         | 29 unit (env validation, health, redaction, role permissions, feature availability table, ledger rules, canonical JSON) + 42 integration with real PostgreSQL and Mailpit (see below)                                                                                                                                                                                                                                                                                                           |
-| `@ajkerhisab/web`         | 10 unit (BFF path mapping, header allowlist, Set-Cookie handling, navigation) + 17 e2e across desktop and mobile Chromium (1 desktop-only keyboard test skipped on mobile)                                                                                                                                                                                                                                                                                                                      |
+| `@ajkerhisab/api`         | 33 unit (env validation, health, redaction, role permissions, feature availability, ledger rules, canonical JSON, account math) + 57 integration with real PostgreSQL and Mailpit (see below)                                                                                                                                                                                                                                                                                                   |
+| `@ajkerhisab/web`         | 14 unit (BFF path mapping, header allowlist incl. Idempotency-Key, Set-Cookie handling, navigation and breadcrumbs, money input parsing and formatting) + 21 e2e across desktop and mobile Chromium (1 desktop-only keyboard test skipped on mobile)                                                                                                                                                                                                                                            |
 | `@ajkerhisab/marketing`   | 6 unit + 4 e2e × 2 devices (public calculator, accessible errors, theme)                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### API integration tests (`apps/api/test`, real Nest app + Better Auth + PostgreSQL + Mailpit)
@@ -49,6 +49,15 @@ migrations first, so they never write to the development database.
   reversal mirrors on the original date, once, never of a reversal, never across workspaces;
   correction = reversal + linked replacement, and a failing correction changes nothing; one
   Opening Balance Equity account even under concurrency; account deletion erases the ledger.
+- **Accounts:** onboarding creates the chosen accounts, opening balances and Bangla default
+  groups in one transaction and is idempotent; opening balances post against equity (never
+  income); validation (negative, fractional, oversized, future-dated, unknown type, extra
+  fields); Idempotency-Key required, retries replayed, reuse → 422; rename/regroup/archive/
+  restore audited; archived money still counted; history pages with running balance, hides
+  reversed pairs, marks edits; internal ledger accounts never exposed; viewer read-only;
+  cross-workspace 404 on every route via both workspace ids; CSRF; groups unique
+  case-insensitively, deleting ungroups without moving money, defaults never recreated.
+- **Export:** complete ledger per workspace with exact string amounts that balance.
 - **Idempotency:** retry replays the stored result; same key + different body → 422; five
   concurrent identical requests → exactly one entry; a failed write keeps no key; keys are
   scoped per user and workspace.
@@ -71,10 +80,12 @@ migrations first, so they never write to the development database.
 ### Web e2e (`apps/web/e2e`, production builds on ports 3101/4101, test DB, Mailpit)
 
 Sign-in redirect, email validation, Bangla sign-in page, invalid-link error, security and
-no-store headers, the full new-user journey (magic link → 3-step onboarding → dashboard →
+no-store headers, the full new-user journey (magic link → 4-step onboarding → dashboard →
 Explore Features toggle and Notify me → honest "being built" page → activity log → theme and
 language preferences → sign-out), ⌘K search, account deletion, and keyboard access to the
-shell (skip link, labelled navigation, expandable branches).
+shell (skip link, labelled navigation, expandable branches), and the accounts journey
+(onboarding balances, KPIs, add with amount validation, details and history, edit, archive,
+groups with duplicate check, activity log) in English plus a Bangla smoke test.
 
 **Not covered:** Google sign-in end to end (needs OAuth credentials), visual regression,
 automated accessibility scanning (axe), load tests.

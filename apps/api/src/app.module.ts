@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppConfigModule, APP_ENV } from './config/config.module.js';
 import type { AppEnv } from './config/env.js';
+import { AccountsModule } from './modules/accounts/accounts.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { OriginGuard } from './modules/auth/origin.guard.js';
@@ -12,6 +13,7 @@ import { FeaturesModule } from './modules/features/features.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
+import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
 
@@ -39,6 +41,8 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
     FeaturesModule,
     UsersModule,
     LedgerModule,
+    AccountsModule,
+    OnboardingModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

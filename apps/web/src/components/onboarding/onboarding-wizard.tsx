@@ -19,13 +19,18 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import {
   completeOnboardingSchema,
+  isLiabilityType,
+  onboardingAccountTypes,
   type CompleteOnboarding,
   type Objective,
+  type OnboardingAccount,
 } from '@ajkerhisab/contracts';
 import { t, type Locale } from '@ajkerhisab/i18n';
 import { Badge, Button, Card, cn, FieldError, Input, Label, Select } from '@ajkerhisab/ui';
 import { api, ApiRequestError } from '@/lib/client-api';
 import { hardNavigate, rememberLocale } from '@/lib/browser';
+import { formatBdt, parseAmountInput } from '@/lib/money';
+import { accountIcons } from '../accounts/shared';
 import { applyThemePreference } from '@/lib/theme-preference';
 import { I18nProvider, useT } from '../i18n-provider';
 
@@ -37,7 +42,8 @@ const goals: { id: Objective; icon: LucideIcon }[] = [
   { id: 'debt', icon: Landmark },
   { id: 'ai', icon: Sparkles },
 ];
-const TOTAL = 3;
+const TOTAL = 4;
+type ChoiceType = (typeof onboardingAccountTypes)[number];
 
 function Steps({ step }: { step: number }) {
   const tr = useT();
@@ -49,7 +55,7 @@ function Steps({ step }: { step: number }) {
           {tr('onboarding.step', { current: step + 1, total: TOTAL })}
         </span>
       </div>
-      <div className="grid grid-cols-3 gap-1.5" aria-hidden>
+      <div className="grid grid-cols-4 gap-1.5" aria-hidden>
         {Array.from({ length: TOTAL }, (_, i) => (
           <span
             key={i}
@@ -77,6 +83,33 @@ function Wizard({ initialName, onLocale }: { initialName: string; onLocale: (l: 
   });
   const values = useWatch({ control: form.control });
   const errors = form.formState.errors;
+  // Accounts step (prototype defaults: Cash and bKash). Amounts are typed in taka.
+  const [chosen, setChosen] = useState<ChoiceType[]>(['cash', 'bkash']);
+  const [amounts, setAmounts] = useState<Partial<Record<ChoiceType, string>>>({});
+  const [badAmount, setBadAmount] = useState<ChoiceType | null>(null);
+  const accountName = (type: ChoiceType) => tr(`accounts.type.${type}`);
+
+  /** The chosen accounts as API input, or null (and an inline error) if an amount is invalid. */
+  const accountInput = (): OnboardingAccount[] | null => {
+    const out: OnboardingAccount[] = [];
+    for (const type of onboardingAccountTypes.filter((t) => chosen.includes(t))) {
+      const minor = parseAmountInput(amounts[type] ?? '');
+      if (minor === null) {
+        setBadAmount(type);
+        return null;
+      }
+      out.push({ type, openingBalance: minor });
+    }
+    setBadAmount(null);
+    return out;
+  };
+  const netOpening = () =>
+    chosen
+      .reduce((sum, type) => {
+        const minor = parseAmountInput(amounts[type] ?? '') ?? '0';
+        return sum + (isLiabilityType(type) ? -1n : 1n) * BigInt(minor);
+      }, 0n)
+      .toString();
 
   const submit = useMutation({
     mutationFn: (input: CompleteOnboarding) => api('/onboarding', { method: 'POST', json: input }),
@@ -84,6 +117,10 @@ function Wizard({ initialName, onLocale }: { initialName: string; onLocale: (l: 
   });
 
   const next = async () => {
+    if (step === 2) {
+      if (accountInput()) setStep(3);
+      return;
+    }
     const fields =
       step === 0
         ? (['name', 'workspaceName', 'locale', 'theme'] as const)
@@ -103,11 +140,13 @@ function Wizard({ initialName, onLocale }: { initialName: string; onLocale: (l: 
   const titles = [
     'onboarding.you.title',
     'onboarding.goals.title',
+    'onboarding.accounts.title',
     'onboarding.review.title',
   ] as const;
   const subtitles = [
     'onboarding.you.subtitle',
     'onboarding.goals.subtitle',
+    'onboarding.accounts.subtitle',
     'onboarding.review.subtitle',
   ] as const;
 
@@ -124,7 +163,14 @@ function Wizard({ initialName, onLocale }: { initialName: string; onLocale: (l: 
         onSubmit={(e) => {
           e.preventDefault();
           if (step < TOTAL - 1) void next();
-          else void form.handleSubmit((v) => submit.mutate(v))();
+          else {
+            const accounts = accountInput();
+            if (!accounts) {
+              setStep(2);
+              return;
+            }
+            void form.handleSubmit((v) => submit.mutate({ ...v, accounts }))();
+          }
         }}
         className="grid gap-4"
       >
@@ -242,6 +288,68 @@ function Wizard({ initialName, onLocale }: { initialName: string; onLocale: (l: 
         )}
 
         {step === 2 && (
+          <div className="grid gap-4">
+            <fieldset className="grid gap-2">
+              <legend className="sr-only">{tr('onboarding.accounts.title')}</legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {onboardingAccountTypes.map((type) => {
+                  const Icon = accountIcons[type];
+                  const selected = chosen.includes(type);
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() =>
+                        setChosen((c) => (selected ? c.filter((x) => x !== type) : [...c, type]))
+                      }
+                      className={cn(
+                        'flex items-center gap-2 rounded-md border p-3 text-left text-sm font-semibold transition-colors focus-visible:outline-3 focus-visible:outline-ring',
+                        selected
+                          ? 'border-emerald bg-accent'
+                          : 'border-control-border bg-control hover:bg-muted',
+                      )}
+                    >
+                      <Icon aria-hidden className="size-5 shrink-0 text-emerald" />
+                      <span className="flex-1">{accountName(type)}</span>
+                      {selected ? <Check aria-hidden className="size-4 text-emerald" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+            {onboardingAccountTypes
+              .filter((type) => chosen.includes(type))
+              .map((type) => (
+                <Label key={type}>
+                  {tr(
+                    isLiabilityType(type)
+                      ? 'onboarding.accounts.owed'
+                      : 'onboarding.accounts.opening',
+                    {
+                      account: accountName(type),
+                    },
+                  )}
+                  <Input
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    value={amounts[type] ?? ''}
+                    aria-invalid={badAmount === type}
+                    onChange={(e) => setAmounts((a) => ({ ...a, [type]: e.target.value }))}
+                  />
+                  <FieldError>
+                    {badAmount === type ? tr('accounts.form.invalidAmount') : null}
+                  </FieldError>
+                </Label>
+              ))}
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <ShieldCheck aria-hidden className="size-4 text-success" />
+              {tr('onboarding.accounts.noCredentials')}
+            </p>
+          </div>
+        )}
+
+        {step === 3 && (
           <div className="grid gap-3">
             <div className="flex items-center gap-2 rounded-sm bg-accent p-3 text-sm font-semibold text-brand">
               <ShieldCheck aria-hidden className="size-4" />
@@ -255,6 +363,23 @@ function Wizard({ initialName, onLocale }: { initialName: string; onLocale: (l: 
               <div>
                 <dt className="text-xs text-muted-foreground">{tr('common.currency')}</dt>
                 <dd className="font-bold">BDT · ৳</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{tr('onboarding.accounts.label')}</dt>
+                <dd className="font-bold">
+                  {chosen.length
+                    ? onboardingAccountTypes
+                        .filter((type) => chosen.includes(type))
+                        .map(accountName)
+                        .join(', ')
+                    : tr('onboarding.accounts.none')}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">
+                  {tr('onboarding.accounts.netOpening')}
+                </dt>
+                <dd className="font-bold">{formatBdt(netOpening(), values.locale ?? 'bn')}</dd>
               </div>
             </dl>
             <div className="flex flex-wrap gap-1.5">

@@ -1,13 +1,18 @@
 import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { MeResponse, SignInMethod, UpdateProfile, UserProfile } from '@ajkerhisab/contracts';
 import {
+  accountGroups,
   accounts,
   and,
+  asc,
   auditEvents,
   count,
   eq,
   featureInterests,
   inArray,
+  journalEntries,
+  journalLines,
+  ledgerAccounts,
   sessions,
   sql,
   users,
@@ -121,6 +126,13 @@ export class UsersService {
       .from(auditEvents)
       .where(eq(auditEvents.actorUserId, userId))
       .orderBy(auditEvents.occurredAt);
+    const ledgers = new Map(
+      await Promise.all(
+        memberships.map(
+          async (m) => [m.workspace.id, await this.exportLedger(m.workspace.id)] as const,
+        ),
+      ),
+    );
     await this.audit.record({
       action: 'user.data_exported',
       actorUserId: userId,
@@ -144,9 +156,84 @@ export class UsersService {
         timeZone: m.workspace.timeZone,
         settings: m.workspace.settings,
         createdAt: m.workspace.createdAt,
+        ledger: ledgers.get(m.workspace.id),
       })),
       featureInterests: interests,
       activity,
+    };
+  }
+
+  /**
+   * The workspace's complete ledger: every account (including internal equity and category
+   * accounts), group and journal entry with its lines. Amounts are exact integer strings in
+   * minor units (poisha), signed debit-positive, so the export reconciles to the journal.
+   */
+  private async exportLedger(workspaceId: string) {
+    const db = this.database.db;
+    const [ledgerAccountRows, groupRows, entryRows, lineRows] = await Promise.all([
+      db
+        .select({
+          id: ledgerAccounts.id,
+          class: ledgerAccounts.class,
+          subtype: ledgerAccounts.subtype,
+          name: ledgerAccounts.name,
+          currency: ledgerAccounts.currency,
+          groupId: ledgerAccounts.groupId,
+          institutionLabel: ledgerAccounts.institutionLabel,
+          archivedAt: ledgerAccounts.archivedAt,
+          createdAt: ledgerAccounts.createdAt,
+        })
+        .from(ledgerAccounts)
+        .where(eq(ledgerAccounts.workspaceId, workspaceId))
+        .orderBy(asc(ledgerAccounts.createdAt)),
+      db
+        .select({
+          id: accountGroups.id,
+          name: accountGroups.name,
+          sortOrder: accountGroups.sortOrder,
+        })
+        .from(accountGroups)
+        .where(eq(accountGroups.workspaceId, workspaceId))
+        .orderBy(asc(accountGroups.sortOrder)),
+      db
+        .select({
+          id: journalEntries.id,
+          date: journalEntries.entryDate,
+          kind: journalEntries.kind,
+          status: journalEntries.status,
+          currency: journalEntries.currency,
+          description: journalEntries.description,
+          note: journalEntries.note,
+          source: journalEntries.source,
+          reversesEntryId: journalEntries.reversesEntryId,
+          refundOfEntryId: journalEntries.refundOfEntryId,
+          replacesEntryId: journalEntries.replacesEntryId,
+          createdAt: journalEntries.createdAt,
+        })
+        .from(journalEntries)
+        .where(eq(journalEntries.workspaceId, workspaceId))
+        .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt)),
+      db
+        .select({
+          entryId: journalLines.entryId,
+          lineNo: journalLines.lineNo,
+          accountId: journalLines.ledgerAccountId,
+          amount: sql<string>`${journalLines.amount}::text`,
+          memo: journalLines.memo,
+        })
+        .from(journalLines)
+        .where(eq(journalLines.workspaceId, workspaceId))
+        .orderBy(asc(journalLines.entryId), asc(journalLines.lineNo)),
+    ]);
+    const linesByEntry = new Map<string, Omit<(typeof lineRows)[number], 'entryId'>[]>();
+    for (const { entryId, ...line } of lineRows) {
+      linesByEntry.set(entryId, [...(linesByEntry.get(entryId) ?? []), line]);
+    }
+    return {
+      amountUnit: 'minor (poisha), signed: + debit, − credit',
+      accounts: ledgerAccountRows,
+      groups: groupRows,
+      entries: entryRows.map((e) => ({ ...e, lines: linesByEntry.get(e.id) ?? [] })),
     };
   }
 

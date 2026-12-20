@@ -94,9 +94,17 @@ export const accountGroups = pgTable(
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     name: text().notNull(),
     sortOrder: integer().notNull().default(0),
+    /** Marks the default groups (cash, bank, debt) so new accounts find them after a rename. */
+    defaultKey: text(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique('account_groups_workspace_id_id').on(t.workspaceId, t.id)],
+  (t) => [
+    unique('account_groups_workspace_id_id').on(t.workspaceId, t.id),
+    uniqueIndex('account_groups_name_unique').on(t.workspaceId, sql`lower(${t.name})`),
+    uniqueIndex('account_groups_default_key_unique')
+      .on(t.workspaceId, t.defaultKey)
+      .where(sql`${t.defaultKey} IS NOT NULL`),
+  ],
 );
 
 export const ledgerAccounts = pgTable(

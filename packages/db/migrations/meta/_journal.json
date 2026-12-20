@@ -36,6 +36,13 @@
       "when": 1797779087976,
       "tag": "0004_ledger_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797779810703,
+      "tag": "0005_account_groups_defaults",
+      "breakpoints": true
     }
   ]
 }

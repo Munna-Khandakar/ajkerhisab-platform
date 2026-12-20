@@ -1,0 +1,27 @@
+import { formatMoney, fromMinorString, safeParseMoney } from '@ajkerhisab/money';
+import type { Locale } from '@ajkerhisab/i18n';
+
+/** Display an API amount (integer minor-unit string) as BDT, e.g. "৳১২,৩৪,৫৬৭.৫০". */
+export function formatBdt(minor: string, locale: Locale): string {
+  return formatMoney(fromMinorString(minor, 'BDT'), { locale });
+}
+
+/**
+ * Parse what the user typed ("1,250.50", "১২৫০.৫", "৳500") into an API amount, exactly.
+ * Returns null for anything that isn't a valid non-negative amount with at most 2 decimals.
+ */
+export function parseAmountInput(text: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return '0';
+  const parsed = safeParseMoney(trimmed, 'BDT');
+  if (!parsed.success || parsed.data.minor < 0n) return null;
+  return parsed.data.minor.toString();
+}
+
+/** Amount for an editable field: minor units → "1250.50" (Latin digits, no grouping). */
+export function amountInputValue(minor: string): string {
+  const value = BigInt(minor);
+  const whole = value / 100n;
+  const fraction = (value % 100n).toString().padStart(2, '0');
+  return fraction === '00' ? whole.toString() : `${whole}.${fraction}`;
+}

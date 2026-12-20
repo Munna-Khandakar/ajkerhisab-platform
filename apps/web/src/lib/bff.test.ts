@@ -23,6 +23,7 @@ describe('header handling', () => {
       new Headers({
         cookie: 'ajkerhisab.session_token=abc',
         origin: 'http://localhost:3001',
+        'idempotency-key': 'f3a1c2d4-0000-4000-8000-000000000001',
         host: 'evil.example',
         'x-forwarded-for': '6.6.6.6, 203.0.113.9',
         'x-internal-secret': 'nope',
@@ -30,6 +31,7 @@ describe('header handling', () => {
     );
     expect(out.get('cookie')).toBe('ajkerhisab.session_token=abc');
     expect(out.get('origin')).toBe('http://localhost:3001');
+    expect(out.get('idempotency-key')).toBe('f3a1c2d4-0000-4000-8000-000000000001');
     expect(out.get('host')).toBeNull();
     expect(out.get('x-internal-secret')).toBeNull();
     expect(out.get('x-forwarded-for')).toBe('203.0.113.9');

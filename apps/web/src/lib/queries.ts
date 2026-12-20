@@ -1,14 +1,29 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import type { WorkspaceDetail, WorkspaceFeature } from '@ajkerhisab/contracts';
-import { api } from './client-api';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import type {
+  Account,
+  AccountEntryPage,
+  AccountGroup,
+  AccountList,
+  WorkspaceDetail,
+  WorkspaceFeature,
+} from '@ajkerhisab/contracts';
+import { api, ApiRequestError } from './client-api';
 
 /** Query keys are scoped by workspace id so cached data never crosses workspaces. */
 export const keys = {
   workspace: (id: string) => ['workspace', id] as const,
   features: (id: string) => ['workspace', id, 'features'] as const,
   activity: (id: string) => ['workspace', id, 'activity'] as const,
+  /** Everything derived from the ledger; invalidate this after any financial write. */
+  finance: (id: string) => ['workspace', id, 'finance'] as const,
+  accounts: (id: string) => ['workspace', id, 'finance', 'accounts'] as const,
+  account: (id: string, accountId: string) =>
+    ['workspace', id, 'finance', 'accounts', accountId] as const,
+  accountEntries: (id: string, accountId: string) =>
+    ['workspace', id, 'finance', 'accounts', accountId, 'entries'] as const,
+  groups: (id: string) => ['workspace', id, 'finance', 'groups'] as const,
   sessions: ['me', 'sessions'] as const,
   methods: ['me', 'sign-in-methods'] as const,
 };
@@ -27,3 +42,44 @@ export function useFeatures(id: string) {
       api<{ features: WorkspaceFeature[] }>(`/workspaces/${id}/features`).then((r) => r.features),
   });
 }
+
+export function useAccounts(workspaceId: string) {
+  return useQuery({
+    queryKey: keys.accounts(workspaceId),
+    queryFn: () => api<AccountList>(`/workspaces/${workspaceId}/accounts`),
+  });
+}
+
+export function useAccount(workspaceId: string, accountId: string) {
+  return useQuery({
+    queryKey: keys.account(workspaceId, accountId),
+    queryFn: () => api<Account>(`/workspaces/${workspaceId}/accounts/${accountId}`),
+    retry: (count, error) =>
+      !(error instanceof ApiRequestError && error.status === 404) && count < 2,
+  });
+}
+
+export function useAccountEntries(workspaceId: string, accountId: string) {
+  return useInfiniteQuery({
+    queryKey: keys.accountEntries(workspaceId, accountId),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api<AccountEntryPage>(
+        `/workspaces/${workspaceId}/accounts/${accountId}/entries${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ''}`,
+      ),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+export function useAccountGroups(workspaceId: string) {
+  return useQuery({
+    queryKey: keys.groups(workspaceId),
+    queryFn: () =>
+      api<{ groups: AccountGroup[] }>(`/workspaces/${workspaceId}/account-groups`).then(
+        (r) => r.groups,
+      ),
+  });
+}
+
+/** A fresh key per user action; reuse it for retries of that same action. */
+export const newIdempotencyKey = () => crypto.randomUUID();

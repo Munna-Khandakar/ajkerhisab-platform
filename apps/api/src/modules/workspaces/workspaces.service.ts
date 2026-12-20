@@ -1,7 +1,7 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
   workspaceSettingsSchema,
-  type CompleteOnboarding,
+  type CompleteOnboardingParsed,
   type DashboardWidget,
   type Objective,
   type UpdateWorkspaceSettings,
@@ -16,6 +16,7 @@ import {
   users,
   workspaceMembers,
   workspaces,
+  type Database,
   type DatabaseHandle,
 } from '@ajkerhisab/db';
 import { AuditService } from '../audit/audit.service.js';
@@ -130,65 +131,65 @@ export class WorkspacesService {
   }
 
   /**
-   * Complete onboarding: save profile and preferences, create the personal workspace and the
-   * owner membership — atomically. Idempotent: a repeat returns the existing personal workspace.
+   * Complete onboarding in the caller's transaction: save profile and preferences, create the
+   * personal workspace and the owner membership. Idempotent: a repeat returns the existing
+   * personal workspace with `created: false`.
    */
   async completeOnboarding(
+    tx: Database,
     userId: string,
-    input: CompleteOnboarding,
+    input: CompleteOnboardingParsed,
     requestId: string,
-  ): Promise<WorkspaceSummary> {
-    return this.database.db.transaction(async (tx) => {
-      // Serialize concurrent attempts for the same user.
-      const [user] = await tx
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.id, userId))
-        .for('update');
-      if (!user) throw new NotFoundException('User not found.');
+  ): Promise<{ workspace: WorkspaceSummary; created: boolean }> {
+    // Serialize concurrent attempts for the same user.
+    const [user] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update');
+    if (!user) throw new NotFoundException('User not found.');
 
-      const [existing] = await tx
-        .select()
-        .from(workspaces)
-        .where(and(eq(workspaces.createdByUserId, userId), eq(workspaces.type, 'personal')))
-        .limit(1);
+    const [existing] = await tx
+      .select()
+      .from(workspaces)
+      .where(and(eq(workspaces.createdByUserId, userId), eq(workspaces.type, 'personal')))
+      .limit(1);
 
-      await tx
-        .update(users)
-        .set({
-          name: input.name,
-          locale: input.locale,
-          theme: input.theme,
-          onboardedAt: new Date(),
-        })
-        .where(eq(users.id, userId));
+    await tx
+      .update(users)
+      .set({
+        name: input.name,
+        locale: input.locale,
+        theme: input.theme,
+        onboardedAt: new Date(),
+      })
+      .where(eq(users.id, userId));
 
-      if (existing) return toSummary(existing, 'owner');
+    if (existing) return { workspace: toSummary(existing, 'owner'), created: false };
 
-      const settings = {
-        objectives: input.objectives,
-        widgets: defaultWidgets(input.objectives),
-        checklistDismissed: false,
-      };
-      const [created] = await tx
-        .insert(workspaces)
-        .values({ type: 'personal', name: input.workspaceName, settings, createdByUserId: userId })
-        .returning();
-      if (!created) throw new ConflictException('Could not create the workspace.');
-      await tx.insert(workspaceMembers).values({ workspaceId: created.id, userId, role: 'owner' });
-      await this.audit.record(
-        {
-          action: 'workspace.created',
-          actorUserId: userId,
-          workspaceId: created.id,
-          targetType: 'workspace',
-          targetId: created.id,
-          metadata: { type: 'personal', objectives: input.objectives },
-          requestId,
-        },
-        tx,
-      );
-      return toSummary(created, 'owner');
-    });
+    const settings = {
+      objectives: input.objectives,
+      widgets: defaultWidgets(input.objectives),
+      checklistDismissed: false,
+    };
+    const [created] = await tx
+      .insert(workspaces)
+      .values({ type: 'personal', name: input.workspaceName, settings, createdByUserId: userId })
+      .returning();
+    if (!created) throw new ConflictException('Could not create the workspace.');
+    await tx.insert(workspaceMembers).values({ workspaceId: created.id, userId, role: 'owner' });
+    await this.audit.record(
+      {
+        action: 'workspace.created',
+        actorUserId: userId,
+        workspaceId: created.id,
+        targetType: 'workspace',
+        targetId: created.id,
+        metadata: { type: 'personal', objectives: input.objectives },
+        requestId,
+      },
+      tx,
+    );
+    return { workspace: toSummary(created, 'owner'), created: true };
   }
 }

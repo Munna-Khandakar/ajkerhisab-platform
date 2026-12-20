@@ -32,10 +32,10 @@
 |                      | Email sign-in (magic link)                                                    | Tested                                                                            |
 |                      | Sessions, session list and revocation                                         | Tested                                                                            |
 |                      | Account linking                                                               | Implemented (Google → existing email account; needs Google credentials to verify) |
-|                      | Data export (profile, workspaces, activity; JSON)                             | Tested                                                                            |
+|                      | Data export (profile, workspaces, activity, complete ledger; JSON)            | Tested                                                                            |
 |                      | Account deletion                                                              | Tested                                                                            |
-| Onboarding           | Profile/language/theme, goals, review (3 steps)                               | Tested                                                                            |
-|                      | Accounts and opening balances step                                            | Not started (needs the ledger, P3-15)                                             |
+| Onboarding           | Profile/language/theme, goals, accounts, review (4 steps)                     | Tested                                                                            |
+|                      | Accounts and opening balances step                                            | Tested                                                                            |
 | Workspaces           | Personal workspace, membership, roles, permissions                            | Tested                                                                            |
 |                      | Invitations, multiple members                                                 | Not started (not in V1)                                                           |
 | Feature availability | Catalog, server enforcement, Explore Features, Notify me                      | Tested                                                                            |
@@ -48,41 +48,42 @@
 
 ## Personal Finance
 
-| Feature        | Sub-feature                                                   | Status                                                                 |
-| -------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Ledger         | Double-entry journal, balances, idempotency                   | Not started                                                            |
-| Dashboard      | KPIs                                                          | Not started                                                            |
-|                | Widgets and customization                                     | Not started                                                            |
-|                | Getting-started checklist, empty states                       | In progress (checklist + empty state in Phase 2; ledger items pending) |
-|                | Rule-based insights                                           | Not started                                                            |
-| Accounts       | Types: cash, bank, bKash, Nagad, Rocket, card, savings, other | Not started                                                            |
-|                | Opening balances                                              | Not started                                                            |
-|                | Groups                                                        | Not started                                                            |
-|                | Details, history, balance history                             | Not started                                                            |
-|                | Archive                                                       | Not started                                                            |
-|                | Reconcile (statement comparison)                              | Not started                                                            |
-| Transactions   | Income and expense                                            | Not started                                                            |
-|                | Transfers                                                     | Not started                                                            |
-|                | Card payments                                                 | Not started                                                            |
-|                | Splits                                                        | Not started                                                            |
-|                | Refunds                                                       | Not started                                                            |
-|                | Reversals                                                     | Not started                                                            |
-|                | Search and filters                                            | Not started                                                            |
-|                | CSV export                                                    | Not started                                                            |
-|                | CSV import (preview, duplicates)                              | Not started                                                            |
-| Organization   | Categories and subcategories                                  | Not started                                                            |
-|                | Payees                                                        | Not started                                                            |
-|                | Tags                                                          | Not started                                                            |
-| Budgets        | Monthly and category budgets, progress, history               | Not started                                                            |
-| Savings goals  | Goals, allocations, estimates, lifecycle                      | Not started                                                            |
-| Bills          | Bills and subscriptions, partial payments, reminders          | Not started                                                            |
-| Recurring      | Templates, anchored recurrence, safe generation               | Not started                                                            |
-| Debt & lending | Borrowed and lent, repayments, interest, settlement           | Not started                                                            |
-| Reports        | Income vs expenses, cash flow                                 | Not started                                                            |
-|                | Spending by category                                          | Not started                                                            |
-|                | Balances and net worth                                        | Not started                                                            |
-|                | Budget, savings and debt summaries                            | Not started                                                            |
-|                | Export                                                        | Not started                                                            |
+| Feature        | Sub-feature                                                   | Status                                                         |
+| -------------- | ------------------------------------------------------------- | -------------------------------------------------------------- |
+| Ledger         | Double-entry journal, balances, idempotency                   | Not started                                                    |
+| Dashboard      | KPIs                                                          | Not started                                                    |
+|                | Widgets and customization                                     | Not started                                                    |
+|                | Getting-started checklist, empty states                       | In progress (account item live; transaction item pending)      |
+|                | Accounts panel (liquid balance, balances)                     | Tested                                                         |
+|                | Rule-based insights                                           | Not started                                                    |
+| Accounts       | Types: cash, bank, bKash, Nagad, Rocket, card, savings, other | Tested                                                         |
+|                | Opening balances (against equity, never income)               | Tested                                                         |
+|                | Groups (defaults, CRUD, assign)                               | Tested                                                         |
+|                | Details, history, balance history                             | Tested (running balance per posting; charts come with reports) |
+|                | Archive                                                       | Tested                                                         |
+|                | Reconcile (statement comparison)                              | Not started                                                    |
+| Transactions   | Income and expense                                            | Not started                                                    |
+|                | Transfers                                                     | Not started                                                    |
+|                | Card payments                                                 | Not started                                                    |
+|                | Splits                                                        | Not started                                                    |
+|                | Refunds                                                       | Not started                                                    |
+|                | Reversals                                                     | Not started                                                    |
+|                | Search and filters                                            | Not started                                                    |
+|                | CSV export                                                    | Not started                                                    |
+|                | CSV import (preview, duplicates)                              | Not started                                                    |
+| Organization   | Categories and subcategories                                  | Not started                                                    |
+|                | Payees                                                        | Not started                                                    |
+|                | Tags                                                          | Not started                                                    |
+| Budgets        | Monthly and category budgets, progress, history               | Not started                                                    |
+| Savings goals  | Goals, allocations, estimates, lifecycle                      | Not started                                                    |
+| Bills          | Bills and subscriptions, partial payments, reminders          | Not started                                                    |
+| Recurring      | Templates, anchored recurrence, safe generation               | Not started                                                    |
+| Debt & lending | Borrowed and lent, repayments, interest, settlement           | Not started                                                    |
+| Reports        | Income vs expenses, cash flow                                 | Not started                                                    |
+|                | Spending by category                                          | Not started                                                    |
+|                | Balances and net worth                                        | Not started                                                    |
+|                | Budget, savings and debt summaries                            | Not started                                                    |
+|                | Export                                                        | Not started                                                    |
 
 ## Calculators and localization
 

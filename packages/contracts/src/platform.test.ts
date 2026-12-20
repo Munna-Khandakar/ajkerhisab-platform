@@ -4,6 +4,9 @@ import {
   completeOnboardingSchema,
   deleteAccountSchema,
   idempotencyKeySchema,
+  createAccountSchema,
+  nonNegativeAmountSchema,
+  completeOnboardingSchema as onboardingSchema,
   updateProfileSchema,
   updateWorkspaceSettingsSchema,
   workspaceSettingsSchema,
@@ -67,5 +70,38 @@ describe('platform contracts', () => {
     expect(idempotencyKeySchema.safeParse('short').success).toBe(false);
     expect(idempotencyKeySchema.safeParse('has spaces in it').success).toBe(false);
     expect(idempotencyKeySchema.safeParse('x'.repeat(129)).success).toBe(false);
+  });
+
+  it('amounts are non-negative integer minor units with an upper bound, never floats', () => {
+    for (const ok of ['0', '125050', '1000000000000000']) {
+      expect(nonNegativeAmountSchema.safeParse(ok).success).toBe(true);
+    }
+    for (const bad of ['-1', '12.50', '1e5', '', '01', '1000000000000001', ' 5']) {
+      expect(nonNegativeAmountSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it('accounts accept only user-facing types and default the opening balance to zero', () => {
+    expect(createAccountSchema.parse({ name: ' Cash ', type: 'cash' })).toMatchObject({
+      name: 'Cash',
+      openingBalance: '0',
+    });
+    expect(createAccountSchema.safeParse({ name: 'x', type: 'opening_equity' }).success).toBe(
+      false,
+    );
+    expect(createAccountSchema.safeParse({ name: 'x', type: 'cash', balance: '1' }).success).toBe(
+      false,
+    );
+  });
+
+  it('onboarding accounts are optional, unique per type and limited to the six choices', () => {
+    expect(onboardingSchema.parse(onboarding).accounts).toEqual([]);
+    expect(
+      onboardingSchema.safeParse({ ...onboarding, accounts: [{ type: 'cash' }, { type: 'cash' }] })
+        .success,
+    ).toBe(false);
+    expect(
+      onboardingSchema.safeParse({ ...onboarding, accounts: [{ type: 'savings' }] }).success,
+    ).toBe(false);
   });
 });

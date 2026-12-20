@@ -97,23 +97,25 @@ Decisions recorded before any ledger code: ledger design approved (DATABASE.md �
 deferred ([ADR-0009](../adr/0009-row-level-security.md) accepted), edits shown as the latest
 version with history in details, splits up to 10 lines.
 
-| ID    | Item                          | Result                                                                                                                                                                                                                                                             |
-| ----- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| P3-01 | Ledger design sign-off        | ✅ Approved by the product owner                                                                                                                                                                                                                                   |
-| P3-02 | Ledger schema and triggers    | ✅ Migrations 0003 (accounts, groups, entries, lines, idempotency keys; tenant-scoped composite FKs) and 0004 (deferred balance + single-currency check at commit; immutable lines and entries; no appending lines; no TRUNCATE; erasure only on account deletion) |
-| P3-03 | `LedgerService` + idempotency | ✅ post / reverse / correct (reverse + linked replacement) / balances / Opening Balance Equity; `IdempotencyService` (same key → replay, different body → 422, concurrent duplicates → one write). No REST endpoints yet: domain modules call it                   |
-| P3-04 | Accounts                      | Next                                                                                                                                                                                                                                                               |
+| ID    | Item                          | Result                                                                                                                                                                                                                                                                                                                                |
+| ----- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P3-01 | Ledger design sign-off        | ✅ Approved by the product owner                                                                                                                                                                                                                                                                                                      |
+| P3-02 | Ledger schema and triggers    | ✅ Migrations 0003 (accounts, groups, entries, lines, idempotency keys; tenant-scoped composite FKs) and 0004 (deferred balance + single-currency check at commit; immutable lines and entries; no appending lines; no TRUNCATE; erasure only on account deletion)                                                                    |
+| P3-03 | `LedgerService` + idempotency | ✅ post / reverse / correct (reverse + linked replacement) / balances / Opening Balance Equity; `IdempotencyService` (same key → replay, different body → 422, concurrent duplicates → one write). No REST endpoints yet: domain modules call it                                                                                      |
+| P3-04 | Accounts                      | ✅ API (create with idempotent opening balance against equity, list with KPIs, detail, edit, archive/restore, history with running balance) and groups (defaults created in the user's language, CRUD, assign); web Accounts, account detail and Groups pages; dashboard accounts panel; data export now includes the complete ledger |
+| P3-15 | Onboarding accounts step      | ✅ Four-step onboarding: chosen accounts and opening balances are created in the same transaction as the workspace                                                                                                                                                                                                                    |
+| P3-05 | Categories, payees, tags      | Next                                                                                                                                                                                                                                                                                                                                  |
 
-**Fixed in this increment:** the API integration tests had been running against the
+**Fixed in increment 1:** the API integration tests had been running against the
 _development_ database (`apps/api/.env` had no `TEST_DATABASE_URL`). They now require a
 database whose name ends in `_test` and apply migrations themselves.
 
-### Verification (2026-12-20)
+### Verification (2026-12-20, after P3-04 and P3-15)
 
-| Check                                 | Result                                        |
-| ------------------------------------- | --------------------------------------------- |
-| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks                |
-| `pnpm test`                           | ✅ 122 unit tests                             |
-| `pnpm build`                          | ✅ 9/9                                        |
-| `pnpm test:integration`               | ✅ 59 (db 17, API 42), on `ajkerhisab_test`   |
-| `pnpm test:e2e`                       | ✅ web 17 (+1 desktop-only skip), marketing 8 |
+| Check                                 | Result                                                                            |
+| ------------------------------------- | --------------------------------------------------------------------------------- |
+| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks                                                    |
+| `pnpm test`                           | ✅ 133 unit tests                                                                 |
+| `pnpm build`                          | ✅ 9/9                                                                            |
+| `pnpm test:integration`               | ✅ 74 (db 17, API 57), on `ajkerhisab_test`                                       |
+| `pnpm test:e2e`                       | ✅ web 21 (+1 desktop-only skip) incl. accounts journey in en and bn; marketing 8 |

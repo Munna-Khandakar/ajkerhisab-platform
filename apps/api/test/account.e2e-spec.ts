@@ -1,5 +1,13 @@
 import { auditEvents, eq, sql, users, workspaces } from '@ajkerhisab/db';
-import { boot, onboardedUser, ORIGIN, shutdown, type Harness } from './helpers.js';
+import {
+  boot,
+  onboardedUser,
+  onboardingBody,
+  ORIGIN,
+  shutdown,
+  signIn,
+  type Harness,
+} from './helpers.js';
 
 let h: Harness;
 beforeAll(async () => {
@@ -72,6 +80,28 @@ describe('data export', () => {
     expect(res.body).toMatchObject({ format: 'ajkerhisab-export', version: 1, profile: { email } });
     expect(res.body.workspaces).toHaveLength(1);
     expect(JSON.stringify(res.body)).not.toMatch(/token|password|secret|ipAddress/i);
+  });
+
+  it('includes the complete ledger with exact amounts that balance', async () => {
+    const session = await signIn(h);
+    await h.http
+      .post('/v1/onboarding')
+      .set('Cookie', session.cookie)
+      .set('Origin', ORIGIN)
+      .send({ ...onboardingBody, accounts: [{ type: 'cash', openingBalance: '123456789012345' }] })
+      .expect(201);
+    const res = await h.http.get('/v1/me/export').set('Cookie', session.cookie).expect(200);
+    const ledger = res.body.workspaces[0].ledger;
+    expect(ledger.accounts.map((a: { subtype: string }) => a.subtype).sort()).toEqual([
+      'cash',
+      'opening_equity',
+    ]);
+    expect(ledger.groups).toHaveLength(3);
+    expect(ledger.entries).toHaveLength(1);
+    const lines = ledger.entries[0].lines as { amount: string }[];
+    // Exported as exact strings in minor units, never as rounded numbers.
+    expect(lines.map((l) => l.amount)).toEqual(['123456789012345', '-123456789012345']);
+    expect(lines.reduce((sum, l) => sum + BigInt(l.amount), 0n)).toBe(0n);
   });
 });
 

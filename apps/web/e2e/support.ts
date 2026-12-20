@@ -39,8 +39,15 @@ export async function signInWithEmail(page: Page, email: string) {
   await page.goto(await magicLink(email));
 }
 
-/** Complete onboarding in English with default goals. */
-export async function completeOnboarding(page: Page, name = 'Rahim Uddin') {
+/**
+ * Complete onboarding in English with default goals. The accounts step keeps the defaults
+ * (Cash and bKash); `accounts` toggles extra choices and fills opening balances by label.
+ */
+export async function completeOnboarding(
+  page: Page,
+  name = 'Rahim Uddin',
+  accounts: { add?: string[]; opening?: Record<string, string> } = {},
+) {
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByRole('combobox', { name: 'ভাষা' }).selectOption('en');
   await page.getByLabel('Your name').fill(name);
@@ -50,6 +57,12 @@ export async function completeOnboarding(page: Page, name = 'Rahim Uddin') {
     page.getByRole('heading', { name: 'What would you like to achieve?' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Control my spending' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Where do you keep your money?' })).toBeVisible();
+  for (const choice of accounts.add ?? []) await page.getByRole('button', { name: choice }).click();
+  for (const [label, value] of Object.entries(accounts.opening ?? {})) {
+    await page.getByLabel(label).fill(value);
+  }
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'Your workspace is ready.' })).toBeVisible();
   await page.getByRole('button', { name: 'Start tracking' }).click();

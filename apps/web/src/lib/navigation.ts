@@ -43,6 +43,7 @@ export type NavIcon =
   | 'settings';
 
 const b = (href: string, label: MessageKey): NavLeaf => ({ href, label, status: 'building' });
+const r = (href: string, label: MessageKey): NavLeaf => ({ href, label, status: 'ready' });
 
 export const navigation: NavGroup[] = [
   {
@@ -61,10 +62,10 @@ export const navigation: NavGroup[] = [
         ],
       },
       {
-        ...b('/accounts', 'nav.accounts'),
+        ...r('/accounts', 'nav.accounts'),
         icon: 'wallet',
         children: [
-          b('/accounts', 'nav.accounts.wallets'),
+          r('/accounts', 'nav.accounts.wallets'),
           b('/accounts/transfers', 'nav.accounts.transfers'),
         ],
       },
@@ -124,7 +125,7 @@ export const navigation: NavGroup[] = [
           b('/categories', 'nav.categories'),
           b('/payees', 'nav.payees'),
           b('/tags', 'nav.tags'),
-          b('/groups', 'nav.groups'),
+          r('/groups', 'nav.groups'),
         ],
       },
       { href: '/features', label: 'nav.exploreFeatures', icon: 'puzzle', status: 'ready' },
@@ -144,6 +145,18 @@ export const buildingPages = pages.filter((p) => p.status === 'building');
 
 export function findPage(pathname: string): NavLeaf | undefined {
   return pages.find((p) => p.href === pathname);
+}
+
+/**
+ * The navigation page a path belongs to, for breadcrumbs: the exact page, or the closest
+ * ancestor (e.g. an account's detail page `/accounts/<id>` belongs to `/accounts`).
+ */
+export function findSection(pathname: string): NavLeaf | undefined {
+  for (let path = pathname; path.length > 1; path = path.slice(0, path.lastIndexOf('/')) || '/') {
+    const page = findPage(path);
+    if (page) return page;
+  }
+  return undefined;
 }
 
 /** The parent item for a path (for breadcrumbs and auto-expanding branches). */

@@ -4,7 +4,7 @@ import { Menu, Moon, Plus, Search, Sun } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { Button } from '@ajkerhisab/ui';
-import { findPage, findParent } from '@/lib/navigation';
+import { findParent, findSection } from '@/lib/navigation';
 import { useSession } from '../app-providers';
 import { useLocale, useT } from '../i18n-provider';
 import { useUpdateProfile } from '../use-preferences';
@@ -30,8 +30,8 @@ export function Topbar({
   const update = useUpdateProfile();
   const theme = useSyncExternalStore(subscribeTheme, getTheme, () => 'light' as const);
 
-  const page = findPage(pathname);
-  const parent = findParent(pathname);
+  const page = findSection(pathname);
+  const parent = page ? findParent(page.href) : undefined;
 
   return (
     <header className="glass sticky top-0 z-30 flex min-h-16 items-center gap-3 rounded-none border-0 border-b border-line px-4 lg:px-6">
@@ -47,7 +47,7 @@ export function Topbar({
       <nav aria-label={tr('nav.breadcrumb')} className="min-w-0 flex-1">
         <ol className="flex min-w-0 items-center gap-1.5 text-sm">
           <li className="hidden text-muted-foreground sm:block">{tr('nav.personalFinance')}</li>
-          {parent && parent.children?.[0]?.href !== pathname ? (
+          {parent && parent.children?.[0]?.href !== page?.href ? (
             <li className="hidden items-center gap-1.5 text-muted-foreground sm:flex">
               <span aria-hidden>/</span>
               {tr(parent.label)}

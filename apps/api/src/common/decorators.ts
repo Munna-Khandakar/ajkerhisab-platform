@@ -1,4 +1,10 @@
-import { createParamDecorator, SetMetadata, type ExecutionContext } from '@nestjs/common';
+import {
+  BadRequestException,
+  createParamDecorator,
+  SetMetadata,
+  type ExecutionContext,
+} from '@nestjs/common';
+import { IDEMPOTENCY_KEY_HEADER, idempotencyKeySchema } from '@ajkerhisab/contracts';
 import type { AppRequest } from './request.js';
 import type { Permission } from '../modules/workspaces/permissions.js';
 
@@ -29,4 +35,21 @@ export const CurrentWorkspace = createParamDecorator((_: unknown, ctx: Execution
   const req = ctx.switchToHttp().getRequest<AppRequest>();
   if (!req.workspace) throw new Error('CurrentWorkspace used without WorkspaceGuard');
   return req.workspace;
+});
+
+/**
+ * The validated `Idempotency-Key` header. Required on financial writes: a retry with the same
+ * key returns the original result instead of writing twice (IdempotencyService).
+ */
+export const IdempotencyKey = createParamDecorator((_: unknown, ctx: ExecutionContext) => {
+  const req = ctx.switchToHttp().getRequest<AppRequest>();
+  const parsed = idempotencyKeySchema.safeParse(req.headers[IDEMPOTENCY_KEY_HEADER]);
+  if (!parsed.success) {
+    throw new BadRequestException({
+      error: 'Bad Request',
+      message: 'This request needs an Idempotency-Key header (8–128 letters, digits or . _ : -).',
+      code: 'idempotency_key_required',
+    });
+  }
+  return parsed.data;
 });

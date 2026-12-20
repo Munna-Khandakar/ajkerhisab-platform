@@ -1,11 +1,9 @@
-import { Body, Controller, Get, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   auditQuerySchema,
-  completeOnboardingSchema,
   updateWorkspaceSettingsSchema,
   type AuditQuery,
-  type CompleteOnboarding,
   type UpdateWorkspaceSettings,
 } from '@ajkerhisab/contracts';
 import { CurrentUser, CurrentWorkspace, RequirePermission } from '../../common/decorators.js';
@@ -55,15 +53,5 @@ export class WorkspacesController {
     @Query({ schema: auditQuerySchema }) query: AuditQuery,
   ) {
     return this.audit.listForWorkspace(ws.id, user.id, query.cursor, query.limit);
-  }
-
-  /** First-time onboarding: profile, preferences and the personal workspace. Idempotent. */
-  @Post('onboarding')
-  async onboarding(
-    @CurrentUser() user: AuthUser,
-    @Body({ schema: completeOnboardingSchema }) body: CompleteOnboarding,
-    @Req() req: AppRequest,
-  ) {
-    return { workspace: await this.workspaces.completeOnboarding(user.id, body, req.requestId) };
   }
 }

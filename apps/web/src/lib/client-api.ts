@@ -7,6 +7,8 @@ export class ApiRequestError extends Error {
     readonly status: number,
     message: string,
     readonly issues: ApiError['issues'] = [],
+    /** Stable reason for business-rule errors, e.g. "duplicate_name". */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -41,7 +43,12 @@ export async function api<T>(
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as Partial<ApiError> | null;
-    throw new ApiRequestError(res.status, body?.message ?? res.statusText, body?.issues ?? []);
+    throw new ApiRequestError(
+      res.status,
+      body?.message ?? res.statusText,
+      body?.issues ?? [],
+      body?.code,
+    );
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }

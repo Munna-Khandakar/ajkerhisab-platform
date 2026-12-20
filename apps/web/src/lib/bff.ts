@@ -26,6 +26,8 @@ const FORWARDED_REQUEST_HEADERS = [
   'accept-language',
   'content-type',
   'cookie',
+  // Financial writes: retries with the same key are replayed, not repeated (ADR-0008).
+  'idempotency-key',
   'origin',
   'referer',
   'sec-fetch-dest',

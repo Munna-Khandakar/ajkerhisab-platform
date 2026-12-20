@@ -6,7 +6,8 @@ import Link from 'next/link';
 import type { WorkspaceDetail } from '@ajkerhisab/contracts';
 import { Badge, Button, Card, CardDescription, CardTitle } from '@ajkerhisab/ui';
 import { api } from '@/lib/client-api';
-import { keys, useWorkspaceDetail } from '@/lib/queries';
+import { keys, useAccounts, useWorkspaceDetail } from '@/lib/queries';
+import { AccountIcon, Money } from '../accounts/shared';
 import { useSession } from '../app-providers';
 import { useT } from '../i18n-provider';
 import { ErrorState, LoadingCards, PageHeader } from '../states';
@@ -15,6 +16,7 @@ export function Dashboard() {
   const tr = useT();
   const { me, workspace } = useSession();
   const detail = useWorkspaceDetail(workspace.id);
+  const accounts = useAccounts(workspace.id);
   const qc = useQueryClient();
   const dismiss = useMutation({
     mutationFn: () =>
@@ -30,7 +32,11 @@ export function Dashboard() {
     { key: 'dashboard.checklist.profile', done: true },
     { key: 'dashboard.checklist.goals', done: (detail.data?.settings.objectives.length ?? 0) > 0 },
     { key: 'dashboard.checklist.features', done: false, href: '/features' },
-    { key: 'dashboard.checklist.account', done: false, pending: true },
+    {
+      key: 'dashboard.checklist.account',
+      done: (accounts.data?.accounts.length ?? 0) > 0,
+      href: '/accounts',
+    },
     { key: 'dashboard.checklist.transaction', done: false, pending: true },
   ] as const;
   const done = checklist.filter((c) => c.done).length;
@@ -108,6 +114,7 @@ export function Dashboard() {
             </Card>
           )}
           <div className="grid content-start gap-4">
+            <AccountsPanel accounts={accounts} />
             <Card className="grid gap-2">
               <CardTitle>{tr('dashboard.goals')}</CardTitle>
               <div className="flex flex-wrap gap-1.5">
@@ -131,5 +138,53 @@ export function Dashboard() {
         </div>
       )}
     </>
+  );
+}
+
+function AccountsPanel({ accounts }: { accounts: ReturnType<typeof useAccounts> }) {
+  const tr = useT();
+  const active = accounts.data?.accounts.filter((a) => !a.archived) ?? [];
+  return (
+    <Card className="grid gap-3" aria-labelledby="dash-accounts">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <CardTitle id="dash-accounts">{tr('dashboard.accounts.title')}</CardTitle>
+          <CardDescription>{tr('dashboard.accounts.subtitle')}</CardDescription>
+        </div>
+        <Link href="/accounts" className="text-sm font-semibold underline-offset-4 hover:underline">
+          {tr('dashboard.accounts.manage')}
+        </Link>
+      </div>
+      {accounts.isPending ? (
+        <p className="text-sm text-muted-foreground">{tr('common.loading')}</p>
+      ) : accounts.isError ? (
+        <p className="text-sm text-danger">{tr('common.error')}</p>
+      ) : active.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{tr('accounts.empty.body')}</p>
+      ) : (
+        <>
+          <div>
+            <p className="text-xs font-bold text-muted-foreground uppercase">
+              {tr('accounts.kpi.liquid')}
+            </p>
+            <Money minor={accounts.data.summary.liquid} className="text-2xl font-extrabold" />
+          </div>
+          <ul className="grid gap-2">
+            {active.slice(0, 5).map((a) => (
+              <li key={a.id} className="flex items-center gap-2 text-sm">
+                <AccountIcon type={a.type} className="size-8" />
+                <Link
+                  href={`/accounts/${a.id}`}
+                  className="min-w-0 flex-1 truncate font-semibold hover:underline"
+                >
+                  {a.name}
+                </Link>
+                <Money minor={a.balance} className="font-semibold" />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
   );
 }
