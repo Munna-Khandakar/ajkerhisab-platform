@@ -122,7 +122,8 @@ export function useTags(workspaceId: string) {
 export interface TransactionFilter {
   /** YYYY-MM; omit for all dates. */
   month?: string;
-  kind?: TransactionKind;
+  /** Omit for every kind. */
+  kinds?: TransactionKind[];
 }
 
 export function useTransactions(workspaceId: string, filter: TransactionFilter) {
@@ -132,7 +133,7 @@ export function useTransactions(workspaceId: string, filter: TransactionFilter) 
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams();
       if (filter.month) params.set('month', filter.month);
-      if (filter.kind) params.set('kind', filter.kind);
+      if (filter.kinds?.length) params.set('kind', filter.kinds.join(','));
       if (pageParam) params.set('cursor', pageParam);
       const query = params.toString();
       return api<TransactionPage>(

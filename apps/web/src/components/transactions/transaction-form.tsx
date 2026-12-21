@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import {
+  incomeExpenseKinds,
+  isLiabilityType,
+  isMovementKind,
+  movementKinds,
   transactionKinds,
+  type Account,
   type Category,
   type TransactionDetail,
   type TransactionKind,
@@ -24,11 +29,12 @@ import {
   Textarea,
 } from '@ajkerhisab/ui';
 import { api, ApiRequestError } from '@/lib/client-api';
-import { amountInputValue, parseTransactionAmount } from '@/lib/money';
+import { amountInputValue, formatBdt, parseTransactionAmount } from '@/lib/money';
 import { keys, newIdempotencyKey } from '@/lib/queries';
 import { todayDhaka } from '../accounts/shared';
 import { useSession } from '../app-providers';
-import { useT } from '../i18n-provider';
+import type { MessageKey } from '@ajkerhisab/i18n';
+import { useLocale, useT } from '../i18n-provider';
 import { TagPill } from '../organize/shared';
 import { ErrorState, LoadingCards } from '../states';
 import { useLookups, type Lookups } from './lookups';
@@ -38,6 +44,7 @@ interface FormValues {
   amount: string;
   date: string;
   accountId: string;
+  toAccountId: string;
   categoryId: string;
   description: string;
   payeeId: string;
@@ -46,9 +53,22 @@ interface FormValues {
 }
 
 const ARCHIVED_CODES = ['account_archived', 'category_archived', 'payee_archived', 'tag_archived'];
+/** Server codes shown next to a field instead of at the bottom of the form. */
+const FIELD_CODES: Record<string, { field: keyof FormValues; message: MessageKey }> = {
+  future_date: { field: 'date', message: 'transactions.form.futureDate' },
+  category_kind_mismatch: { field: 'categoryId', message: 'transactions.form.categoryRequired' },
+  same_account: { field: 'toAccountId', message: 'transactions.form.sameAccount' },
+  destination_not_asset: { field: 'toAccountId', message: 'transactions.form.toAccountRequired' },
+  not_a_card: { field: 'toAccountId', message: 'transactions.form.cardRequired' },
+  source_not_asset: { field: 'accountId', message: 'transactions.form.accountRequired' },
+  exceeds_card_balance: { field: 'amount', message: 'transactions.form.exceedsOwed' },
+};
+
+/** Accounts money can move between: anything that isn't a liability. */
+const isAssetAccount = (a: Account) => !isLiabilityType(a.type);
 
 /** Main categories followed by their subcategories, for one kind. */
-function categoryOptions(all: Category[], kind: TransactionKind, keep?: string) {
+function categoryOptions(all: Category[], kind: TransactionKind, keep?: string | null) {
   const usable = all.filter((c) => c.kind === kind && (!c.archived || c.id === keep));
   const mains = usable.filter((c) => !c.parentId || !usable.some((p) => p.id === c.parentId));
   return mains.flatMap((m) => [
@@ -125,7 +145,8 @@ function Form({
           amount: amountInputValue(transaction.amount),
           date: transaction.date,
           accountId: transaction.accountId,
-          categoryId: transaction.categoryId,
+          toAccountId: transaction.toAccountId ?? '',
+          categoryId: transaction.categoryId ?? '',
           description: transaction.description,
           payeeId: transaction.payeeId ?? '',
           tagIds: transaction.tagIds,
@@ -136,6 +157,7 @@ function Form({
           amount: '',
           date: today,
           accountId: activeAccounts.length === 1 ? activeAccounts[0]!.id : '',
+          toAccountId: '',
           categoryId: '',
           description: '',
           payeeId: '',
@@ -143,16 +165,23 @@ function Form({
           note: '',
         },
   });
-  const [kind, tagIds] = useWatch({ control: form.control, name: ['kind', 'tagIds'] });
+  const locale = useLocale();
+  const [kind, tagIds, fromId, toId] = useWatch({
+    control: form.control,
+    name: ['kind', 'tagIds', 'accountId', 'toAccountId'],
+  });
+  const movement = isMovementKind(kind);
   const errors = form.formState.errors;
 
   const save = useMutation({
     mutationFn: async (v: FormValues) => {
+      const isMovement = isMovementKind(v.kind);
       const values = {
         kind: v.kind,
         amount: parseTransactionAmount(v.amount)!,
         date: v.date,
         accountId: v.accountId,
+        toAccountId: v.toAccountId,
         categoryId: v.categoryId,
         description: v.description.trim(),
         payeeId: v.payeeId || null,
@@ -161,7 +190,13 @@ function Form({
       };
       let path = `/workspaces/${workspace.id}/transactions`;
       let method: 'POST' | 'PATCH' = 'POST';
-      let body: Record<string, unknown> = { ...values, note: values.note || undefined };
+      // Transfers and card payments carry a destination; income and expense a category, payee.
+      const { toAccountId, categoryId, payeeId, ...shared } = values;
+      let body: Record<string, unknown> = {
+        ...shared,
+        ...(isMovement ? { toAccountId } : { categoryId, payeeId }),
+        note: values.note || undefined,
+      };
       if (transaction) {
         // Send only what changed, so a description fix never becomes a correction.
         const changed: UpdateTransaction = {};
@@ -169,10 +204,12 @@ function Form({
         if (values.amount !== transaction.amount) changed.amount = values.amount;
         if (values.date !== transaction.date) changed.date = values.date;
         if (values.accountId !== transaction.accountId) changed.accountId = values.accountId;
-        if (values.categoryId !== transaction.categoryId) changed.categoryId = values.categoryId;
+        if (isMovement && toAccountId !== transaction.toAccountId)
+          changed.toAccountId = toAccountId;
+        if (!isMovement && categoryId !== transaction.categoryId) changed.categoryId = categoryId;
         if (values.description !== transaction.description)
           changed.description = values.description;
-        if (values.payeeId !== transaction.payeeId) changed.payeeId = values.payeeId;
+        if (!isMovement && payeeId !== transaction.payeeId) changed.payeeId = payeeId;
         if ([...values.tagIds].sort().join() !== [...transaction.tagIds].sort().join()) {
           changed.tagIds = values.tagIds;
         }
@@ -198,12 +235,9 @@ function Form({
       onDone(saved);
     },
     onError: (error) => {
-      if (!(error instanceof ApiRequestError)) return;
-      if (error.code === 'future_date') {
-        form.setError('date', { message: tr('transactions.form.futureDate') });
-      } else if (error.code === 'category_kind_mismatch') {
-        form.setError('categoryId', { message: tr('transactions.form.categoryRequired') });
-      }
+      if (!(error instanceof ApiRequestError) || !error.code) return;
+      const target = FIELD_CODES[error.code];
+      if (target) form.setError(target.field, { message: tr(target.message) });
     },
   });
 
@@ -222,7 +256,7 @@ function Form({
   const code = save.error instanceof ApiRequestError ? save.error.code : undefined;
   const serverError = !save.error
     ? null
-    : code === 'future_date' || code === 'category_kind_mismatch'
+    : code && code in FIELD_CODES
       ? null
       : code === 'transaction_replaced'
         ? tr('transactions.form.replaced')
@@ -234,7 +268,21 @@ function Form({
                 : 'common.error',
             );
 
-  const accounts = lookups.accounts.filter((a) => !a.archived || a.id === transaction?.accountId);
+  const usable = (a: Account) =>
+    !a.archived || a.id === transaction?.accountId || a.id === transaction?.toAccountId;
+  const accounts = lookups.accounts.filter((a) => usable(a) && (!movement || isAssetAccount(a)));
+  const destinations = lookups.accounts.filter(
+    (a) =>
+      usable(a) &&
+      a.id !== fromId &&
+      (kind === 'card_payment' ? a.type === 'credit_card' : isAssetAccount(a)),
+  );
+  const card = kind === 'card_payment' ? lookups.account.get(toId) : undefined;
+  const kinds = transaction
+    ? isMovementKind(transaction.kind)
+      ? movementKinds
+      : incomeExpenseKinds
+    : transactionKinds;
   const categories = categoryOptions(lookups.categories, kind, transaction?.categoryId);
   const payees = lookups.payees.filter(
     (p) =>
@@ -258,8 +306,13 @@ function Form({
 
       <fieldset className="grid gap-1.5">
         <legend className="mb-1.5 text-sm font-semibold">{tr('transactions.form.kind')}</legend>
-        <div className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
-          {transactionKinds.map((k) => (
+        <div
+          className={cn(
+            'grid grid-cols-2 gap-1 rounded-md bg-muted p-1',
+            kinds.length > 2 && 'sm:grid-cols-4',
+          )}
+        >
+          {kinds.map((k) => (
             <label
               key={k}
               className={cn(
@@ -273,10 +326,20 @@ function Form({
                 className="sr-only"
                 {...form.register('kind', {
                   onChange: () => {
+                    // Drop choices that no longer fit the new type.
+                    const next = form.getValues('kind');
                     const current = lookups.category.get(form.getValues('categoryId'));
-                    if (current && current.kind !== form.getValues('kind')) {
-                      form.setValue('categoryId', '');
+                    if (current && current.kind !== next) form.setValue('categoryId', '');
+                    const from = lookups.account.get(form.getValues('accountId'));
+                    if (isMovementKind(next) && from && !isAssetAccount(from)) {
+                      form.setValue('accountId', '');
                     }
+                    const to = lookups.account.get(form.getValues('toAccountId'));
+                    const fits =
+                      next === 'card_payment'
+                        ? to?.type === 'credit_card'
+                        : to && isAssetAccount(to);
+                    if (to && !fits) form.setValue('toAccountId', '');
                   },
                 })}
               />
@@ -315,7 +378,7 @@ function Form({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Label>
-          {tr('transactions.form.account')}
+          {tr(movement ? 'transactions.form.fromAccount' : 'transactions.form.account')}
           <Select
             aria-invalid={Boolean(errors.accountId)}
             {...form.register('accountId', { required: tr('transactions.form.accountRequired') })}
@@ -329,25 +392,67 @@ function Form({
           </Select>
           <FieldError>{errors.accountId?.message}</FieldError>
         </Label>
-        <Label>
-          {tr('transactions.form.category')}
-          <Select
-            aria-invalid={Boolean(errors.categoryId)}
-            {...form.register('categoryId', {
-              required: tr('transactions.form.categoryRequired'),
-            })}
-          >
-            <option value="">{tr('transactions.form.choose')}</option>
-            {categories.map(({ category, sub }) => (
-              <option key={category.id} value={category.id}>
-                {sub ? '\u00a0\u00a0↳ ' : ''}
-                {archivedLabel(category.name, category.archived)}
-              </option>
-            ))}
-          </Select>
-          <FieldError>{errors.categoryId?.message}</FieldError>
-        </Label>
+        {movement ? (
+          <Label>
+            {tr(kind === 'card_payment' ? 'transactions.form.card' : 'transactions.form.toAccount')}
+            <Select
+              aria-invalid={Boolean(errors.toAccountId)}
+              {...form.register('toAccountId', {
+                validate: (v) =>
+                  !isMovementKind(form.getValues('kind')) ||
+                  v.length > 0 ||
+                  tr(
+                    form.getValues('kind') === 'card_payment'
+                      ? 'transactions.form.cardRequired'
+                      : 'transactions.form.toAccountRequired',
+                  ),
+              })}
+            >
+              <option value="">{tr('transactions.form.choose')}</option>
+              {destinations.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {archivedLabel(a.name, a.archived)}
+                </option>
+              ))}
+            </Select>
+            {card ? (
+              <span className="text-xs font-normal text-muted-foreground">
+                {tr('transactions.form.owes', { amount: formatBdt(card.balance, locale) })}
+              </span>
+            ) : kind === 'card_payment' && destinations.length === 0 ? (
+              <span className="text-xs font-normal text-muted-foreground">
+                {tr('transactions.form.noCard')}
+              </span>
+            ) : null}
+            <FieldError>{errors.toAccountId?.message}</FieldError>
+          </Label>
+        ) : (
+          <Label>
+            {tr('transactions.form.category')}
+            <Select
+              aria-invalid={Boolean(errors.categoryId)}
+              {...form.register('categoryId', {
+                validate: (v) =>
+                  isMovementKind(form.getValues('kind')) ||
+                  v.length > 0 ||
+                  tr('transactions.form.categoryRequired'),
+              })}
+            >
+              <option value="">{tr('transactions.form.choose')}</option>
+              {categories.map(({ category, sub }) => (
+                <option key={category.id} value={category.id}>
+                  {sub ? '\u00a0\u00a0↳ ' : ''}
+                  {archivedLabel(category.name, category.archived)}
+                </option>
+              ))}
+            </Select>
+            <FieldError>{errors.categoryId?.message}</FieldError>
+          </Label>
+        )}
       </div>
+      {movement ? (
+        <p className="text-xs text-muted-foreground">{tr('transactions.form.movementNote')}</p>
+      ) : null}
 
       <Label>
         {tr('transactions.form.description')}
@@ -362,17 +467,19 @@ function Form({
         <FieldError>{errors.description?.message}</FieldError>
       </Label>
 
-      <Label>
-        {tr('transactions.form.payee')}
-        <Select {...form.register('payeeId')}>
-          <option value="">{tr('transactions.form.noPayee')}</option>
-          {payees.map((p) => (
-            <option key={p.id} value={p.id}>
-              {archivedLabel(p.name, p.archived)}
-            </option>
-          ))}
-        </Select>
-      </Label>
+      {movement ? null : (
+        <Label>
+          {tr('transactions.form.payee')}
+          <Select {...form.register('payeeId')}>
+            <option value="">{tr('transactions.form.noPayee')}</option>
+            {payees.map((p) => (
+              <option key={p.id} value={p.id}>
+                {archivedLabel(p.name, p.archived)}
+              </option>
+            ))}
+          </Select>
+        </Label>
+      )}
 
       {tags.length ? (
         <fieldset className="grid gap-1.5">

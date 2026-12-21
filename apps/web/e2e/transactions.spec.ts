@@ -92,3 +92,76 @@ test('the add-transaction dialog asks for an account first when there is none', 
   await expect(dialog.getByText(/Add an account first/)).toBeVisible();
   await expect(dialog.getByRole('link', { name: 'Add an account' })).toBeVisible();
 });
+
+test('transfers and card payments move money without touching income or expense', async ({
+  page,
+}) => {
+  await signInWithEmail(page, uniqueEmail('tx-move'));
+  await completeOnboarding(page, 'Rahim Uddin', {
+    add: ['Credit card'],
+    opening: { 'Opening balance · Cash': '10,000', 'Amount owed · Credit card': '4500' },
+  });
+
+  await page.goto('/accounts/transfers');
+  await expect(page.getByRole('heading', { name: 'Account transfers', level: 1 })).toBeVisible();
+  await expect(page.getByText('No transactions in this period.')).toBeVisible();
+
+  // Transfer Cash → bKash.
+  await page.getByRole('button', { name: 'New transfer' }).first().click();
+  let dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('radio', { name: 'Transfer' })).toBeChecked();
+  await expect(dialog.getByText(/never income or expense/)).toBeVisible();
+  await dialog.getByLabel('Amount (BDT)').fill('২০০০');
+  await dialog.getByRole('combobox', { name: 'From account' }).selectOption({ label: 'Cash' });
+  await dialog.getByRole('combobox', { name: 'To account' }).selectOption({ label: 'bKash' });
+  await dialog.getByLabel('Description').fill('Top up bKash');
+  await dialog.getByRole('button', { name: 'Record transaction' }).click();
+  await expect(dialog).toBeHidden();
+  const transfer = page.getByRole('button', { name: 'Details: Top up bKash' });
+  await expect(transfer).toContainText('Cash → bKash');
+  await expect(transfer).toContainText('৳2,000.00');
+
+  // Card payment: never more than the card owes.
+  await page.getByRole('button', { name: 'New transfer' }).first().click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByText('Card payment', { exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'From account' }).selectOption({ label: 'Cash' });
+  await dialog
+    .getByRole('combobox', { name: 'Credit card' })
+    .selectOption({ label: 'Credit card' });
+  await expect(dialog.getByText('Owes ৳4,500.00')).toBeVisible();
+  await dialog.getByLabel('Amount (BDT)').fill('5000');
+  await dialog.getByLabel('Description').fill('Card bill');
+  await dialog.getByRole('button', { name: 'Record transaction' }).click();
+  await expect(dialog.getByText('A card payment can’t be more than the card owes.')).toBeVisible();
+  await dialog.getByLabel('Amount (BDT)').fill('4500');
+  await dialog.getByRole('button', { name: 'Record transaction' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Details: Card bill' })).toContainText(
+    'Card payment · Cash → Credit card',
+  );
+
+  // Details show both accounts; Transfers lists transfers only.
+  await page.getByRole('button', { name: 'Details: Top up bKash' }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('To account')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.goto('/transactions/transfer');
+  await expect(page.getByRole('button', { name: 'Details: Top up bKash' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Details: Card bill' })).toHaveCount(0);
+
+  // Balances: Cash ৳10,000 − ৳2,000 − ৳4,500; bKash ৳2,000; the card owes nothing.
+  await page.goto('/accounts');
+  const card = (name: string) =>
+    page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('heading', { name, level: 3, exact: true }) });
+  await expect(card('Cash')).toContainText('৳3,500.00');
+  await expect(card('bKash')).toContainText('৳2,000.00');
+  await expect(card('Credit card')).toContainText('৳0.00');
+  // Liquid ৳5,500.00 = ৳10,000 − ৳4,500 paid to the card; transfers don't change it.
+  const kpi = (label: string) =>
+    page.locator('dl > div, dl > *').filter({ hasText: label }).first();
+  await expect(kpi('Liquid balance')).toContainText('৳5,500.00');
+  await expect(kpi('Liabilities')).toContainText('৳0.00');
+});

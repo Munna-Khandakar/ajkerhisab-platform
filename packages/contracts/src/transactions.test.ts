@@ -34,11 +34,43 @@ describe('createTransactionSchema', () => {
 
   it('requires a description and rejects unknown kinds, duplicate tags and extra fields', () => {
     expect(createTransactionSchema.safeParse({ ...valid, description: ' ' }).success).toBe(false);
+    expect(createTransactionSchema.safeParse({ ...valid, kind: 'refund' }).success).toBe(false);
+    // A transfer has a destination account, never a category.
     expect(createTransactionSchema.safeParse({ ...valid, kind: 'transfer' }).success).toBe(false);
     const tag = valid.accountId;
     expect(createTransactionSchema.safeParse({ ...valid, tagIds: [tag, tag] }).success).toBe(false);
     expect(createTransactionSchema.safeParse({ ...valid, workspaceId: tag }).success).toBe(false);
     expect(createTransactionSchema.safeParse({ ...valid, date: '2026-13-01' }).success).toBe(false);
+  });
+});
+
+describe('transfers and card payments', () => {
+  const transfer = {
+    kind: 'transfer',
+    amount: '50000',
+    date: '2026-12-01',
+    accountId: valid.accountId,
+    toAccountId: valid.categoryId,
+    description: 'Move to savings',
+  };
+  it('accepts a transfer or card payment with a destination account', () => {
+    expect(createTransactionSchema.parse(transfer)).toMatchObject({ kind: 'transfer' });
+    expect(
+      createTransactionSchema.safeParse({ ...transfer, kind: 'card_payment', tagIds: [] }).success,
+    ).toBe(true);
+  });
+  it('rejects categories, payees or a missing destination on a transfer', () => {
+    const { toAccountId: _, ...noDestination } = transfer;
+    expect(createTransactionSchema.safeParse(noDestination).success).toBe(false);
+    expect(
+      createTransactionSchema.safeParse({ ...transfer, categoryId: valid.categoryId }).success,
+    ).toBe(false);
+    expect(createTransactionSchema.safeParse({ ...transfer, payeeId: null }).success).toBe(false);
+    expect(createTransactionSchema.safeParse({ ...transfer, description: '' }).success).toBe(false);
+    // And an income/expense never takes a destination.
+    expect(
+      createTransactionSchema.safeParse({ ...valid, toAccountId: valid.accountId }).success,
+    ).toBe(false);
   });
 });
 
@@ -58,5 +90,11 @@ describe('updateTransactionSchema and list query', () => {
     });
     expect(transactionListQuerySchema.safeParse({ month: '2026-13' }).success).toBe(false);
     expect(transactionListQuerySchema.safeParse({ limit: '500' }).success).toBe(false);
+    expect(transactionListQuerySchema.parse({ kind: 'transfer,card_payment' }).kind).toEqual([
+      'transfer',
+      'card_payment',
+    ]);
+    expect(transactionListQuerySchema.parse({}).kind).toBeUndefined();
+    expect(transactionListQuerySchema.safeParse({ kind: 'transfer,refund' }).success).toBe(false);
   });
 });

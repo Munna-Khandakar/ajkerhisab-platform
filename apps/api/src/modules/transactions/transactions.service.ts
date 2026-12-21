@@ -8,6 +8,10 @@ import {
 } from '@nestjs/common';
 import {
   accountTypes,
+  isLiabilityType,
+  isMovementKind,
+  transactionKinds,
+  type AccountType,
   type TransactionDetail,
   type TransactionKind,
   type TransactionListQuery,
@@ -43,20 +47,24 @@ export interface NewTransaction {
   amount: bigint;
   date: string;
   accountId: string;
-  categoryId: string;
+  /** Income/expense only. */
+  categoryId?: string | null;
+  /** Transfers and card payments only. */
+  toAccountId?: string | null;
   description: string;
   payeeId?: string | null;
   tagIds?: string[];
   note?: string;
 }
 
-/** What an income/expense entry consists of, in domain terms. */
+/** What a transaction consists of, in domain terms. */
 interface Shape {
   kind: TransactionKind;
   amount: bigint;
   date: string;
   accountId: string;
-  categoryId: string;
+  categoryId: string | null;
+  toAccountId: string | null;
   description: string;
   note: string | null;
   payeeId: string | null;
@@ -66,7 +74,8 @@ interface Shape {
 /** References the user's current version already uses; they stay usable after archiving. */
 interface Kept {
   accountId?: string;
-  categoryId?: string;
+  toAccountId?: string | null;
+  categoryId?: string | null;
   payeeId?: string | null;
   tagIds?: string[];
 }
@@ -84,12 +93,20 @@ type Row = {
   created_at: Date | string;
   created_at_text: string;
   account_id: string;
+  to_account_id: string | null;
   amount: string;
-  category_id: string;
+  category_id: string | null;
   tag_ids: string[];
 };
 
-const FINANCIAL_FIELDS = ['kind', 'amount', 'date', 'accountId', 'categoryId'] as const;
+const FINANCIAL_FIELDS = [
+  'kind',
+  'amount',
+  'date',
+  'accountId',
+  'toAccountId',
+  'categoryId',
+] as const;
 
 const fail = (
   status: 'not_found' | 'archived' | 'invalid',
@@ -107,23 +124,30 @@ const fail = (
 const notFound = () =>
   new NotFoundException({ message: 'Transaction not found.', code: 'transaction_not_found' });
 
-/** Income: Dr account · Cr category. Expense: Dr category · Cr account. */
+/**
+ * Income: Dr account · Cr category. Expense: Dr category · Cr account. Transfer and card
+ * payment: Dr destination · Cr source (for a card, the debit reduces what is owed).
+ */
 function linesFor(
   kind: TransactionKind,
   amount: bigint,
   account: string,
-  category: string,
+  counterpart: string,
 ): LineInput[] {
-  return kind === 'income'
-    ? [
-        { accountId: account, amount },
-        { accountId: category, amount: -amount },
-      ]
-    : [
-        { accountId: category, amount },
-        { accountId: account, amount: -amount },
-      ];
+  if (kind === 'income') {
+    return [
+      { accountId: account, amount },
+      { accountId: counterpart, amount: -amount },
+    ];
+  }
+  return [
+    { accountId: counterpart, amount },
+    { accountId: account, amount: -amount },
+  ];
 }
+
+const isTransactionKind = (kind: string): kind is TransactionKind =>
+  (transactionKinds as readonly string[]).includes(kind);
 
 const toIso = (v: Date | string) => (v instanceof Date ? v : new Date(v)).toISOString();
 
@@ -133,6 +157,7 @@ const toDto = (r: Row): Transaction => ({
   date: r.date,
   amount: r.amount,
   accountId: r.account_id,
+  toAccountId: r.to_account_id,
   categoryId: r.category_id,
   description: r.description ?? '',
   note: r.note,
@@ -144,7 +169,8 @@ const toDto = (r: Row): Transaction => ({
 });
 
 /**
- * Income and expense (FR-TX-001, FR-TX-006 edit, FR-TX-007). Every write is one balanced
+ * Income, expense, transfers and card payments (FR-TX-001..003, FR-TX-006 edit, FR-TX-007).
+ * Transfers and card payments never touch an income or expense account. Every write is one balanced
  * journal entry posted through LedgerService inside the caller's transaction, which also holds
  * the idempotency record and the audit event. Amounts never leave bigint.
  */
@@ -159,7 +185,14 @@ export class TransactionsService {
   async list(workspaceId: string, query: TransactionListQuery): Promise<TransactionPage> {
     const after = decodeEntryCursor(query.cursor);
     const filters: SQL[] = [sql`e.status = 'posted'`];
-    if (query.kind) filters.push(sql`e.kind = ${query.kind}`);
+    if (query.kind) {
+      filters.push(
+        sql`e.kind in (${sql.join(
+          query.kind.map((k) => sql`${k}`),
+          sql`, `,
+        )})`,
+      );
+    }
     if (query.month) {
       const [y, m] = query.month.split('-').map(Number) as [number, number];
       const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
@@ -237,6 +270,7 @@ export class TransactionsService {
                 date: v.date,
                 amount: v.amount,
                 accountId: v.account_id,
+                toAccountId: v.to_account_id,
                 categoryId: v.category_id,
                 createdAt: toIso(v.created_at),
               },
@@ -255,6 +289,8 @@ export class TransactionsService {
   ): Promise<TransactionDetail> {
     const shape: Shape = {
       ...input,
+      categoryId: input.categoryId ?? null,
+      toAccountId: input.toAccountId ?? null,
       note: input.note || null,
       payeeId: input.payeeId ?? null,
       tagIds: input.tagIds ?? [],
@@ -267,7 +303,7 @@ export class TransactionsService {
       entryDate: shape.date,
       kind: shape.kind,
       currency: 'BDT',
-      lines: linesFor(shape.kind, shape.amount, refs.accountLedgerId, refs.categoryLedgerId),
+      lines: linesFor(shape.kind, shape.amount, refs.accountLedgerId, refs.counterpartLedgerId),
       description: shape.description,
       note: shape.note,
       payeeId: shape.payeeId,
@@ -310,7 +346,7 @@ export class TransactionsService {
       .from(journalEntries)
       .where(and(eq(journalEntries.workspaceId, workspaceId), eq(journalEntries.id, entryId)))
       .for('update');
-    if (!locked || (locked.kind !== 'income' && locked.kind !== 'expense')) throw notFound();
+    if (!locked || !isTransactionKind(locked.kind)) throw notFound();
     if (locked.status !== 'posted') {
       throw new ConflictException({
         error: 'Conflict',
@@ -319,12 +355,42 @@ export class TransactionsService {
       });
     }
     const current = await this.get(workspaceId, entryId, tx);
+    const kind = input.kind ?? current.kind;
+    const movement = isMovementKind(kind);
+    if (movement !== isMovementKind(current.kind)) {
+      throw fail(
+        'invalid',
+        'kind_change_not_allowed',
+        'Income and expenses can’t become transfers or card payments, or the other way round. Record a new transaction instead.',
+        'kind',
+      );
+    }
+    const misplaced = movement
+      ? input.categoryId !== undefined
+        ? 'categoryId'
+        : input.payeeId
+          ? 'payeeId'
+          : null
+      : input.toAccountId !== undefined
+        ? 'toAccountId'
+        : null;
+    if (misplaced) {
+      throw fail(
+        'invalid',
+        'field_not_allowed',
+        movement
+          ? 'Transfers and card payments have no category or payee.'
+          : 'Only transfers and card payments have a destination account.',
+        misplaced,
+      );
+    }
     const next: Shape = {
-      kind: input.kind ?? current.kind,
+      kind,
       amount: input.amount !== undefined ? BigInt(input.amount) : BigInt(current.amount),
       date: input.date ?? current.date,
       accountId: input.accountId ?? current.accountId,
-      categoryId: input.categoryId ?? current.categoryId,
+      toAccountId: movement ? (input.toAccountId ?? current.toAccountId) : null,
+      categoryId: movement ? null : (input.categoryId ?? current.categoryId),
       description: input.description ?? current.description,
       note: input.note !== undefined ? input.note || null : current.note,
       payeeId: input.payeeId !== undefined ? input.payeeId : current.payeeId,
@@ -338,6 +404,7 @@ export class TransactionsService {
     );
     const kept: Kept = {
       accountId: current.accountId,
+      toAccountId: current.toAccountId,
       categoryId: current.categoryId,
       payeeId: current.payeeId,
       tagIds: current.tagIds,
@@ -345,14 +412,14 @@ export class TransactionsService {
 
     if (financial.length) {
       if (input.date !== undefined && input.date !== current.date) this.assertDate(next.date);
-      const refs = await this.resolve(tx, workspaceId, next, kept);
+      const refs = await this.resolve(tx, workspaceId, next, kept, current);
       const { replacement } = await this.ledger.correct(tx, entryId, {
         workspaceId,
         actorUserId,
         entryDate: next.date,
         kind: next.kind,
         currency: 'BDT',
-        lines: linesFor(next.kind, next.amount, refs.accountLedgerId, refs.categoryLedgerId),
+        lines: linesFor(next.kind, next.amount, refs.accountLedgerId, refs.counterpartLedgerId),
         description: next.description,
         note: next.note,
         payeeId: next.payeeId,
@@ -408,46 +475,77 @@ export class TransactionsService {
   }
 
   /**
-   * Check every reference belongs to the workspace and fits: a user account, a category of the
-   * transaction's kind, a payee, tags. Archived ones are refused unless the current version
+   * Check every reference belongs to the workspace and fits the kind: user accounts, a category
+   * of the same kind, a payee, tags. Archived ones are refused unless the current version
    * already uses them. Another workspace's id looks exactly like a missing one.
+   * `replacing` is the version an edit reverses: its card payment no longer counts.
    */
-  private async resolve(tx: Database, workspaceId: string, shape: Shape, kept: Kept) {
-    const [account] = await tx
-      .select({ id: ledgerAccounts.id, archivedAt: ledgerAccounts.archivedAt })
-      .from(ledgerAccounts)
-      .where(
-        and(
-          eq(ledgerAccounts.workspaceId, workspaceId),
-          eq(ledgerAccounts.id, shape.accountId),
-          inArray(ledgerAccounts.subtype, [...accountTypes]),
-        ),
-      );
-    if (!account) throw fail('not_found', 'account_not_found', 'Account not found.', 'accountId');
-    if (account.archivedAt && kept.accountId !== account.id) {
-      throw fail('archived', 'account_archived', 'This account is archived.', 'accountId');
-    }
+  private async resolve(
+    tx: Database,
+    workspaceId: string,
+    shape: Shape,
+    kept: Kept,
+    replacing?: TransactionDetail,
+  ) {
+    const account = await this.account(tx, workspaceId, shape.accountId, 'accountId', kept);
+    let counterpartLedgerId: string;
+    const keptLedgerIds = kept.accountId === account.id ? [account.id] : [];
 
-    const [category] = await tx
-      .select({
-        kind: categories.kind,
-        ledgerAccountId: categories.ledgerAccountId,
-        archivedAt: categories.archivedAt,
-      })
-      .from(categories)
-      .where(and(eq(categories.workspaceId, workspaceId), eq(categories.id, shape.categoryId)));
-    if (!category)
-      throw fail('not_found', 'category_not_found', 'Category not found.', 'categoryId');
-    if (category.kind !== shape.kind) {
-      throw fail(
-        'invalid',
-        'category_kind_mismatch',
-        `Choose an ${shape.kind} category.`,
-        'categoryId',
-      );
-    }
-    if (category.archivedAt && kept.categoryId !== shape.categoryId) {
-      throw fail('archived', 'category_archived', 'This category is archived.', 'categoryId');
+    if (isMovementKind(shape.kind)) {
+      const to = await this.account(tx, workspaceId, shape.toAccountId!, 'toAccountId', kept);
+      if (to.id === account.id) {
+        throw fail('invalid', 'same_account', 'Choose two different accounts.', 'toAccountId');
+      }
+      if (isLiabilityType(account.type)) {
+        throw fail(
+          'invalid',
+          'source_not_asset',
+          'Money can only come from a cash, bank, wallet, savings or other asset account.',
+          'accountId',
+        );
+      }
+      if (shape.kind === 'transfer' && isLiabilityType(to.type)) {
+        throw fail(
+          'invalid',
+          'destination_not_asset',
+          to.type === 'credit_card'
+            ? 'To pay a credit card, record a card payment.'
+            : 'Transfers move money between cash, bank, wallet, savings and other asset accounts.',
+          'toAccountId',
+        );
+      }
+      if (shape.kind === 'card_payment') {
+        if (to.type !== 'credit_card') {
+          throw fail('invalid', 'not_a_card', 'Choose a credit card account.', 'toAccountId');
+        }
+        await this.assertWithinOwed(tx, workspaceId, to.id, shape.amount, replacing);
+      }
+      if (kept.toAccountId === to.id) keptLedgerIds.push(to.id);
+      counterpartLedgerId = to.id;
+    } else {
+      const [category] = await tx
+        .select({
+          kind: categories.kind,
+          ledgerAccountId: categories.ledgerAccountId,
+          archivedAt: categories.archivedAt,
+        })
+        .from(categories)
+        .where(and(eq(categories.workspaceId, workspaceId), eq(categories.id, shape.categoryId!)));
+      if (!category)
+        throw fail('not_found', 'category_not_found', 'Category not found.', 'categoryId');
+      if (category.kind !== shape.kind) {
+        throw fail(
+          'invalid',
+          'category_kind_mismatch',
+          `Choose an ${shape.kind} category.`,
+          'categoryId',
+        );
+      }
+      if (category.archivedAt && kept.categoryId !== shape.categoryId) {
+        throw fail('archived', 'category_archived', 'This category is archived.', 'categoryId');
+      }
+      if (kept.categoryId === shape.categoryId) keptLedgerIds.push(category.ledgerAccountId);
+      counterpartLedgerId = category.ledgerAccountId;
     }
 
     if (shape.payeeId) {
@@ -474,15 +572,70 @@ export class TransactionsService {
       }
     }
 
-    const keptLedgerIds = [
-      ...(kept.accountId === account.id ? [account.id] : []),
-      ...(kept.categoryId === shape.categoryId ? [category.ledgerAccountId] : []),
-    ];
-    return {
-      accountLedgerId: account.id,
-      categoryLedgerId: category.ledgerAccountId,
-      keptLedgerIds,
-    };
+    return { accountLedgerId: account.id, counterpartLedgerId, keptLedgerIds };
+  }
+
+  /** One of the user's own accounts (never an internal ledger account), active or kept. */
+  private async account(
+    tx: Database,
+    workspaceId: string,
+    id: string,
+    path: 'accountId' | 'toAccountId',
+    kept: Kept,
+  ) {
+    const [row] = await tx
+      .select({
+        id: ledgerAccounts.id,
+        subtype: ledgerAccounts.subtype,
+        archivedAt: ledgerAccounts.archivedAt,
+      })
+      .from(ledgerAccounts)
+      .where(
+        and(
+          eq(ledgerAccounts.workspaceId, workspaceId),
+          eq(ledgerAccounts.id, id),
+          inArray(ledgerAccounts.subtype, [...accountTypes]),
+        ),
+      );
+    if (!row) throw fail('not_found', 'account_not_found', 'Account not found.', path);
+    if (row.archivedAt && kept.accountId !== row.id && kept.toAccountId !== row.id) {
+      throw fail('archived', 'account_archived', 'This account is archived.', path);
+    }
+    return { id: row.id, type: row.subtype as AccountType };
+  }
+
+  /**
+   * A card payment can't be more than the card owes (FR-TX-003). The card's row is locked so
+   * two payments at once can't both pass. An edited payment's old amount no longer counts.
+   */
+  private async assertWithinOwed(
+    tx: Database,
+    workspaceId: string,
+    cardId: string,
+    amount: bigint,
+    replacing?: TransactionDetail,
+  ) {
+    await tx
+      .select({ id: ledgerAccounts.id })
+      .from(ledgerAccounts)
+      .where(and(eq(ledgerAccounts.workspaceId, workspaceId), eq(ledgerAccounts.id, cardId)))
+      .for('update');
+    const balance = (await this.ledger.balances(workspaceId, [cardId], tx)).get(cardId) ?? 0n;
+    // Liabilities are credit-balance accounts: what is owed is the negated ledger balance.
+    let owed = -balance;
+    if (replacing?.kind === 'card_payment' && replacing.toAccountId === cardId) {
+      owed += BigInt(replacing.amount);
+    }
+    if (amount > owed) {
+      throw fail(
+        'invalid',
+        'exceeds_card_balance',
+        owed > 0n
+          ? 'A card payment can’t be more than the card owes.'
+          : 'This card owes nothing right now.',
+        'amount',
+      );
+    }
   }
 
   private async setTags(tx: Database, workspaceId: string, entryId: string, tagIds: string[]) {
@@ -491,15 +644,17 @@ export class TransactionsService {
   }
 
   /**
-   * Income/expense entries as domain rows: the account line (asset or liability) gives the
-   * account and the amount; the category line gives the category.
+   * Entries as domain rows. Income/expense: the account line (asset or liability) gives the
+   * account and the amount; the category line gives the category. Transfers and card payments:
+   * the credited account line is the source, the debited one the destination.
    */
   private async rows(db: Database, workspaceId: string, where: SQL, limit: number): Promise<Row[]> {
     const result = await db.execute<Row>(sql`
       select e.id, e.entry_date::text as date, e.kind, e.status, e.description, e.note,
              e.payee_id, e.source, e.replaces_entry_id is not null as edited,
              e.created_at, e.created_at::text as created_at_text,
-             acct.ledger_account_id as account_id, abs(acct.amount)::text as amount,
+             acct.ledger_account_id as account_id, dest.ledger_account_id as to_account_id,
+             abs(acct.amount)::text as amount,
              cat.id as category_id, coalesce(tg.ids, '{}') as tag_ids
         from journal_entries e
         join lateral (
@@ -508,9 +663,19 @@ export class TransactionsService {
             join ledger_accounts a on a.workspace_id = l.workspace_id and a.id = l.ledger_account_id
            where l.workspace_id = e.workspace_id and l.entry_id = e.id
              and a.class in ('asset', 'liability')
+             and (e.kind in ('income', 'expense') or l.amount < 0)
            order by l.line_no limit 1
         ) acct on true
-        join lateral (
+        left join lateral (
+          select l.ledger_account_id
+            from journal_lines l
+            join ledger_accounts a on a.workspace_id = l.workspace_id and a.id = l.ledger_account_id
+           where e.kind in ('transfer', 'card_payment')
+             and l.workspace_id = e.workspace_id and l.entry_id = e.id
+             and a.class in ('asset', 'liability') and l.amount > 0
+           order by l.line_no limit 1
+        ) dest on true
+        left join lateral (
           select c.id
             from journal_lines l
             join categories c on c.workspace_id = l.workspace_id and c.ledger_account_id = l.ledger_account_id
@@ -523,7 +688,7 @@ export class TransactionsService {
            where et.workspace_id = e.workspace_id and et.entry_id = e.id
         ) tg on true
        where e.workspace_id = ${workspaceId}
-         and e.kind in ('income', 'expense')
+         and e.kind in ('income', 'expense', 'transfer', 'card_payment')
          and ${where}
        order by e.entry_date desc, e.created_at desc, e.id desc
        limit ${limit}`);

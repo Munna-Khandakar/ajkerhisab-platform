@@ -23,7 +23,8 @@ import { WorkspaceGuard } from '../workspaces/workspace.guard.js';
 import { TransactionsService } from './transactions.service.js';
 
 /**
- * Income and expense transactions (Personal Finance). Writes are financial: they require an
+ * Transactions (Personal Finance): income, expense, transfers and card payments. Writes are
+ * financial: they require an
  * Idempotency-Key, and a retry with the same key returns the original result.
  */
 @ApiTags('transactions')

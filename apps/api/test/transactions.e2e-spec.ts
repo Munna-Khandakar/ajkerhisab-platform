@@ -590,3 +590,201 @@ describe('authorization and isolation', () => {
       .expect(403);
   });
 });
+
+describe('transfers and card payments', () => {
+  const account = async (s: Setup, name: string, type: string, openingBalance = '0') =>
+    (
+      await as(s.user)
+        .post(`${base(s.user)}/accounts`, { name, type, openingBalance })
+        .expect(201)
+    ).body as { id: string };
+
+  const movement = (s: Setup, extra: Record<string, unknown>) => ({
+    kind: 'transfer',
+    amount: '30000',
+    date: '2025-03-10',
+    accountId: s.cash.id,
+    description: 'Move money',
+    ...extra,
+  });
+
+  /** Lines of the workspace on income or expense accounts. */
+  const incomeExpenseLines = async (workspaceId: string) => {
+    const { rows } = await h.database.db.execute<{ n: number }>(sql`
+      select count(*)::int as n from journal_lines l
+        join ledger_accounts a on a.workspace_id = l.workspace_id and a.id = l.ledger_account_id
+       where l.workspace_id = ${workspaceId} and a.class in ('income', 'expense')`);
+    return rows[0]!.n;
+  };
+
+  it('moves money between two accounts without any income or expense', async () => {
+    const s = await setup();
+    const bkash = await account(s, 'bKash', 'bkash');
+    const tx = await create(s, movement(s, { toAccountId: bkash.id, tagIds: [] }));
+    expect(tx).toMatchObject({
+      kind: 'transfer',
+      amount: '30000',
+      accountId: s.cash.id,
+      toAccountId: bkash.id,
+      categoryId: null,
+      payeeId: null,
+      edited: false,
+    });
+    const [to, from] = await linesOf(tx.id);
+    expect(to).toMatchObject({ accountId: bkash.id, amount: 30000n });
+    expect(from).toMatchObject({ accountId: s.cash.id, amount: -30000n });
+    expect(await balanceOf(s, s.cash.id)).toBe('70000');
+    expect(await balanceOf(s, bkash.id)).toBe('30000');
+    expect(await incomeExpenseLines(s.user.workspaceId)).toBe(0);
+  });
+
+  it('pays a card down to what it owes, never more', async () => {
+    const s = await setup();
+    await create(s, expenseBody(s, { accountId: s.card.id, amount: '120000' }));
+    const lines = await incomeExpenseLines(s.user.workspaceId);
+    const pay = (amount: string, status = 201) =>
+      create(s, movement(s, { kind: 'card_payment', toAccountId: s.card.id, amount }), status);
+
+    const first = await pay('50000');
+    expect(first).toMatchObject({ kind: 'card_payment', toAccountId: s.card.id });
+    expect(await balanceOf(s, s.card.id)).toBe('70000');
+    expect(await balanceOf(s, s.cash.id)).toBe('50000');
+    expect((await pay('70001', 400)).code).toBe('exceeds_card_balance');
+    await pay('70000');
+    expect(await balanceOf(s, s.card.id)).toBe('0');
+    expect((await pay('1', 400)).code).toBe('exceeds_card_balance');
+    // A card payment is not an expense: only the purchase touched a category.
+    expect(await incomeExpenseLines(s.user.workspaceId)).toBe(lines);
+  });
+
+  it('checks the accounts fit the kind', async () => {
+    const s = await setup();
+    const bkash = await account(s, 'bKash', 'bkash');
+    const loan = await account(s, 'Family loan', 'other_liability');
+    const codes = async (body: Record<string, unknown>, status = 400) =>
+      (await create(s, movement(s, body), status)).code;
+
+    expect(await codes({ toAccountId: s.cash.id })).toBe('same_account');
+    expect(await codes({ toAccountId: s.card.id })).toBe('destination_not_asset');
+    expect(await codes({ toAccountId: loan.id })).toBe('destination_not_asset');
+    expect(await codes({ accountId: s.card.id, toAccountId: bkash.id })).toBe('source_not_asset');
+    expect(await codes({ kind: 'card_payment', toAccountId: bkash.id })).toBe('not_a_card');
+    expect(await codes({ kind: 'card_payment', toAccountId: loan.id })).toBe('not_a_card');
+    // Transfers have no category or payee (rejected by the schema).
+    await create(s, movement(s, { toAccountId: bkash.id, categoryId: s.expense.id }), 400);
+    await create(s, movement(s, { toAccountId: bkash.id, date: tomorrow() }), 400);
+    // Archived and internal accounts.
+    await as(s.user).patch(`${base(s.user)}/accounts/${bkash.id}`, { archived: true }, null);
+    expect(await codes({ toAccountId: bkash.id }, 422)).toBe('account_archived');
+    const { rows } = await h.database.db.execute<{ id: string }>(
+      sql`select id from ledger_accounts where workspace_id = ${s.user.workspaceId} and class = 'equity'`,
+    );
+    expect(await codes({ toAccountId: rows[0]!.id }, 404)).toBe('account_not_found');
+  });
+
+  it('edits a transfer as a correction and keeps it a transfer', async () => {
+    const s = await setup();
+    const bkash = await account(s, 'bKash', 'bkash');
+    const savings = await account(s, 'Savings', 'savings');
+    const tx = await create(s, movement(s, { toAccountId: bkash.id }));
+    const path = (id: string) => `${base(s.user)}/transactions/${id}`;
+
+    const renamed = (await as(s.user).patch(path(tx.id), { description: 'To bKash' }).expect(200))
+      .body;
+    expect(renamed).toMatchObject({ id: tx.id, description: 'To bKash', edited: false });
+
+    const moved = (
+      await as(s.user).patch(path(tx.id), { toAccountId: savings.id, amount: '40000' }).expect(200)
+    ).body;
+    expect(moved).toMatchObject({ kind: 'transfer', toAccountId: savings.id, edited: true });
+    expect(moved.history).toEqual([
+      expect.objectContaining({ id: tx.id, toAccountId: bkash.id, amount: '30000' }),
+    ]);
+    expect(await balanceOf(s, bkash.id)).toBe('0');
+    expect(await balanceOf(s, savings.id)).toBe('40000');
+    expect(await balanceOf(s, s.cash.id)).toBe('60000');
+
+    const code = async (body: Record<string, unknown>) =>
+      (await as(s.user).patch(path(moved.id), body).expect(400)).body.code;
+    expect(await code({ kind: 'income' })).toBe('kind_change_not_allowed');
+    expect(await code({ categoryId: s.expense.id })).toBe('field_not_allowed');
+    expect(await code({ toAccountId: s.cash.id })).toBe('same_account');
+    expect(await code({ kind: 'card_payment' })).toBe('not_a_card');
+
+    const expense = await create(s, expenseBody(s));
+    const bad = await as(s.user).patch(path(expense.id), { kind: 'transfer' }).expect(400);
+    expect(bad.body.code).toBe('kind_change_not_allowed');
+    const misplaced = await as(s.user)
+      .patch(path(expense.id), { toAccountId: bkash.id })
+      .expect(400);
+    expect(misplaced.body.code).toBe('field_not_allowed');
+  });
+
+  it('counts an edited card payment’s own amount as still owed', async () => {
+    const s = await setup();
+    await create(s, expenseBody(s, { accountId: s.card.id, amount: '120000' }));
+    const pay = await create(
+      s,
+      movement(s, { kind: 'card_payment', toAccountId: s.card.id, amount: '100000' }),
+    );
+    const path = `${base(s.user)}/transactions/${pay.id}`;
+    const over = await as(s.user).patch(path, { amount: '120001' }).expect(400);
+    expect(over.body.code).toBe('exceeds_card_balance');
+    const full = await as(s.user).patch(path, { amount: '120000' }).expect(200);
+    expect(full.body).toMatchObject({ kind: 'card_payment', amount: '120000', edited: true });
+    expect(await balanceOf(s, s.card.id)).toBe('0');
+    // A transfer can become a card payment (and back) when the destination fits.
+    const bkash = await account(s, 'bKash', 'bkash');
+    const transfer = await create(s, movement(s, { toAccountId: bkash.id, amount: '100' }));
+    await create(s, expenseBody(s, { accountId: s.card.id, amount: '100' }));
+    const changed = await as(s.user)
+      .patch(`${base(s.user)}/transactions/${transfer.id}`, {
+        kind: 'card_payment',
+        toAccountId: s.card.id,
+      })
+      .expect(200);
+    expect(changed.body).toMatchObject({ kind: 'card_payment', toAccountId: s.card.id });
+  });
+
+  it('lists movements on their own and alongside income and expense', async () => {
+    const s = await setup();
+    const bkash = await account(s, 'bKash', 'bkash');
+    await create(s, expenseBody(s, { accountId: s.card.id, amount: '5000' }));
+    const transfer = await create(s, movement(s, { toAccountId: bkash.id, date: '2025-03-11' }));
+    const payment = await create(
+      s,
+      movement(s, {
+        kind: 'card_payment',
+        toAccountId: s.card.id,
+        amount: '5000',
+        date: '2025-03-12',
+      }),
+    );
+    const ids = async (query: string) =>
+      (
+        await as(s.user)
+          .get(`${base(s.user)}/transactions${query}`)
+          .expect(200)
+      ).body.transactions.map((t: { id: string }) => t.id);
+    expect(await ids('?kind=transfer,card_payment')).toEqual([payment.id, transfer.id]);
+    expect(await ids('?kind=transfer')).toEqual([transfer.id]);
+    expect(await ids('')).toHaveLength(3);
+    await as(s.user)
+      .get(`${base(s.user)}/transactions?kind=opening_balance`)
+      .expect(400);
+  });
+
+  it('never moves money to or from another workspace’s accounts', async () => {
+    const a = await setup();
+    const b = await setup();
+    const own = await account(b, 'bKash', 'bkash');
+    await create(b, movement(b, { toAccountId: a.cash.id }), 404);
+    await create(b, movement(b, { accountId: a.cash.id, toAccountId: own.id }), 404);
+    await create(b, movement(b, { kind: 'card_payment', toAccountId: a.card.id }), 404);
+    const tx = await create(b, movement(b, { toAccountId: own.id }));
+    await as(b.user)
+      .patch(`${base(b.user)}/transactions/${tx.id}`, { toAccountId: a.cash.id })
+      .expect(404);
+    expect(await balanceOf(a, a.cash.id)).toBe('100000');
+  });
+});

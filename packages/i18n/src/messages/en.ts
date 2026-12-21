@@ -463,6 +463,25 @@ export const en = {
   'transactions.details': 'Details: {name}',
   'transactions.kind.income': 'Income',
   'transactions.kind.expense': 'Expense',
+  'transactions.title.transfer': 'Transfers',
+  'transactions.subtitle.movements':
+    'Record movements between accounts without inflating spending or earnings.',
+  'transactions.addTransfer': 'New transfer',
+  'transactions.transfer': 'Transfer',
+  'transactions.kind.transfer': 'Transfer',
+  'transactions.kind.card_payment': 'Card payment',
+  'transactions.form.fromAccount': 'From account',
+  'transactions.form.toAccount': 'To account',
+  'transactions.form.card': 'Credit card',
+  'transactions.form.toAccountRequired':
+    'Choose a cash, bank, wallet or savings account to move money to.',
+  'transactions.form.cardRequired': 'Choose a credit card.',
+  'transactions.form.sameAccount': 'Choose two different accounts.',
+  'transactions.form.exceedsOwed': 'A card payment can’t be more than the card owes.',
+  'transactions.form.owes': 'Owes {amount}',
+  'transactions.form.noCard': 'Add a credit card account to record card payments.',
+  'transactions.form.movementNote':
+    'Moving money between your own accounts is never income or expense. Record any fee as a separate expense.',
   'transactions.form.createTitle': 'Add transaction',
   'transactions.form.editTitle': 'Edit transaction',
   'transactions.form.subtitle': 'You can type amounts with Bangla or English digits.',
@@ -490,7 +509,7 @@ export const en = {
   'transactions.form.replaced':
     'This transaction was edited elsewhere. Close it and open the latest version.',
   'transactions.form.editNote':
-    'Changing the type, amount, date, account or category records a correction. The original stays in the history.',
+    'Changing the type, amount, date, accounts or category records a correction. The original stays in the history.',
   'transactions.form.needAccount':
     'Add an account first. Transactions are recorded against your cash, bank, wallet or card accounts.',
   'transactions.form.addAccount': 'Add an account',

@@ -57,7 +57,7 @@ export const navigation: NavGroup[] = [
           r('/transactions', 'nav.transactions.all'),
           r('/transactions/income', 'nav.transactions.income'),
           r('/transactions/expense', 'nav.transactions.expense'),
-          b('/transactions/transfer', 'nav.transactions.transfer'),
+          r('/transactions/transfer', 'nav.transactions.transfer'),
           b('/transactions/recurring', 'nav.transactions.recurring'),
         ],
       },
@@ -66,7 +66,7 @@ export const navigation: NavGroup[] = [
         icon: 'wallet',
         children: [
           r('/accounts', 'nav.accounts.wallets'),
-          b('/accounts/transfers', 'nav.accounts.transfers'),
+          r('/accounts/transfers', 'nav.accounts.transfers'),
         ],
       },
     ],

@@ -22,6 +22,7 @@ export function useLookups() {
   const tagList: Tag[] = tags.data ?? [];
   const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
   const categoryMap = byId(categoryList);
+  const accountMap = byId(accountList);
 
   return {
     isPending: queries.some((q) => q.isPending),
@@ -32,16 +33,21 @@ export function useLookups() {
     categories: categoryList,
     payees: payeeList,
     tags: tagList,
-    account: byId(accountList),
+    account: accountMap,
     category: categoryMap,
     payee: byId(payeeList),
     tag: byId(tagList),
     /** "Groceries" or, for a subcategory, "Groceries › Fish". */
-    categoryLabel(id: string): string {
-      const c = categoryMap.get(id);
+    categoryLabel(id: string | null): string {
+      const c = id ? categoryMap.get(id) : undefined;
       if (!c) return '—';
       const parent = c.parentId ? categoryMap.get(c.parentId) : undefined;
       return parent ? `${parent.name} › ${c.name}` : c.name;
+    },
+    /** "Cash → bKash" for a transfer or card payment. */
+    route(fromId: string, toId: string | null): string {
+      const name = (id: string | null) => (id ? accountMap.get(id)?.name : undefined) ?? '—';
+      return `${name(fromId)} → ${name(toId)}`;
     },
   };
 }

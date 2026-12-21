@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { BuildingPage } from '@/components/building-page';
+import { TransactionsPage } from '@/components/pages/transactions';
 
 export const metadata: Metadata = { title: 'Account transfers' };
 
-/** Transfers arrive with transactions (P3-07). Explicit route: `/accounts/[accountId]` would match it. */
-export default function TransfersPage() {
-  return <BuildingPage label="nav.accounts.transfers" />;
+/** Explicit route: `/accounts/[accountId]` would otherwise match it. */
+export default function AccountTransfersRoute() {
+  return <TransactionsPage view="movements" />;
 }

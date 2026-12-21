@@ -63,8 +63,8 @@
 |                | Archive                                                       | Tested                                                         |
 |                | Reconcile (statement comparison)                              | Not started                                                    |
 | Transactions   | Income and expense                                            | Tested (create, list by month, details, edit as correction)    |
-|                | Transfers                                                     | Not started                                                    |
-|                | Card payments                                                 | Not started                                                    |
+|                | Transfers                                                     | Tested (between asset accounts; edit as correction)            |
+|                | Card payments                                                 | Tested (capped at what the card owes)                          |
 |                | Splits                                                        | Not started                                                    |
 |                | Refunds                                                       | Not started                                                    |
 |                | Reversals                                                     | Not started                                                    |

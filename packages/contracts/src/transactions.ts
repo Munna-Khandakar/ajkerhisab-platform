@@ -2,14 +2,24 @@ import { z } from 'zod';
 import { isoDateSchema, moneyMinorSchema, uuidSchema } from './common.js';
 
 /**
- * Income and expense transactions (FR-TX-001, FR-TX-006 edit, FR-TX-007). Each is one balanced
- * journal entry: income debits the account and credits the category; expense debits the
- * category and credits the account. Transfers, refunds and splits are separate items.
+ * Transactions (FR-TX-001..003, FR-TX-006 edit, FR-TX-007). Each is one balanced journal entry:
+ * - income: Dr account · Cr income category; expense: Dr expense category · Cr account;
+ * - transfer and card payment: Dr destination account · Cr source account. They move money
+ *   between the user's own accounts and are never income or expense.
+ * Refunds and splits are separate items.
  */
 
-export const transactionKinds = ['income', 'expense'] as const;
+export const incomeExpenseKinds = ['income', 'expense'] as const;
+export const movementKinds = ['transfer', 'card_payment'] as const;
+export const transactionKinds = [...incomeExpenseKinds, ...movementKinds] as const;
 export const transactionKindSchema = z.enum(transactionKinds);
 export type TransactionKind = z.infer<typeof transactionKindSchema>;
+export type IncomeExpenseKind = (typeof incomeExpenseKinds)[number];
+export type MovementKind = (typeof movementKinds)[number];
+
+/** Transfers and card payments move money between the user's own accounts. */
+export const isMovementKind = (kind: TransactionKind): kind is MovementKind =>
+  kind === 'transfer' || kind === 'card_payment';
 
 /** Largest single transaction: ৳1,000,000,000.00 (FR-TX-001, prototype limit), in poisha. */
 export const MAX_TRANSACTION_MINOR = 100_000_000_000n;
@@ -32,26 +42,50 @@ const tagIdsSchema = z
   .max(10, 'Choose at most 10 tags')
   .refine((ids) => new Set(ids).size === ids.length, 'Each tag can be chosen once');
 
-export const createTransactionSchema = z.strictObject({
-  kind: transactionKindSchema,
+const common = {
   amount: transactionAmountSchema,
   /** Calendar date in Asia/Dhaka; today or earlier. */
   date: isoDateSchema,
+  description: transactionDescriptionSchema,
+  tagIds: tagIdsSchema.optional(),
+  note: noteSchema.optional(),
+};
+
+export const createIncomeExpenseSchema = z.strictObject({
+  kind: z.enum(incomeExpenseKinds),
   /** One of the user's accounts (cash, bank, wallet, card…). */
   accountId: uuidSchema,
   /** A category (main or sub) of the same kind. */
   categoryId: uuidSchema,
-  description: transactionDescriptionSchema,
   payeeId: uuidSchema.nullable().optional(),
-  tagIds: tagIdsSchema.optional(),
-  note: noteSchema.optional(),
+  ...common,
 });
+
+/**
+ * Transfer: between two different asset accounts (cash, bank, wallets, savings, other assets).
+ * Card payment: from an asset account to a credit card, at most what the card owes. Neither
+ * has a category or payee; fees are recorded as separate expenses.
+ */
+export const createMovementSchema = z.strictObject({
+  kind: z.enum(movementKinds),
+  /** Where the money comes from. */
+  accountId: uuidSchema,
+  /** Where it goes. */
+  toAccountId: uuidSchema,
+  ...common,
+});
+
+export const createTransactionSchema = z.discriminatedUnion('kind', [
+  createIncomeExpenseSchema,
+  createMovementSchema,
+]);
 export type CreateTransaction = z.input<typeof createTransactionSchema>;
 
 /**
- * Edit. Changing kind, amount, date, account or category reverses the original and posts a
- * linked replacement (a new id, shown as Edited). Description, note, payee and tags change in
- * place on the current version.
+ * Edit. Changing kind, amount, date, account, destination account or category reverses the
+ * original and posts a linked replacement (a new id, shown as Edited). Description, note, payee
+ * and tags change in place on the current version. Kind changes stay within income ↔ expense
+ * or transfer ↔ card payment; the server checks that the fields fit the kind.
  */
 export const updateTransactionSchema = z
   .strictObject({
@@ -59,6 +93,7 @@ export const updateTransactionSchema = z
     amount: transactionAmountSchema.optional(),
     date: isoDateSchema.optional(),
     accountId: uuidSchema.optional(),
+    toAccountId: uuidSchema.optional(),
     categoryId: uuidSchema.optional(),
     description: transactionDescriptionSchema.optional(),
     payeeId: uuidSchema.nullable().optional(),
@@ -74,8 +109,12 @@ export const transactionSchema = z.object({
   date: isoDateSchema,
   /** Positive amount in minor units. */
   amount: moneyMinorSchema,
+  /** The account for income/expense; the source for transfers and card payments. */
   accountId: uuidSchema,
-  categoryId: uuidSchema,
+  /** Destination of a transfer or card payment; null for income/expense. */
+  toAccountId: uuidSchema.nullable(),
+  /** Null for transfers and card payments. */
+  categoryId: uuidSchema.nullable(),
   description: z.string(),
   note: z.string().nullable(),
   payeeId: uuidSchema.nullable(),
@@ -94,6 +133,7 @@ export const transactionVersionSchema = transactionSchema.pick({
   date: true,
   amount: true,
   accountId: true,
+  toAccountId: true,
   categoryId: true,
   createdAt: true,
 });
@@ -111,7 +151,13 @@ export const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Expected
 export const transactionListQuerySchema = z.object({
   /** Omit for all dates. */
   month: monthSchema.optional(),
-  kind: transactionKindSchema.optional(),
+  /** One kind or several, comma-separated (e.g. `transfer,card_payment`). */
+  kind: z
+    .string()
+    .max(80)
+    .optional()
+    .transform((v) => (v ? [...new Set(v.split(','))] : undefined))
+    .pipe(z.array(transactionKindSchema).min(1).optional()),
   cursor: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });

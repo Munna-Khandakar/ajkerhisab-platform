@@ -1,8 +1,9 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, ChevronRight, CreditCard, Plus } from 'lucide-react';
 import { useState } from 'react';
-import type { Transaction, TransactionKind } from '@ajkerhisab/contracts';
+import { isMovementKind, type Transaction, type TransactionKind } from '@ajkerhisab/contracts';
+import type { MessageKey } from '@ajkerhisab/i18n';
 import { Badge, Button, Card, CardDescription, cn, Input } from '@ajkerhisab/ui';
 import { useTransactions } from '@/lib/queries';
 import { Money, todayDhaka, useCanWriteFinance, useFormatDay } from '../accounts/shared';
@@ -20,7 +21,57 @@ function shiftMonth(month: string, by: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
-export function TransactionsPage({ kind }: { kind?: TransactionKind }) {
+export type TransactionsView = 'all' | 'income' | 'expense' | 'transfer' | 'movements';
+
+const VIEWS: Record<
+  TransactionsView,
+  {
+    kinds?: TransactionKind[];
+    title: MessageKey;
+    subtitle: MessageKey;
+    create: TransactionKind;
+    add: MessageKey;
+  }
+> = {
+  all: {
+    title: 'transactions.title',
+    subtitle: 'transactions.subtitle',
+    create: 'expense',
+    add: 'transactions.add',
+  },
+  income: {
+    kinds: ['income'],
+    title: 'transactions.title.income',
+    subtitle: 'transactions.subtitle',
+    create: 'income',
+    add: 'transactions.add',
+  },
+  expense: {
+    kinds: ['expense'],
+    title: 'transactions.title.expense',
+    subtitle: 'transactions.subtitle',
+    create: 'expense',
+    add: 'transactions.add',
+  },
+  transfer: {
+    kinds: ['transfer'],
+    title: 'transactions.title.transfer',
+    subtitle: 'transactions.subtitle.movements',
+    create: 'transfer',
+    add: 'transactions.addTransfer',
+  },
+  /** Account transfers: transfers and card payments together. */
+  movements: {
+    kinds: ['transfer', 'card_payment'],
+    title: 'nav.accounts.transfers',
+    subtitle: 'transactions.subtitle.movements',
+    create: 'transfer',
+    add: 'transactions.addTransfer',
+  },
+};
+
+export function TransactionsPage({ view = 'all' }: { view?: TransactionsView }) {
+  const { kinds, title, subtitle, create, add: addLabel } = VIEWS[view];
   const tr = useT();
   const { workspace } = useSession();
   const canWrite = useCanWriteFinance();
@@ -28,24 +79,20 @@ export function TransactionsPage({ kind }: { kind?: TransactionKind }) {
   const thisMonth = todayDhaka().slice(0, 7);
   /** null = all dates. */
   const [month, setMonth] = useState<string | null>(thisMonth);
-  const list = useTransactions(workspace.id, { month: month ?? undefined, kind });
+  const list = useTransactions(workspace.id, { month: month ?? undefined, kinds });
   const lookups = useLookups();
   const rows = list.data?.pages.flatMap((p) => p.transactions) ?? [];
 
   const add = canWrite ? (
-    <Button variant="primary" onClick={() => dialogs.openCreate(kind ?? 'expense')}>
+    <Button variant="primary" onClick={() => dialogs.openCreate(create)}>
       <Plus />
-      {tr('transactions.add')}
+      {tr(addLabel)}
     </Button>
   ) : null;
 
   return (
     <>
-      <PageHeader
-        title={tr(kind ? `transactions.title.${kind}` : 'transactions.title')}
-        subtitle={tr('transactions.subtitle')}
-        actions={add}
-      />
+      <PageHeader title={tr(title)} subtitle={tr(subtitle)} actions={add} />
       <div
         className="mb-4 flex flex-wrap items-center gap-2"
         role="group"
@@ -145,8 +192,9 @@ function TransactionRow({
 }) {
   const tr = useT();
   const formatDay = useFormatDay();
-  const category = lookups.category.get(t.categoryId);
+  const category = t.categoryId ? lookups.category.get(t.categoryId) : undefined;
   const account = lookups.account.get(t.accountId);
+  const movement = isMovementKind(t.kind);
   return (
     <li>
       <button
@@ -155,14 +203,30 @@ function TransactionRow({
         aria-label={tr('transactions.details', { name: t.description })}
         className="flex w-full items-center gap-3 rounded-md px-1 py-2.5 text-start outline-offset-2 hover:bg-muted/60 focus-visible:outline-3 focus-visible:outline-ring"
       >
-        <Swatch color={category?.color ?? '#9ca99d'} icon={category?.icon} />
+        {movement ? (
+          <span
+            aria-hidden
+            className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"
+          >
+            {t.kind === 'card_payment' ? (
+              <CreditCard className="size-4" />
+            ) : (
+              <ArrowLeftRight className="size-4" />
+            )}
+          </span>
+        ) : (
+          <Swatch color={category?.color ?? '#9ca99d'} icon={category?.icon} />
+        )}
         <span className="grid min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate font-semibold">{t.description}</span>
             {t.edited ? <Badge>{tr('transactions.edited')}</Badge> : null}
           </span>
           <span className="truncate text-xs text-muted-foreground">
-            {lookups.categoryLabel(t.categoryId)} · {account?.name ?? '—'} · {formatDay(t.date)}
+            {movement
+              ? `${tr(`transactions.kind.${t.kind}`)} · ${lookups.route(t.accountId, t.toAccountId)}`
+              : `${lookups.categoryLabel(t.categoryId)} · ${account?.name ?? '—'}`}{' '}
+            · {formatDay(t.date)}
           </span>
         </span>
         <span
@@ -171,7 +235,7 @@ function TransactionRow({
             t.kind === 'income' ? 'text-success' : 'text-foreground',
           )}
         >
-          {t.kind === 'income' ? '+' : '−'}
+          {t.kind === 'income' ? '+' : movement ? '' : '−'}
           <Money minor={t.amount} />
         </span>
       </button>

@@ -2,7 +2,11 @@
 
 import { History, Pencil } from 'lucide-react';
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import type { TransactionDetail, TransactionKind } from '@ajkerhisab/contracts';
+import {
+  isMovementKind,
+  type TransactionDetail,
+  type TransactionKind,
+} from '@ajkerhisab/contracts';
 import {
   Badge,
   Button,
@@ -117,19 +121,33 @@ function TransactionDetailView({
   const t = query.data;
   const account = lookups.account.get(t.accountId);
   const payee = t.payeeId ? lookups.payee.get(t.payeeId) : undefined;
+  const movement = isMovementKind(t.kind);
+  const name = (id: string | null) => (id ? lookups.account.get(id)?.name : undefined) ?? '—';
   const pairs: [string, ReactNode][] = [
     [
       tr('transactions.detail.amount'),
       <span key="a" className={t.kind === 'income' ? 'text-success' : undefined}>
-        {t.kind === 'income' ? '+' : '−'}
+        {t.kind === 'income' ? '+' : movement ? '' : '−'}
         <Money minor={t.amount} />
       </span>,
     ],
     [tr('transactions.detail.date'), formatDay(t.date)],
     [tr('transactions.form.kind'), tr(`transactions.kind.${t.kind}`)],
-    [tr('transactions.detail.account'), account?.name ?? '—'],
-    [tr('transactions.detail.category'), lookups.categoryLabel(t.categoryId)],
-    [tr('transactions.detail.payee'), payee?.name ?? '—'],
+    ...((movement
+      ? [
+          [tr('transactions.form.fromAccount'), name(t.accountId)],
+          [
+            tr(
+              t.kind === 'card_payment' ? 'transactions.form.card' : 'transactions.form.toAccount',
+            ),
+            name(t.toAccountId),
+          ],
+        ]
+      : [
+          [tr('transactions.detail.account'), account?.name ?? '—'],
+          [tr('transactions.detail.category'), lookups.categoryLabel(t.categoryId)],
+          [tr('transactions.detail.payee'), payee?.name ?? '—'],
+        ]) as [string, ReactNode][]),
     [
       tr('transactions.detail.tags'),
       t.tagIds.length ? (
@@ -175,7 +193,9 @@ function TransactionDetailView({
                 {tr('transactions.detail.version', {
                   date: formatDay(v.date),
                   amount: formatBdt(v.amount, locale),
-                  category: lookups.categoryLabel(v.categoryId),
+                  category: isMovementKind(v.kind)
+                    ? lookups.route(v.accountId, v.toAccountId)
+                    : lookups.categoryLabel(v.categoryId),
                 })}
               </li>
             ))}

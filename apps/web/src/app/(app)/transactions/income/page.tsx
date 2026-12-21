@@ -4,5 +4,5 @@ import { TransactionsPage } from '@/components/pages/transactions';
 export const metadata: Metadata = { title: 'Income' };
 
 export default function IncomeRoute() {
-  return <TransactionsPage kind="income" />;
+  return <TransactionsPage view="income" />;
 }

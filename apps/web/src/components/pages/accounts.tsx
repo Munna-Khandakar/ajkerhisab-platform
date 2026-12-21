@@ -1,6 +1,6 @@
 'use client';
 
-import { Layers, Plus } from 'lucide-react';
+import { ArrowLeftRight, Layers, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { Account, AccountGroup, AccountSummary } from '@ajkerhisab/contracts';
@@ -11,6 +11,7 @@ import { AccountIcon, ManualTrackingNote, Money, useCanWriteFinance } from '../a
 import { useSession } from '../app-providers';
 import { useT } from '../i18n-provider';
 import { ErrorState, LoadingCards, PageHeader } from '../states';
+import { useTransactionDialogs } from '../transactions/transaction-dialogs';
 
 export function AccountsPage() {
   const tr = useT();
@@ -19,6 +20,7 @@ export function AccountsPage() {
   const groups = useAccountGroups(workspace.id);
   const canWrite = useCanWriteFinance();
   const [adding, setAdding] = useState(false);
+  const dialogs = useTransactionDialogs();
   const [showArchived, setShowArchived] = useState(false);
 
   const actions = (
@@ -29,6 +31,12 @@ export function AccountsPage() {
           {tr('accounts.groups')}
         </Link>
       </Button>
+      {canWrite ? (
+        <Button variant="secondary" onClick={() => dialogs.openCreate('transfer')}>
+          <ArrowLeftRight />
+          {tr('transactions.transfer')}
+        </Button>
+      ) : null}
       {canWrite ? (
         <Button variant="primary" onClick={() => setAdding(true)}>
           <Plus />
