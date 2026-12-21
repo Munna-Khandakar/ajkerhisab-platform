@@ -183,7 +183,7 @@ const EXPORT_BATCH = 1000;
 const REFUND_EDITABLE = ['description', 'note', 'tagIds'] as const;
 
 /** A ledger account on the other side of the account line, with its share of the amount. */
-interface Counterpart {
+export interface Counterpart {
   ledgerId: string;
   amount: bigint;
 }
@@ -193,7 +193,7 @@ interface Counterpart {
  * Transfer and card payment: Dr destination · Cr source (for a card, the debit reduces what is
  * owed). Counterpart amounts add up to the total, so the entry balances.
  */
-function linesFor(
+export function linesFor(
   kind: TransactionKind,
   amount: bigint,
   account: string,

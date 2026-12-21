@@ -509,3 +509,66 @@ test('export the filtered list as CSV', async ({ page }) => {
   expect(allText).toContain('"ঈদের কেনাকাটা"');
   expect(allText.trimEnd().split('\r\n')).toHaveLength(3);
 });
+
+test('import a CSV file: review rows, keep a duplicate, import', async ({ page }) => {
+  await signInWithEmail(page, uniqueEmail('tx-import'));
+  await completeOnboarding(page, 'Rahim Uddin', {
+    opening: { 'Opening balance · Cash': '10,000' },
+  });
+  await page.goto('/transactions');
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
+  const upload = async (name: string, lines: string[]) => {
+    await dialog
+      .getByRole('combobox', { name: 'Record in account' })
+      .selectOption({ label: 'Cash' });
+    await dialog.getByLabel('CSV file').setInputFiles({
+      name,
+      mimeType: 'text/csv',
+      buffer: Buffer.from(lines.join('\r\n'), 'utf8'),
+    });
+    await dialog.getByRole('button', { name: 'Review rows' }).click();
+  };
+  await page.getByRole('button', { name: 'Import CSV' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Import transactions' })).toBeVisible();
+
+  // A file without the needed columns is refused with the reason.
+  await upload('wrong.csv', ['date,amount', `${today},10`]);
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'The file needs these columns: type, amount_bdt, category, description.',
+  );
+
+  await upload('march.csv', [
+    'date,type,amount_bdt,category,description',
+    `${today},expense,250,Groceries,Imported bazar`,
+    `${today},income,1000,Salary,Imported salary`,
+    `${today},expense,250.00,Groceries,imported BAZAR`,
+    `${today},expense,abc,Groceries,Bad amount`,
+    `${today},expense,10,Nope,Unknown category`,
+  ]);
+  await expect(dialog.getByRole('heading', { name: 'Review import' })).toBeVisible();
+  const show = dialog.getByRole('group', { name: 'Show rows' });
+  await expect(show.getByRole('button')).toHaveText([
+    'All · 5',
+    'Ready · 2',
+    'Duplicates · 1',
+    'Errors · 2',
+  ]);
+  await expect(dialog.getByText('Amount: Enter an amount above zero')).toBeVisible();
+  await expect(dialog.getByText('Category: No category of this type has this name.')).toBeVisible();
+  await expect(dialog.getByText('Same as row 2.')).toBeVisible();
+  await show.getByRole('button', { name: 'Errors · 2' }).click();
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await show.getByRole('button', { name: 'All · 5' }).click();
+
+  // Nothing is recorded yet.
+  await expect(page.getByRole('button', { name: /Details: Imported/ })).toHaveCount(0);
+
+  await dialog.getByRole('checkbox', { name: 'Import anyway' }).check();
+  await dialog.getByRole('button', { name: 'Import transactions (3)' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status').filter({ hasText: 'Imported 3 of 5 rows.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Details: Imported bazar/ })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /Details: imported BAZAR/ })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /Details: Imported salary/ })).toHaveCount(1);
+});

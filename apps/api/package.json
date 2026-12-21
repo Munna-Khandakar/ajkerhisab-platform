@@ -18,6 +18,7 @@
     "@ajkerhisab/contracts": "workspace:*",
     "@ajkerhisab/db": "workspace:*",
     "@ajkerhisab/i18n": "workspace:*",
+    "@ajkerhisab/money": "workspace:*",
     "@nestjs/common": "12.7.3",
     "@nestjs/core": "12.7.3",
     "@nestjs/platform-express": "12.7.3",

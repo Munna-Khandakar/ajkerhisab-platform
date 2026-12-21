@@ -14,6 +14,7 @@ import { MonthNav } from '../month-nav';
 import { ErrorState, LoadingCards, PageHeader } from '../states';
 import { useLookups, type Lookups } from '../transactions/lookups';
 import { ExportCsvButton } from '../transactions/export-button';
+import { ImportCsvButton } from '../transactions/import-dialog';
 import { TransactionFilters, useTransactionFilters } from '../transactions/transaction-filters';
 import { useTransactionDialogs } from '../transactions/transaction-dialogs';
 
@@ -110,7 +111,8 @@ export function TransactionsPage({ view = 'all' }: { view?: TransactionsView }) 
   const rows = list.data?.pages.flatMap((p) => p.transactions) ?? [];
 
   const add = canWrite ? (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap justify-end gap-2">
+      {view === 'all' || view === 'income' || view === 'expense' ? <ImportCsvButton /> : null}
       {split ? (
         <Button onClick={() => dialogs.openCreate('expense', { split: true })}>
           <Split />

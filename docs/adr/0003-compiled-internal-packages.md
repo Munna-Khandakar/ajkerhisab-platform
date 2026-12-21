@@ -22,7 +22,7 @@ Dependency direction (no cycles):
 config  (dev-only, everywhere)
 i18n ← money ← calculators
 i18n ← contracts
-contracts, db  → api
+contracts, db, i18n, money → api
 ui, i18n, money, contracts → web
 ui, i18n, money, calculators → marketing
 ```

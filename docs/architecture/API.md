@@ -115,6 +115,30 @@ has `categoryId: null` and `splits: [{ categoryId, amount }]` (2–10 lines); ev
 | POST   | `/transactions/:transactionId/refunds` | `finance.write` | Refund an unsplit expense: `amount`, `date`, `description`, optional `tagIds`, `note` → 201 the refund (into the expense's account, against its category, same payee). 400 `not_refundable` (not an expense), `split_not_refundable`, `exceeds_refundable` (refunds would exceed the expense; the expense is locked against concurrent refunds), `before_original`, `future_date`; 409 `transaction_replaced` / `transaction_reversed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | POST   | `/transactions/:transactionId/reverse` | `finance.write` | Cancel the current version with a mirror entry on the same date → 200 the transaction with `status: reversed`. 409 `has_refunds` (reverse the refunds first), `transaction_reversed`, `transaction_replaced`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
+### Personal Finance: CSV import (Phase 3)
+
+Income and expense from a CSV file into one account (`personal-finance`, `finance.write`, FR-TX-012), in two steps.
+
+1. `POST /imports?accountId=<uuid>&fileName=<name>` with the file as the body (`Content-Type: text/csv`, UTF-8, at
+   most 1 MiB and 1,000 rows; a BOM, CRLF or LF, and `;` separators are fine) → 201 a preview, recording nothing:
+   `{ id, accountId, fileName, createdAt, previouslyImportedAt, counts: { total, ready, duplicates, errors }, rows }`.
+   Each row: `rowNo` (spreadsheet row; header = 1), `status` (`ready`, `duplicate`, `error`), `cells` (as written),
+   `transaction` (`date`, `kind`, `amount`, `categoryId`) or `error` (`code`, `column`, English `message`), and
+   `duplicateOf` (`transactionId` of a posted income/expense, or the earlier `rowNo`) when date, type, amount and
+   description (case and spacing ignored) match. Columns: `date` (ISO or day first: `21/12/2026`), `type` (`income`,
+   `expense`, or আয়/ব্যয়/খরচ), `amount_bdt` (as the app's form accepts: `1,250.50`, `৳500`, Bangla digits), `category`
+   (name of an active category of that type; a subcategory as `Main › Sub` or just its name when unique),
+   `description`, optional `note`; other columns are ignored, so the export file can be imported back. `previouslyImportedAt`
+   is set when the same bytes were committed before. File errors → 400 `file_empty`, `no_rows`, `missing_columns`
+   (`issues[].path` = column), `csv_malformed` (`issues[0]` `{path: "row", message: "<row>"}`), `too_many_rows`,
+   `file_not_utf8`; 413 `file_too_large`; 415 `unsupported_media_type`; 404 `account_not_found`; 422 `account_archived`.
+2. `POST /imports/:importId/commit` (`Idempotency-Key` required) with `{ includeDuplicates: [rowNo, …] }` → 200
+   `{ id, committedAt, imported, counts }`. Rows are checked again against the current data (categories archived or
+   matching transactions recorded since the preview change their status); ready rows and the duplicates listed are posted
+   in one transaction as `source: import` entries, linked to their rows. Raw cells are then cleared. 404 `import_not_found`,
+   409 `import_already_committed`, 409 `import_expired` (previews last 24 hours and are deleted after that). Audited as
+   `transactions.imported` with counts only.
+
 ### Personal Finance: summary (Phase 3)
 
 `GET /summary?month=YYYY-MM` (`finance.read`, `personal-finance`; month defaults to the current month in Asia/Dhaka,

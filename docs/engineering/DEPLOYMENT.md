@@ -62,7 +62,7 @@ node infrastructure/docker/watch-paths.mjs --check  # CI: fails when this file i
 `apps/web/**`, `packages/config/**`, `packages/contracts/**`, `packages/i18n/**`, `packages/money/**`, `packages/ui/**`, `infrastructure/docker/web.Dockerfile`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `.dockerignore`
 
 **API:**
-`apps/api/**`, `packages/config/**`, `packages/contracts/**`, `packages/db/**`, `packages/i18n/**`, `infrastructure/docker/api.Dockerfile`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `.dockerignore`
+`apps/api/**`, `packages/config/**`, `packages/contracts/**`, `packages/db/**`, `packages/i18n/**`, `packages/money/**`, `infrastructure/docker/api.Dockerfile`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `.dockerignore`
 
 When you add or remove a workspace dependency, run the script, update this section and the Dokploy
 settings in the same pull request. CI fails until this file matches. Changes to root build files

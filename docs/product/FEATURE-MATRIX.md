@@ -70,7 +70,7 @@
 |                | Reversals                                                     | Tested (shown as Reversed; not while refunds exist)             |
 |                | Search and filters                                            | Tested (text, date range, account, category, payee, tag)        |
 |                | CSV export                                                    | Tested (filtered view; splits, payee, tags; formula-safe)       |
-|                | CSV import (preview, duplicates)                              | Not started                                                     |
+|                | CSV import (preview, duplicates)                              | Tested (preview, row errors, duplicates, idempotent commit)     |
 | Organization   | Categories and subcategories                                  | Tested (17 defaults; one level; archive with subcategories)     |
 |                | Payees                                                        | Tested (payee/payer/both, archive and restore)                  |
 |                | Tags                                                          | Tested (5 defaults, colour, archive and restore)                |
