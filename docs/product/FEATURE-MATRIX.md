@@ -61,7 +61,7 @@
 |                | Groups (defaults, CRUD, assign)                               | Tested                                                          |
 |                | Details, history, balance history                             | Tested (running balance per posting; charts come with reports)  |
 |                | Archive                                                       | Tested                                                          |
-|                | Reconcile (statement comparison)                              | Not started                                                     |
+|                | Reconcile (statement comparison)                              | Tested (difference on any date, matching checkpoints only)      |
 | Transactions   | Income and expense                                            | Tested (create, list by month, details, edit as correction)     |
 |                | Transfers                                                     | Tested (between asset accounts; edit as correction)             |
 |                | Card payments                                                 | Tested (capped at what the card owes)                           |

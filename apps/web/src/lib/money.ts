@@ -1,5 +1,5 @@
 import { formatMoney, fromMinorString, safeParseMoney } from '@ajkerhisab/money';
-import { transactionAmountSchema } from '@ajkerhisab/contracts';
+import { statementBalanceSchema, transactionAmountSchema } from '@ajkerhisab/contracts';
 import type { Locale } from '@ajkerhisab/i18n';
 
 /** Display an API amount (integer minor-unit string) as BDT, e.g. "৳১২,৩৪,৫৬৭.৫০". */
@@ -35,4 +35,20 @@ export function parseTransactionAmount(text: string): string | null {
   if (!text.trim()) return null;
   const minor = parseAmountInput(text);
   return minor !== null && transactionAmountSchema.safeParse(minor).success ? minor : null;
+}
+
+/**
+ * Parse a statement balance, which may be negative (an overdrawn account, an overpaid card):
+ * a leading "-" or "−" negates `parseAmountInput`. Empty input is not an amount. Returns the
+ * minor-unit string, or null when it isn't a valid amount of at most 15 digits.
+ */
+export function parseStatementBalance(text: string): string | null {
+  const trimmed = text.trim();
+  const negative = /^[-−]/.test(trimmed);
+  const rest = negative ? trimmed.slice(1).trim() : trimmed;
+  if (!rest) return null;
+  const minor = parseAmountInput(rest);
+  if (minor === null) return null;
+  const signed = negative && minor !== '0' ? `-${minor}` : minor;
+  return statementBalanceSchema.safeParse(signed).success ? signed : null;
 }

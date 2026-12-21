@@ -1,14 +1,21 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, Pencil } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Pencil, Scale } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { Account } from '@ajkerhisab/contracts';
 import { Badge, Button, Card, CardDescription, CardTitle, cn, FieldError } from '@ajkerhisab/ui';
 import { api, ApiRequestError } from '@/lib/client-api';
-import { keys, useAccount, useAccountEntries, useAccountGroups } from '@/lib/queries';
+import {
+  keys,
+  useAccount,
+  useAccountEntries,
+  useAccountGroups,
+  useReconciliations,
+} from '@/lib/queries';
 import { AccountFormDialog } from '../accounts/account-form-dialog';
+import { ReconcileDialog } from '../accounts/reconcile-dialog';
 import {
   AccountIcon,
   ManualTrackingNote,
@@ -62,6 +69,7 @@ export function AccountDetail({ accountId }: { accountId: string }) {
       {back}
       <Header account={account.data} />
       <History account={account.data} />
+      <Reconciliations account={account.data} />
       <ManualTrackingNote />
     </>
   );
@@ -74,7 +82,11 @@ function Header({ account }: { account: Account }) {
   const groups = useAccountGroups(workspace.id);
   const canWrite = useCanWriteFinance();
   const [editing, setEditing] = useState(false);
+  const [reconciling, setReconciling] = useState(false);
   const group = groups.data?.find((g) => g.id === account.groupId);
+  const reconciliations = useReconciliations(workspace.id, account.id);
+  const formatDay = useFormatDay();
+  const lastReconciled = reconciliations.data?.reconciliations[0];
 
   const archive = useMutation({
     mutationFn: (archived: boolean) =>
@@ -109,32 +121,48 @@ function Header({ account }: { account: Account }) {
           <span className="text-xs text-muted-foreground">
             {tr(account.class === 'liability' ? 'accounts.amountOwed' : 'accounts.recordedBalance')}
           </span>
+          {lastReconciled ? (
+            <span className="text-xs text-muted-foreground">
+              {tr('accounts.reconcile.last', { date: formatDay(lastReconciled.statementDate) })}
+            </span>
+          ) : null}
         </div>
       </div>
-      {canWrite ? (
+      {canWrite || !account.archived ? (
         <div className="grid gap-2">
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-              <Pencil />
-              {tr('accounts.edit')}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={archive.isPending}
-              onClick={() => archive.mutate(!account.archived)}
-            >
-              {account.archived ? <ArchiveRestore /> : <Archive />}
-              {tr(account.archived ? 'accounts.restore' : 'accounts.archive')}
-            </Button>
+            {!account.archived ? (
+              <Button variant="secondary" size="sm" onClick={() => setReconciling(true)}>
+                <Scale />
+                {tr('accounts.reconcile')}
+              </Button>
+            ) : null}
+            {canWrite ? (
+              <>
+                <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                  <Pencil />
+                  {tr('accounts.edit')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={archive.isPending}
+                  onClick={() => archive.mutate(!account.archived)}
+                >
+                  {account.archived ? <ArchiveRestore /> : <Archive />}
+                  {tr(account.archived ? 'accounts.restore' : 'accounts.archive')}
+                </Button>
+              </>
+            ) : null}
           </div>
-          {!account.archived ? (
+          {canWrite && !account.archived ? (
             <p className="text-xs text-muted-foreground">{tr('accounts.archiveHint')}</p>
           ) : null}
           <FieldError>{archive.isError ? tr('common.error') : null}</FieldError>
         </div>
       ) : null}
       <AccountFormDialog open={editing} onOpenChange={setEditing} account={account} />
+      <ReconcileDialog open={reconciling} onOpenChange={setReconciling} account={account} />
     </Card>
   );
 }
@@ -222,6 +250,72 @@ function History({ account }: { account: Account }) {
           </Button>
         </div>
       ) : null}
+    </Card>
+  );
+}
+
+function Reconciliations({ account }: { account: Account }) {
+  const tr = useT();
+  const formatDay = useFormatDay();
+  const { workspace } = useSession();
+  const reconciliations = useReconciliations(workspace.id, account.id);
+  const rows = reconciliations.data?.reconciliations ?? [];
+
+  return (
+    <Card className="mt-6 grid gap-4" aria-labelledby="reconciliations-title">
+      <div>
+        <CardTitle id="reconciliations-title">{tr('accounts.reconciliations.title')}</CardTitle>
+        <CardDescription>{tr('accounts.reconciliations.subtitle')}</CardDescription>
+      </div>
+      {reconciliations.isPending ? (
+        <LoadingCards count={1} />
+      ) : reconciliations.isError ? (
+        <ErrorState error={reconciliations.error} onRetry={() => void reconciliations.refetch()} />
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{tr('accounts.reconciliations.empty')}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[420px] text-sm">
+            <thead className="text-left text-xs text-muted-foreground">
+              <tr className="border-b border-line">
+                <th scope="col" className="py-2 pr-3 font-semibold">
+                  {tr('accounts.reconciliations.date')}
+                </th>
+                <th scope="col" className="py-2 pr-3 text-right font-semibold">
+                  {tr('accounts.reconciliations.balance')}
+                </th>
+                <th scope="col" className="py-2 text-right font-semibold">
+                  {tr('accounts.reconciliations.status')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} className="border-b border-line/60">
+                  <td className="py-2.5 pr-3 whitespace-nowrap">{formatDay(row.statementDate)}</td>
+                  <td className="py-2.5 pr-3 text-right font-semibold whitespace-nowrap">
+                    <Money minor={row.statementBalance} />
+                  </td>
+                  <td className="py-2.5 text-right">
+                    {row.stillMatches ? (
+                      <Badge tone="success">{tr('accounts.reconciliations.stillMatches')}</Badge>
+                    ) : (
+                      <Badge tone="warning" title={tr('accounts.reconciliations.changedHint')}>
+                        {tr('accounts.reconciliations.changed')}
+                      </Badge>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.some((r) => !r.stillMatches) ? (
+            <p className="mt-3 text-xs text-muted-foreground">
+              {tr('accounts.reconciliations.changedHint')}
+            </p>
+          ) : null}
+        </div>
+      )}
     </Card>
   );
 }

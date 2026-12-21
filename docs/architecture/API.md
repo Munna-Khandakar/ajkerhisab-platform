@@ -78,6 +78,19 @@ integer minor-unit strings. An asset's `balance` is what it holds; a liability's
 | PATCH  | `/account-groups/:groupId`     | `finance.write` | Rename or reorder; audited                                                                                                     |
 | DELETE | `/account-groups/:groupId`     | `finance.write` | Delete; its accounts become ungrouped. No money moves; audited                                                                 |
 
+Reconcile (FR-ACC-006). Compare a statement's closing balance with the recorded balance at the
+end of its date, and record a checkpoint when they match. Nothing here posts to the ledger: a
+difference is fixed by correcting transactions, never by an automatic adjustment. Body for both
+POSTs: `{ "statementDate": "YYYY-MM-DD" (today or earlier, else 400 future_date),
+"statementBalance": "<minor units, may be negative, at most 15 digits>" }`, in the account's sign
+(held for assets, owed for liabilities).
+
+| Method | Path                                           | Permission      | Description                                                                                                                                                                                                             |
+| ------ | ---------------------------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/accounts/:accountId/reconciliations/compare` | `finance.read`  | Changes nothing (a POST so the balance stays out of URLs and logs). Returns `recordedBalance`, `difference` (statement − recorded), `matches`, the latest checkpoint and the postings since it                          |
+| POST   | `/accounts/:accountId/reconciliations`         | `finance.write` | **Idempotency-Key required.** Records a checkpoint only if it matches (else 409 `balance_mismatch`); archived account → 422 `account_archived`. Audited as `account.reconciled` with the date only, never the balance   |
+| GET    | `/accounts/:accountId/reconciliations`         | `finance.read`  | The latest 20 checkpoints, newest first. `stillMatches` is recomputed on every read: false once a transaction dated on or before the statement date was added, edited or reversed (reversals carry the original's date) |
+
 Categories, payees and tags (`personal-finance`, FR-ORG-*). They organize records and never move money, so writes take no
 Idempotency-Key. Nothing is deleted: `PATCH { "archived": true }` archives, `{ "archived": false }` restores. Names are
 unique per workspace, case-insensitively (409 `duplicate_name`). Lists include archived items unless `?includeArchived=false`.

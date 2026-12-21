@@ -90,6 +90,47 @@ test('accounts: onboarding balances, add, details, edit, archive and groups', as
   await expect(page.getByText('Account group deleted')).toBeVisible();
 });
 
+test('reconcile: compare a statement, see the difference, record a match', async ({ page }) => {
+  await signInWithEmail(page, uniqueEmail('reconcile'));
+  await completeOnboarding(page, 'Selina Akter', {
+    opening: { 'Opening balance · Cash': '1,250.50' },
+  });
+  await page.goto('/accounts');
+  await page.getByRole('button', { name: 'Reconcile: Cash' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Reconcile Cash' })).toBeVisible();
+
+  // Bad input is caught before sending; a different balance shows the difference.
+  const amount = dialog.getByLabel('Statement closing balance (BDT)');
+  await amount.fill('12.345');
+  await dialog.getByRole('button', { name: 'Compare' }).click();
+  await expect(dialog.getByText('Enter an amount like 1,250.50.')).toBeVisible();
+  await amount.fill('1,200');
+  await dialog.getByRole('button', { name: 'Compare' }).click();
+  await expect(
+    dialog.getByText('The statement shows ৳50.50 less than your records.'),
+  ).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Mark as reconciled' })).toBeHidden();
+
+  // The matching balance can be recorded as a checkpoint.
+  await amount.fill('1250.50');
+  await dialog.getByRole('button', { name: 'Compare' }).click();
+  await expect(dialog.getByText('Your records match the statement.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Mark as reconciled' }).click();
+  await expect(dialog.getByRole('status')).toContainText('Reconciled as of');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('link', { name: 'Details: Cash' }).click();
+  await expect(page.getByText(/^Last reconciled:/)).toBeVisible();
+  const checkpoints = page.getByRole('table').filter({ hasText: 'Statement balance' });
+  await expect(checkpoints.getByText('৳1,250.50')).toBeVisible();
+  await expect(checkpoints.getByText('Matches')).toBeVisible();
+
+  await page.goto('/activity');
+  await expect(page.getByText('Account reconciled')).toBeVisible();
+});
+
 test('accounts page works in Bangla', async ({ page }) => {
   await signInWithEmail(page, uniqueEmail('accounts-bn'));
   await completeOnboarding(page, 'Rahima Khatun', {

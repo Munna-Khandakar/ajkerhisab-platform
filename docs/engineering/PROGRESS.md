@@ -127,7 +127,7 @@ sources, legal decisions and reproducible verification commands.
 - Full Bangla copy review by a native speaker is still needed (P5-01).
 - Phase 1 follow-ups still open: web container exit code 143 on SIGTERM; self-hosted fonts.
 
-## Phase 3: Personal Finance core 🚧 (started 2026-12-20)
+## Phase 3: Personal Finance core ✅ (2026-12-20 – 2026-12-21, review pending)
 
 Decisions recorded before any ledger code: ledger design approved (DATABASE.md §4), RLS
 deferred ([ADR-0009](../adr/0009-row-level-security.md) accepted), edits shown as the latest
@@ -150,10 +150,19 @@ version with history in details, splits up to 10 lines.
 | P3-12 | CSV export                    | ✅ No migration. `GET /transactions/export` with the list's filters (shared `filtersFor`): names instead of ids, split breakdown, payee, tags, note, source, status, ids and refund links; English headers; UTF-8 BOM for Excel; formula injection neutralized (leading `'`); capped at 20,000 rows (measured: a full 20,000-row export takes about 1.7 s, 3.1 MB); audited by row count only. Web: Export CSV button on the transaction lists, downloading exactly the filtered view, with an inline message if the export is refused                                                                                                                                                                                                 |
 | P3-13 | CSV import                    | ✅ Migration `0009_csv_imports` (adds `import_batches`, `import_rows`). `POST /imports` previews a `text/csv` body (1 MiB, 1,000 rows): per-row errors, duplicates of posted transactions and of earlier rows (date + type + amount + normalized description), file-hash notice. `POST /imports/:id/commit` re-checks rows and posts ready rows plus kept duplicates atomically (`source: import`, idempotent, audited by counts). Amounts use the shared `@ajkerhisab/money` parser (new API dependency; ADR-0003 and Dokploy watch paths updated). Measured: 1,000 rows preview in 0.1 s, commit in 3.3 s. Web: Import CSV dialog (account, file, template), review with filters and "Import anyway" for duplicates                  |
 | P3-16 | Dev seed scenarios            | ✅ No migration. `pnpm db:seed` adds `new.user@example.test` (onboarded in Bangla, no accounts) and `salaried@example.test` (6 accounts, ~170 transactions over six months up to today: salary, rent, bills, transfers, card payments paid from the bank, a split, a refund, a reversal, tags, payees). Seeded through the API's services (`apps/api/src/cli/seed.ts`, `src/dev/scenarios.ts`), deterministic, skips existing users, refuses production and non-local databases. The placeholder scenario list in `@ajkerhisab/db` is removed                                                                                                                                                                                          |
+| P3-14 | Account reconcile             | ✅ Migration `0010_account_reconciliations` (adds the table). `POST /accounts/:id/reconciliations/compare` compares a statement (date ≤ today, balance in the account's sign, may be negative) with the journal balance at the end of that date; `POST /accounts/:id/reconciliations` (Idempotency-Key) records a checkpoint only when it matches (409 `balance_mismatch`), audited with the date only; `GET` lists checkpoints with `stillMatches` recomputed on read. Never posts to the ledger. Web: Reconcile on account cards and the detail page (viewers can compare), difference with guidance, "Mark as reconciled", last reconciled date and a checkpoints table                                                             |
 
 **Fixed in increment 1:** the API integration tests had been running against the
 _development_ database (`apps/api/.env` had no `TEST_DATABASE_URL`). They now require a
 database whose name ends in `_test` and apply migrations themselves.
+
+### Verification (2026-12-21, after P3-14)
+
+| Check                                 | Result                         |
+| ------------------------------------- | ------------------------------ |
+| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks |
+| `pnpm test`                           | PENDING                        |
+| `pnpm test:integration`               | PENDING                        |
 
 ### Verification (2026-12-21, after P3-16)
 

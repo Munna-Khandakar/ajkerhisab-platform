@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { amountInputValue, formatBdt, parseAmountInput, parseTransactionAmount } from './money';
+import {
+  amountInputValue,
+  formatBdt,
+  parseAmountInput,
+  parseStatementBalance,
+  parseTransactionAmount,
+} from './money';
 
 describe('money helpers', () => {
   it('parses English and Bangla input exactly, never via floats', () => {
@@ -30,6 +36,18 @@ describe('money helpers', () => {
     expect(parseTransactionAmount('1,000,000,000')).toBe('100000000000');
     for (const bad of ['', '0', '0.00', '1,000,000,000.01', '12.345', '-5', 'abc']) {
       expect(parseTransactionAmount(bad)).toBeNull();
+    }
+  });
+
+  it('parses statement balances, including zero and negatives, up to 15 digits', () => {
+    expect(parseStatementBalance('৳ ১,২৫০.৫০')).toBe('125050');
+    expect(parseStatementBalance('0')).toBe('0');
+    expect(parseStatementBalance('-500')).toBe('-50000');
+    expect(parseStatementBalance('− 12.5')).toBe('-1250');
+    expect(parseStatementBalance('-0')).toBe('0');
+    expect(parseStatementBalance('9,999,999,999,999.99')).toBe('999999999999999');
+    for (const bad of ['', '-', '10,000,000,000,000', '12.345', '--5', 'abc', '5-']) {
+      expect(parseStatementBalance(bad)).toBeNull();
     }
   });
 });

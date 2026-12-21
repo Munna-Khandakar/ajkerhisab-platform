@@ -6,6 +6,7 @@ import type {
   AccountEntryPage,
   AccountGroup,
   AccountList,
+  ReconciliationList,
   Category,
   FinancialSummary,
   Payee,
@@ -30,6 +31,9 @@ export const keys = {
     ['workspace', id, 'finance', 'accounts', accountId] as const,
   accountEntries: (id: string, accountId: string) =>
     ['workspace', id, 'finance', 'accounts', accountId, 'entries'] as const,
+  /** Under `finance`: whether a checkpoint still matches depends on every later write. */
+  reconciliations: (id: string, accountId: string) =>
+    ['workspace', id, 'finance', 'accounts', accountId, 'reconciliations'] as const,
   groups: (id: string) => ['workspace', id, 'finance', 'groups'] as const,
   categories: (id: string) => ['workspace', id, 'finance', 'categories'] as const,
   payees: (id: string) => ['workspace', id, 'finance', 'payees'] as const,
@@ -83,6 +87,14 @@ export function useAccountEntries(workspaceId: string, accountId: string) {
         `/workspaces/${workspaceId}/accounts/${accountId}/entries${pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ''}`,
       ),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+export function useReconciliations(workspaceId: string, accountId: string) {
+  return useQuery({
+    queryKey: keys.reconciliations(workspaceId, accountId),
+    queryFn: () =>
+      api<ReconciliationList>(`/workspaces/${workspaceId}/accounts/${accountId}/reconciliations`),
   });
 }
 

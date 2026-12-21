@@ -7,6 +7,7 @@ import type { Account, AccountGroup, AccountSummary } from '@ajkerhisab/contract
 import { Badge, Button, Card, CardDescription, CardTitle, cn } from '@ajkerhisab/ui';
 import { useAccountGroups, useAccounts } from '@/lib/queries';
 import { AccountFormDialog } from '../accounts/account-form-dialog';
+import { ReconcileDialog } from '../accounts/reconcile-dialog';
 import { AccountIcon, ManualTrackingNote, Money, useCanWriteFinance } from '../accounts/shared';
 import { useSession } from '../app-providers';
 import { useT } from '../i18n-provider';
@@ -185,6 +186,7 @@ function AccountGrid({ accounts }: { accounts: Account[] }) {
 function AccountCard({ account }: { account: Account }) {
   const tr = useT();
   const owed = account.class === 'liability';
+  const [reconciling, setReconciling] = useState(false);
   return (
     <Card className={cn('grid h-full gap-3', account.archived && 'opacity-75')}>
       <div className="flex items-start justify-between gap-2">
@@ -211,7 +213,7 @@ function AccountCard({ account }: { account: Account }) {
           {tr(owed ? 'accounts.amountOwed' : 'accounts.recordedBalance')}
         </span>
       </div>
-      <div>
+      <div className="flex flex-wrap gap-2">
         <Button asChild variant="secondary" size="sm">
           <Link
             href={`/accounts/${account.id}`}
@@ -220,7 +222,18 @@ function AccountCard({ account }: { account: Account }) {
             {tr('accounts.details')}
           </Link>
         </Button>
+        {!account.archived ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={`${tr('accounts.reconcile')}: ${account.name}`}
+            onClick={() => setReconciling(true)}
+          >
+            {tr('accounts.reconcile')}
+          </Button>
+        ) : null}
       </div>
+      <ReconcileDialog open={reconciling} onOpenChange={setReconciling} account={account} />
     </Card>
   );
 }

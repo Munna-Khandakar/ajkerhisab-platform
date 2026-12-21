@@ -197,3 +197,50 @@ export const onboardingAccountSchema = z.strictObject({
   openingBalance: nonNegativeAmountSchema.default('0'),
 });
 export type OnboardingAccount = z.input<typeof onboardingAccountSchema>;
+
+/**
+ * A statement balance in minor units, in the account's sign (held for assets, owed for
+ * liabilities; negative for an overdraft or an overpaid card). At most 15 digits.
+ */
+export const statementBalanceSchema = z
+  .string()
+  .regex(/^-?(0|[1-9]\d{0,14})$/, 'Expected an integer amount in minor units');
+
+/** Compare with, or record, a statement (FR-ACC-006). */
+export const reconcileAccountSchema = z.strictObject({
+  /** The statement's closing date; today or earlier (Asia/Dhaka). */
+  statementDate: isoDateSchema,
+  statementBalance: statementBalanceSchema,
+});
+export type ReconcileAccount = z.infer<typeof reconcileAccountSchema>;
+
+/** A recorded checkpoint: on `statementDate` the statement matched the recorded balance. */
+export const reconciliationSchema = z.object({
+  id: uuidSchema,
+  statementDate: isoDateSchema,
+  statementBalance: moneyMinorSchema,
+  createdAt: z.iso.datetime({ offset: true }),
+  /** False when transactions dated on or before `statementDate` changed afterwards. */
+  stillMatches: z.boolean(),
+});
+export type Reconciliation = z.infer<typeof reconciliationSchema>;
+
+export const reconciliationListSchema = z.object({
+  reconciliations: z.array(reconciliationSchema),
+});
+export type ReconciliationList = z.infer<typeof reconciliationListSchema>;
+
+export const reconciliationComparisonSchema = z.object({
+  statementDate: isoDateSchema,
+  statementBalance: moneyMinorSchema,
+  /** The account's balance at the end of `statementDate`, from the journal. */
+  recordedBalance: moneyMinorSchema,
+  /** Statement minus recorded: positive when the statement shows more than recorded. */
+  difference: moneyMinorSchema,
+  matches: z.boolean(),
+  /** The latest checkpoint, if any. */
+  last: reconciliationSchema.nullable(),
+  /** Postings to the account after the latest checkpoint, up to `statementDate`. */
+  entriesSinceLast: z.number().int().nullable(),
+});
+export type ReconciliationComparison = z.infer<typeof reconciliationComparisonSchema>;

@@ -147,15 +147,15 @@ The last three are prototype-only. Production replaces them with a guest demo st
 
 ### 3.5 Accounts — `#accounts`, `#accounts/transfers`, `#groups`
 
-| ID         | Requirement     | Acceptance criteria                                                                                                    |
-| ---------- | --------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| FR-ACC-001 | Account types   | Cash, Bank, bKash, Nagad, Rocket (mobile wallet), Credit card, Savings, Other. Credit cards and loans are liabilities. |
-| FR-ACC-002 | Opening balance | Posted against Opening Balance Equity. Never income.                                                                   |
-| FR-ACC-003 | Account groups  | CRUD groups, assign accounts. Defaults: Cash & mobile wallets, Bank & savings, Loans & cards.                          |
-| FR-ACC-004 | Details         | Balance, transaction history, balance history                                                                          |
-| FR-ACC-005 | Archive         | Archived accounts are hidden from pickers, kept in history and reports                                                 |
-| FR-ACC-006 | Reconcile       | Enter a statement balance and date, show the difference. Optionally record a reconciliation checkpoint.                |
-| FR-ACC-007 | No sync claims  | UI never implies live bank or MFS connection                                                                           |
+| ID         | Requirement     | Acceptance criteria                                                                                                                                                                                                                                                                                  |
+| ---------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-ACC-001 | Account types   | Cash, Bank, bKash, Nagad, Rocket (mobile wallet), Credit card, Savings, Other. Credit cards and loans are liabilities.                                                                                                                                                                               |
+| FR-ACC-002 | Opening balance | Posted against Opening Balance Equity. Never income.                                                                                                                                                                                                                                                 |
+| FR-ACC-003 | Account groups  | CRUD groups, assign accounts. Defaults: Cash & mobile wallets, Bank & savings, Loans & cards.                                                                                                                                                                                                        |
+| FR-ACC-004 | Details         | Balance, transaction history, balance history                                                                                                                                                                                                                                                        |
+| FR-ACC-005 | Archive         | Archived accounts are hidden from pickers, kept in history and reports                                                                                                                                                                                                                               |
+| FR-ACC-006 | Reconcile       | Enter a statement balance and date, show the difference. Optionally record a reconciliation checkpoint. Implemented (P3-14): balance at the end of the statement date; a checkpoint is recorded only when it matches, never adjusts the ledger, and is flagged if earlier transactions change later. |
+| FR-ACC-007 | No sync claims  | UI never implies live bank or MFS connection                                                                                                                                                                                                                                                         |
 
 ### 3.6 Transactions — `#transactions*`
 

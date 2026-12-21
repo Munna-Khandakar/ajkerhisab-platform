@@ -17,11 +17,13 @@ import {
   accountListQuerySchema,
   createAccountGroupSchema,
   createAccountSchema,
+  reconcileAccountSchema,
   updateAccountGroupSchema,
   updateAccountSchema,
   uuidSchema,
   type AccountEntriesQuery,
   type CreateAccountGroup,
+  type ReconcileAccount,
   type UpdateAccount,
   type UpdateAccountGroup,
 } from '@ajkerhisab/contracts';
@@ -39,6 +41,7 @@ import { IdempotencyService } from '../ledger/idempotency.service.js';
 import { WorkspaceGuard } from '../workspaces/workspace.guard.js';
 import { AccountsService } from './accounts.service.js';
 import { GroupsService } from './groups.service.js';
+import { ReconciliationsService } from './reconciliations.service.js';
 
 /** Accounts and account groups of a workspace (Personal Finance). */
 @ApiTags('accounts')
@@ -49,6 +52,7 @@ export class AccountsController {
   constructor(
     private readonly accounts: AccountsService,
     private readonly groups: GroupsService,
+    private readonly reconciliations: ReconciliationsService,
     private readonly idempotency: IdempotencyService,
   ) {}
 
@@ -116,6 +120,51 @@ export class AccountsController {
     @Query({ schema: accountEntriesQuerySchema }) query: AccountEntriesQuery,
   ) {
     return this.accounts.entries(ws.id, accountId, query.cursor, query.limit);
+  }
+
+  /**
+   * Compare a statement with the recorded balance (FR-ACC-006). A POST that changes nothing:
+   * the statement balance travels in the body, so it never appears in URLs or access logs.
+   */
+  @Post('accounts/:accountId/reconciliations/compare')
+  @HttpCode(200)
+  @RequirePermission('finance.read')
+  compareStatement(
+    @CurrentWorkspace() ws: WorkspaceContext,
+    @Param('accountId', { schema: uuidSchema }) accountId: string,
+    @Body({ schema: reconcileAccountSchema }) body: ReconcileAccount,
+  ) {
+    return this.reconciliations.compare(ws.id, accountId, body);
+  }
+
+  /** Record a checkpoint; only a statement that matches is accepted (409 `balance_mismatch`). */
+  @Post('accounts/:accountId/reconciliations')
+  @RequirePermission('finance.write')
+  @ApiHeader({ name: 'Idempotency-Key', required: true })
+  async reconcile(
+    @CurrentWorkspace() ws: WorkspaceContext,
+    @CurrentUser() user: AuthUser,
+    @IdempotencyKey() key: string,
+    @Param('accountId', { schema: uuidSchema }) accountId: string,
+    @Body({ schema: reconcileAccountSchema }) body: ReconcileAccount,
+    @Req() req: AppRequest,
+  ) {
+    const { result } = await this.idempotency.run(
+      { workspaceId: ws.id, actorUserId: user.id, key },
+      'accounts.reconcile',
+      { accountId, ...body },
+      (tx) => this.reconciliations.record(tx, ws.id, user.id, accountId, body, req.requestId),
+    );
+    return result;
+  }
+
+  @Get('accounts/:accountId/reconciliations')
+  @RequirePermission('finance.read')
+  listReconciliations(
+    @CurrentWorkspace() ws: WorkspaceContext,
+    @Param('accountId', { schema: uuidSchema }) accountId: string,
+  ) {
+    return this.reconciliations.list(ws.id, accountId);
   }
 
   @Get('account-groups')

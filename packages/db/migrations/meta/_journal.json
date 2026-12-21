@@ -71,6 +71,13 @@
       "when": 1797870804691,
       "tag": "0009_csv_imports",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797873255372,
+      "tag": "0010_account_reconciliations",
+      "breakpoints": true
     }
   ]
 }
