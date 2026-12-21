@@ -241,3 +241,80 @@ test('a split expense breaks one payment down by category and must add up', asyn
     page.locator('dl > div, dl > *').filter({ hasText: label }).first();
   await expect(kpi('Liquid balance')).toContainText('৳9,000.00');
 });
+
+test('refund an expense, then reverse the refund and the expense', async ({ page }) => {
+  await signInWithEmail(page, uniqueEmail('tx-refund'));
+  await completeOnboarding(page, 'Rahim Uddin', {
+    opening: { 'Opening balance · Cash': '10,000' },
+  });
+
+  await page.goto('/transactions/expense');
+  await page.getByRole('button', { name: 'Add transaction' }).last().click();
+  let dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Amount (BDT)').fill('2000');
+  await dialog.getByRole('combobox', { name: 'Account' }).selectOption({ label: 'Cash' });
+  await dialog.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Shopping' });
+  await dialog.getByLabel('Description').fill('Shirt');
+  await dialog.getByRole('button', { name: 'Record transaction' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Refund part of it: never more than the expense.
+  await page.getByRole('button', { name: 'Details: Shirt' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Record refund' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Record refund' })).toBeVisible();
+  await expect(dialog.getByText('Up to ৳2,000.00 can still be refunded.')).toBeVisible();
+  await expect(dialog.getByLabel('Description')).toHaveValue('Refund: Shirt');
+  await dialog.getByLabel('Amount (BDT)').fill('2500');
+  await dialog.getByRole('button', { name: 'Record refund' }).click();
+  await expect(dialog.getByText('Refunds can’t add up to more than the expense.')).toBeVisible();
+  await dialog.getByLabel('Amount (BDT)').fill('৫০০');
+  await dialog.getByRole('button', { name: 'Record refund' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Refund: Shirt' })).toBeVisible();
+
+  // The refund links back to the expense, which shows what was refunded and stays locked.
+  await dialog.getByRole('button', { name: 'Shirt', exact: true }).click();
+  await expect(dialog.getByText('৳500.00 of ৳2,000.00')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Reverse', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Reverse transaction' }).click();
+  await expect(dialog.getByText('This expense has refunds. Reverse them first.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await dialog.getByRole('button', { name: 'Edit' }).click();
+  await expect(dialog.getByText(/This expense has refunds, so its type/)).toBeVisible();
+  await expect(dialog.getByLabel('Amount (BDT)')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  // Refunds are listed with expenses, as money back.
+  const refundRow = page.getByRole('button', { name: 'Details: Refund: Shirt' });
+  await expect(refundRow).toContainText('Refund · Shopping · Cash');
+  await expect(refundRow).toContainText('+৳500.00');
+
+  // Reverse the refund, then the expense: both stay listed, marked Reversed.
+  await refundRow.click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Reverse', exact: true }).click();
+  await expect(dialog.getByText(/cancels its effect on your balances/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Reverse transaction' }).click();
+  await expect(dialog.getByText(/This transaction was reversed/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(refundRow).toContainText('Reversed');
+
+  await page.getByRole('button', { name: 'Details: Shirt' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Reverse', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Reverse transaction' }).click();
+  await expect(dialog.getByText(/This transaction was reversed/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('button', { name: 'Details: Shirt' })).toContainText('Reversed');
+
+  // Nothing reversed counts: Cash is back where it started.
+  await page.goto('/accounts');
+  const kpi = (label: string) =>
+    page.locator('dl > div, dl > *').filter({ hasText: label }).first();
+  await expect(kpi('Liquid balance')).toContainText('৳10,000.00');
+
+  await page.goto('/activity');
+  await expect(page.getByText('Refund recorded').first()).toBeVisible();
+  await expect(page.getByText('Transaction reversed').first()).toBeVisible();
+});

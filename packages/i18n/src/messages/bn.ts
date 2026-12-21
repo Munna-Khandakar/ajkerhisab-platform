@@ -464,6 +464,37 @@ export const bn: Record<MessageKey, string> = {
     'খরচ বা আয় না বাড়িয়ে এক অ্যাকাউন্ট থেকে আরেক অ্যাকাউন্টে টাকা সরানো রেকর্ড করুন।',
   'transactions.addTransfer': 'নতুন স্থানান্তর',
   'transactions.transfer': 'স্থানান্তর',
+  'transactions.kind.refund': 'ফেরত',
+  'transactions.reversed': 'বাতিল',
+  'transactions.detail.refundOf': 'যে ব্যয়ের ফেরত',
+  'transactions.detail.openExpense': 'ব্যয়টি খুলুন',
+  'transactions.detail.refunded': 'ফেরত পাওয়া',
+  'transactions.detail.refundedOf': '{amount}-এর মধ্যে {refunded}',
+  'transactions.detail.refunds': 'ফেরতসমূহ',
+  'transactions.detail.recordRefund': 'ফেরত রেকর্ড করুন',
+  'transactions.detail.reverse': 'বাতিল করুন',
+  'transactions.detail.reverseTitle': 'এই লেনদেনটি বাতিল করবেন?',
+  'transactions.detail.reverseBody':
+    'বাতিল করলে একই তারিখে আপনার ব্যালেন্স থেকে এর প্রভাব সরে যায়। এটি ইতিহাসে "বাতিল" হিসেবে থেকে যায়। এটি আর ফেরানো যায় না।',
+  'transactions.detail.reverseConfirm': 'লেনদেন বাতিল করুন',
+  'transactions.detail.reversedNote':
+    'এই লেনদেনটি বাতিল করা হয়েছে। এটি আর ব্যালেন্স বা মোট হিসাবে গণনা হয় না।',
+  'transactions.detail.hasRefunds': 'এই ব্যয়ের ফেরত আছে। আগে সেগুলো বাতিল করুন।',
+  'transactions.detail.changedMeanwhile':
+    'এর মধ্যে লেনদেনটি বদলে গেছে। বন্ধ করে সর্বশেষ সংস্করণটি খুলুন।',
+  'transactions.refundForm.title': 'ফেরত রেকর্ড করুন',
+  'transactions.refundForm.editTitle': 'ফেরত সম্পাদনা',
+  'transactions.refundForm.subtitle':
+    '“{name}”-এর টাকা ফেরত। এটি {account}-এ যাবে এবং {category} খাতের ব্যয় কমাবে।',
+  'transactions.refundForm.remaining': 'আরও সর্বোচ্চ {amount} ফেরত দেওয়া যাবে।',
+  'transactions.refundForm.descriptionDefault': 'ফেরত: {name}',
+  'transactions.refundForm.exceeds': 'মোট ফেরত ব্যয়ের চেয়ে বেশি হতে পারে না।',
+  'transactions.refundForm.beforeOriginal': 'ফেরতের তারিখ ব্যয়ের তারিখের আগে হতে পারে না।',
+  'transactions.refundForm.submit': 'ফেরত রেকর্ড করুন',
+  'transactions.refundForm.editNote':
+    'ফেরতের শুধু বিবরণ, নোট ও ট্যাগ বদলানো যায়। পরিমাণ বা তারিখ ঠিক করতে এটি বাতিল করে নতুন ফেরত রেকর্ড করুন।',
+  'transactions.form.lockedByRefunds':
+    'এই ব্যয়ের ফেরত আছে, তাই এর ধরন, পরিমাণ, তারিখ, অ্যাকাউন্ট ও ক্যাটাগরি বদলানো যাবে না। আগে ফেরতগুলো বাতিল করুন।',
   'transactions.splitExpense': 'ব্যয় ভাগ করুন',
   'transactions.split': 'ভাগ করা · {count}টি ক্যাটাগরি',
   'transactions.form.split': 'একাধিক ক্যাটাগরিতে ভাগ করুন',
@@ -545,4 +576,6 @@ export const bn: Record<MessageKey, string> = {
   'activity.transaction.created': 'লেনদেন রেকর্ড হয়েছে',
   'activity.transaction.edited': 'লেনদেন সংশোধন হয়েছে',
   'activity.transaction.updated': 'লেনদেনের বিবরণ পরিবর্তন হয়েছে',
+  'activity.transaction.refunded': 'ফেরত রেকর্ড হয়েছে',
+  'activity.transaction.reversed': 'লেনদেন বাতিল হয়েছে',
 };

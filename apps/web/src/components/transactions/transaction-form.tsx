@@ -12,7 +12,7 @@ import {
   MAX_SPLIT_LINES,
   MIN_SPLIT_LINES,
   movementKinds,
-  transactionKinds,
+  recordableKinds,
   type Account,
   type Category,
   type TransactionDetail,
@@ -35,13 +35,13 @@ import {
 import { api, ApiRequestError } from '@/lib/client-api';
 import { amountInputValue, formatBdt, parseTransactionAmount } from '@/lib/money';
 import { keys, newIdempotencyKey } from '@/lib/queries';
-import { todayDhaka } from '../accounts/shared';
+import { todayDhaka, useFormatDay } from '../accounts/shared';
 import { useSession } from '../app-providers';
 import type { MessageKey } from '@ajkerhisab/i18n';
 import { useLocale, useT } from '../i18n-provider';
-import { TagPill } from '../organize/shared';
 import { ErrorState, LoadingCards } from '../states';
 import { useLookups, type Lookups } from './lookups';
+import { TagPicker } from './tag-picker';
 
 interface FormValues {
   kind: TransactionKind;
@@ -240,6 +240,7 @@ function Form({
         },
   });
   const locale = useLocale();
+  const formatDay = useFormatDay();
   const [kind, tagIds, fromId, toId, split, lines, total] = useWatch({
     control: form.control,
     name: ['kind', 'tagIds', 'accountId', 'toAccountId', 'split', 'splits', 'amount'],
@@ -363,13 +364,17 @@ function Form({
       ? null
       : code === 'transaction_replaced'
         ? tr('transactions.form.replaced')
-        : code && ARCHIVED_CODES.includes(code)
-          ? tr('transactions.form.archivedChoice')
-          : tr(
-              save.error instanceof ApiRequestError && save.error.status === 0
-                ? 'common.offline'
-                : 'common.error',
-            );
+        : code === 'transaction_reversed'
+          ? tr('transactions.detail.changedMeanwhile')
+          : code === 'has_refunds'
+            ? tr('transactions.form.lockedByRefunds')
+            : code && ARCHIVED_CODES.includes(code)
+              ? tr('transactions.form.archivedChoice')
+              : tr(
+                  save.error instanceof ApiRequestError && save.error.status === 0
+                    ? 'common.offline'
+                    : 'common.error',
+                );
 
   const usable = (a: Account) =>
     !a.archived || a.id === transaction?.accountId || a.id === transaction?.toAccountId;
@@ -385,7 +390,7 @@ function Form({
     ? isMovementKind(transaction.kind)
       ? movementKinds
       : incomeExpenseKinds
-    : transactionKinds;
+    : recordableKinds;
   const categories = categoryOptions(lookups.categories, kind, transaction?.categoryId);
   const splitCategories = categoryOptions(
     lookups.categories,
@@ -408,6 +413,17 @@ function Form({
         p.id === transaction?.payeeId),
   );
   const tags = lookups.tags.filter((t) => !t.archived || transaction?.tagIds.includes(t.id));
+  // An expense with refunds keeps what was bought until the refunds are reversed.
+  const locked = Boolean(transaction?.refunds.length);
+  const lockedPairs: [string, string][] = transaction
+    ? [
+        [tr('transactions.form.kind'), tr(`transactions.kind.${transaction.kind}`)],
+        [tr('transactions.form.amount'), formatBdt(transaction.amount, locale)],
+        [tr('transactions.form.date'), formatDay(transaction.date)],
+        [tr('transactions.form.account'), lookups.account.get(transaction.accountId)?.name ?? '—'],
+        [tr('transactions.form.category'), lookups.categoriesLabel(transaction)],
+      ]
+    : [];
   const archivedLabel = (name: string, archived: boolean) =>
     archived ? tr('transactions.form.archived', { name }) : name;
 
@@ -420,272 +436,296 @@ function Form({
         <DialogDescription>{tr('transactions.form.subtitle')}</DialogDescription>
       </div>
 
-      <fieldset className="grid gap-1.5">
-        <legend className="mb-1.5 text-sm font-semibold">{tr('transactions.form.kind')}</legend>
-        <div
-          className={cn(
-            'grid grid-cols-2 gap-1 rounded-md bg-muted p-1',
-            kinds.length > 2 && 'sm:grid-cols-4',
-          )}
-        >
-          {kinds.map((k) => (
-            <label
-              key={k}
+      {locked ? (
+        <div className="grid gap-3 rounded-md bg-muted/60 p-3">
+          <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+            {lockedPairs.map(([label, value]) => (
+              <div key={label} className="grid gap-0.5">
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="font-semibold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-xs text-muted-foreground">{tr('transactions.form.lockedByRefunds')}</p>
+        </div>
+      ) : (
+        <>
+          <fieldset className="grid gap-1.5">
+            <legend className="mb-1.5 text-sm font-semibold">{tr('transactions.form.kind')}</legend>
+            <div
               className={cn(
-                'cursor-pointer rounded-sm px-3 py-2 text-center text-sm font-semibold transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ring',
-                kind === k ? 'bg-control shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                'grid grid-cols-2 gap-1 rounded-md bg-muted p-1',
+                kinds.length > 2 && 'sm:grid-cols-4',
               )}
             >
-              <input
-                type="radio"
-                value={k}
-                className="sr-only"
-                {...form.register('kind', {
-                  onChange: () => {
-                    // Drop choices that no longer fit the new type.
-                    const next = form.getValues('kind');
-                    const current = lookups.category.get(form.getValues('categoryId'));
-                    if (current && current.kind !== next) form.setValue('categoryId', '');
-                    if (next !== 'expense') form.setValue('split', false);
-                    setSplitError(null);
-                    const from = lookups.account.get(form.getValues('accountId'));
-                    if (isMovementKind(next) && from && !isAssetAccount(from)) {
-                      form.setValue('accountId', '');
-                    }
-                    const to = lookups.account.get(form.getValues('toAccountId'));
-                    const fits =
-                      next === 'card_payment'
-                        ? to?.type === 'credit_card'
-                        : to && isAssetAccount(to);
-                    if (to && !fits) form.setValue('toAccountId', '');
-                  },
+              {kinds.map((k) => (
+                <label
+                  key={k}
+                  className={cn(
+                    'cursor-pointer rounded-sm px-3 py-2 text-center text-sm font-semibold transition-colors has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ring',
+                    kind === k
+                      ? 'bg-control shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    value={k}
+                    className="sr-only"
+                    {...form.register('kind', {
+                      onChange: () => {
+                        // Drop choices that no longer fit the new type.
+                        const next = form.getValues('kind');
+                        const current = lookups.category.get(form.getValues('categoryId'));
+                        if (current && current.kind !== next) form.setValue('categoryId', '');
+                        if (next !== 'expense') form.setValue('split', false);
+                        setSplitError(null);
+                        const from = lookups.account.get(form.getValues('accountId'));
+                        if (isMovementKind(next) && from && !isAssetAccount(from)) {
+                          form.setValue('accountId', '');
+                        }
+                        const to = lookups.account.get(form.getValues('toAccountId'));
+                        const fits =
+                          next === 'card_payment'
+                            ? to?.type === 'credit_card'
+                            : to && isAssetAccount(to);
+                        if (to && !fits) form.setValue('toAccountId', '');
+                      },
+                    })}
+                  />
+                  {tr(`transactions.kind.${k}`)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Label>
+              {tr('transactions.form.amount')}
+              <Input
+                autoFocus={!transaction}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="৫০০.০০"
+                aria-invalid={Boolean(errors.amount)}
+                {...form.register('amount', {
+                  validate: (v) => v.trim().length > 0 || tr('transactions.form.invalidAmount'),
                 })}
               />
-              {tr(`transactions.kind.${k}`)}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Label>
-          {tr('transactions.form.amount')}
-          <Input
-            autoFocus={!transaction}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="৫০০.০০"
-            aria-invalid={Boolean(errors.amount)}
-            {...form.register('amount', {
-              validate: (v) => v.trim().length > 0 || tr('transactions.form.invalidAmount'),
-            })}
-          />
-          <FieldError>{errors.amount?.message}</FieldError>
-        </Label>
-        <Label>
-          {tr('transactions.form.date')}
-          <Input
-            type="date"
-            max={today}
-            aria-invalid={Boolean(errors.date)}
-            {...form.register('date', { required: tr('transactions.form.futureDate') })}
-          />
-          <FieldError>{errors.date?.message}</FieldError>
-        </Label>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Label>
-          {tr(movement ? 'transactions.form.fromAccount' : 'transactions.form.account')}
-          <Select
-            aria-invalid={Boolean(errors.accountId)}
-            {...form.register('accountId', { required: tr('transactions.form.accountRequired') })}
-          >
-            <option value="">{tr('transactions.form.choose')}</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {archivedLabel(a.name, a.archived)}
-              </option>
-            ))}
-          </Select>
-          <FieldError>{errors.accountId?.message}</FieldError>
-        </Label>
-        {movement ? (
-          <Label>
-            {tr(kind === 'card_payment' ? 'transactions.form.card' : 'transactions.form.toAccount')}
-            <Select
-              aria-invalid={Boolean(errors.toAccountId)}
-              {...form.register('toAccountId', {
-                validate: (v) =>
-                  !isMovementKind(form.getValues('kind')) ||
-                  v.length > 0 ||
-                  tr(
-                    form.getValues('kind') === 'card_payment'
-                      ? 'transactions.form.cardRequired'
-                      : 'transactions.form.toAccountRequired',
-                  ),
-              })}
-            >
-              <option value="">{tr('transactions.form.choose')}</option>
-              {destinations.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {archivedLabel(a.name, a.archived)}
-                </option>
-              ))}
-            </Select>
-            {card ? (
-              <span className="text-xs font-normal text-muted-foreground">
-                {tr('transactions.form.owes', { amount: formatBdt(card.balance, locale) })}
-              </span>
-            ) : kind === 'card_payment' && destinations.length === 0 ? (
-              <span className="text-xs font-normal text-muted-foreground">
-                {tr('transactions.form.noCard')}
-              </span>
-            ) : null}
-            <FieldError>{errors.toAccountId?.message}</FieldError>
-          </Label>
-        ) : splitting ? null : (
-          <div className="grid content-start gap-1">
+              <FieldError>{errors.amount?.message}</FieldError>
+            </Label>
             <Label>
-              {tr('transactions.form.category')}
+              {tr('transactions.form.date')}
+              <Input
+                type="date"
+                max={today}
+                aria-invalid={Boolean(errors.date)}
+                {...form.register('date', { required: tr('transactions.form.futureDate') })}
+              />
+              <FieldError>{errors.date?.message}</FieldError>
+            </Label>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Label>
+              {tr(movement ? 'transactions.form.fromAccount' : 'transactions.form.account')}
               <Select
-                aria-invalid={Boolean(errors.categoryId)}
-                {...form.register('categoryId', {
-                  validate: (v) =>
-                    isMovementKind(form.getValues('kind')) ||
-                    (form.getValues('kind') === 'expense' && form.getValues('split')) ||
-                    v.length > 0 ||
-                    tr('transactions.form.categoryRequired'),
+                aria-invalid={Boolean(errors.accountId)}
+                {...form.register('accountId', {
+                  required: tr('transactions.form.accountRequired'),
                 })}
               >
                 <option value="">{tr('transactions.form.choose')}</option>
-                {categories.map(({ category, sub }) => (
-                  <option key={category.id} value={category.id}>
-                    {sub ? '\u00a0\u00a0↳ ' : ''}
-                    {archivedLabel(category.name, category.archived)}
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {archivedLabel(a.name, a.archived)}
                   </option>
                 ))}
               </Select>
-              <FieldError>{errors.categoryId?.message}</FieldError>
+              <FieldError>{errors.accountId?.message}</FieldError>
             </Label>
-            {kind === 'expense' ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="justify-self-start"
-                onClick={() => {
-                  // Start the breakdown from the chosen category, if any.
-                  const chosen = form.getValues('categoryId');
-                  const first = form.getValues('splits')[0];
-                  if (chosen && first && !first.categoryId) {
-                    form.setValue('splits.0.categoryId', chosen);
-                  }
-                  form.clearErrors('categoryId');
-                  form.setValue('split', true);
-                }}
-              >
-                {tr('transactions.form.split')}
-              </Button>
-            ) : null}
-          </div>
-        )}
-      </div>
-      {splitting ? (
-        <fieldset className="grid gap-3 rounded-md border border-control-border p-3">
-          <legend className="px-1 text-sm font-semibold">
-            {tr('transactions.form.breakdown')}
-          </legend>
-          <p className="text-xs text-muted-foreground">{tr('transactions.form.splitHint')}</p>
-          <ol className="grid gap-2">
-            {splitLines.fields.map((field, i) => (
-              <li key={field.id} className="grid grid-cols-[1fr_8rem_auto] items-end gap-2">
-                <Label>
-                  <span className="sr-only sm:not-sr-only sm:text-xs sm:text-muted-foreground">
-                    {tr('transactions.form.splitCategory', { n: i + 1 })}
+            {movement ? (
+              <Label>
+                {tr(
+                  kind === 'card_payment'
+                    ? 'transactions.form.card'
+                    : 'transactions.form.toAccount',
+                )}
+                <Select
+                  aria-invalid={Boolean(errors.toAccountId)}
+                  {...form.register('toAccountId', {
+                    validate: (v) =>
+                      !isMovementKind(form.getValues('kind')) ||
+                      v.length > 0 ||
+                      tr(
+                        form.getValues('kind') === 'card_payment'
+                          ? 'transactions.form.cardRequired'
+                          : 'transactions.form.toAccountRequired',
+                      ),
+                  })}
+                >
+                  <option value="">{tr('transactions.form.choose')}</option>
+                  {destinations.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {archivedLabel(a.name, a.archived)}
+                    </option>
+                  ))}
+                </Select>
+                {card ? (
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {tr('transactions.form.owes', { amount: formatBdt(card.balance, locale) })}
                   </span>
-                  <Select {...form.register(`splits.${i}.categoryId`)}>
+                ) : kind === 'card_payment' && destinations.length === 0 ? (
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {tr('transactions.form.noCard')}
+                  </span>
+                ) : null}
+                <FieldError>{errors.toAccountId?.message}</FieldError>
+              </Label>
+            ) : splitting ? null : (
+              <div className="grid content-start gap-1">
+                <Label>
+                  {tr('transactions.form.category')}
+                  <Select
+                    aria-invalid={Boolean(errors.categoryId)}
+                    {...form.register('categoryId', {
+                      validate: (v) =>
+                        isMovementKind(form.getValues('kind')) ||
+                        (form.getValues('kind') === 'expense' && form.getValues('split')) ||
+                        v.length > 0 ||
+                        tr('transactions.form.categoryRequired'),
+                    })}
+                  >
                     <option value="">{tr('transactions.form.choose')}</option>
-                    {splitCategories.map(({ category, sub }) => (
+                    {categories.map(({ category, sub }) => (
                       <option key={category.id} value={category.id}>
                         {sub ? '\u00a0\u00a0↳ ' : ''}
                         {archivedLabel(category.name, category.archived)}
                       </option>
                     ))}
                   </Select>
+                  <FieldError>{errors.categoryId?.message}</FieldError>
                 </Label>
-                <Label>
-                  <span className="sr-only sm:not-sr-only sm:text-xs sm:text-muted-foreground">
-                    {tr('transactions.form.splitAmount', { n: i + 1 })}
-                  </span>
-                  <Input
-                    inputMode="decimal"
-                    autoComplete="off"
-                    {...form.register(`splits.${i}.amount`)}
-                  />
-                </Label>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={tr('transactions.form.removeSplit', { n: i + 1 })}
-                  disabled={splitLines.fields.length <= MIN_SPLIT_LINES}
-                  onClick={() => splitLines.remove(i)}
-                >
-                  <X />
-                </Button>
-              </li>
-            ))}
-          </ol>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              size="sm"
-              disabled={splitLines.fields.length >= MAX_SPLIT_LINES}
-              onClick={() => splitLines.append({ categoryId: '', amount: '' })}
-            >
-              <Plus />
-              {tr('transactions.form.addSplit')}
-            </Button>
-            {remaining !== null ? (
-              <span
-                aria-live="polite"
-                className={cn(
-                  'text-xs font-semibold',
-                  remaining === 0n
-                    ? 'text-success'
-                    : remaining < 0n
-                      ? 'text-destructive'
-                      : 'text-muted-foreground',
-                )}
-              >
-                {remaining === 0n
-                  ? tr('transactions.form.splitBalanced')
-                  : tr(
-                      remaining > 0n
-                        ? 'transactions.form.splitLeft'
-                        : 'transactions.form.splitOver',
-                      {
-                        amount: formatBdt(
-                          (remaining < 0n ? -remaining : remaining).toString(),
-                          locale,
-                        ),
-                      },
-                    )}
-              </span>
-            ) : null}
+                {kind === 'expense' ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="justify-self-start"
+                    onClick={() => {
+                      // Start the breakdown from the chosen category, if any.
+                      const chosen = form.getValues('categoryId');
+                      const first = form.getValues('splits')[0];
+                      if (chosen && first && !first.categoryId) {
+                        form.setValue('splits.0.categoryId', chosen);
+                      }
+                      form.clearErrors('categoryId');
+                      form.setValue('split', true);
+                    }}
+                  >
+                    {tr('transactions.form.split')}
+                  </Button>
+                ) : null}
+              </div>
+            )}
           </div>
-          <FieldError>{splitError ? tr(splitError) : null}</FieldError>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="justify-self-start"
-            onClick={() => {
-              form.setValue('split', false);
-              setSplitError(null);
-            }}
-          >
-            {tr('transactions.form.unsplit')}
-          </Button>
-        </fieldset>
-      ) : null}
+          {splitting ? (
+            <fieldset className="grid gap-3 rounded-md border border-control-border p-3">
+              <legend className="px-1 text-sm font-semibold">
+                {tr('transactions.form.breakdown')}
+              </legend>
+              <p className="text-xs text-muted-foreground">{tr('transactions.form.splitHint')}</p>
+              <ol className="grid gap-2">
+                {splitLines.fields.map((field, i) => (
+                  <li key={field.id} className="grid grid-cols-[1fr_8rem_auto] items-end gap-2">
+                    <Label>
+                      <span className="sr-only sm:not-sr-only sm:text-xs sm:text-muted-foreground">
+                        {tr('transactions.form.splitCategory', { n: i + 1 })}
+                      </span>
+                      <Select {...form.register(`splits.${i}.categoryId`)}>
+                        <option value="">{tr('transactions.form.choose')}</option>
+                        {splitCategories.map(({ category, sub }) => (
+                          <option key={category.id} value={category.id}>
+                            {sub ? '\u00a0\u00a0↳ ' : ''}
+                            {archivedLabel(category.name, category.archived)}
+                          </option>
+                        ))}
+                      </Select>
+                    </Label>
+                    <Label>
+                      <span className="sr-only sm:not-sr-only sm:text-xs sm:text-muted-foreground">
+                        {tr('transactions.form.splitAmount', { n: i + 1 })}
+                      </span>
+                      <Input
+                        inputMode="decimal"
+                        autoComplete="off"
+                        {...form.register(`splits.${i}.amount`)}
+                      />
+                    </Label>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={tr('transactions.form.removeSplit', { n: i + 1 })}
+                      disabled={splitLines.fields.length <= MIN_SPLIT_LINES}
+                      onClick={() => splitLines.remove(i)}
+                    >
+                      <X />
+                    </Button>
+                  </li>
+                ))}
+              </ol>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button
+                  size="sm"
+                  disabled={splitLines.fields.length >= MAX_SPLIT_LINES}
+                  onClick={() => splitLines.append({ categoryId: '', amount: '' })}
+                >
+                  <Plus />
+                  {tr('transactions.form.addSplit')}
+                </Button>
+                {remaining !== null ? (
+                  <span
+                    aria-live="polite"
+                    className={cn(
+                      'text-xs font-semibold',
+                      remaining === 0n
+                        ? 'text-success'
+                        : remaining < 0n
+                          ? 'text-destructive'
+                          : 'text-muted-foreground',
+                    )}
+                  >
+                    {remaining === 0n
+                      ? tr('transactions.form.splitBalanced')
+                      : tr(
+                          remaining > 0n
+                            ? 'transactions.form.splitLeft'
+                            : 'transactions.form.splitOver',
+                          {
+                            amount: formatBdt(
+                              (remaining < 0n ? -remaining : remaining).toString(),
+                              locale,
+                            ),
+                          },
+                        )}
+                  </span>
+                ) : null}
+              </div>
+              <FieldError>{splitError ? tr(splitError) : null}</FieldError>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="justify-self-start"
+                onClick={() => {
+                  form.setValue('split', false);
+                  setSplitError(null);
+                }}
+              >
+                {tr('transactions.form.unsplit')}
+              </Button>
+            </fieldset>
+          ) : null}
+        </>
+      )}
       {movement ? (
         <p className="text-xs text-muted-foreground">{tr('transactions.form.movementNote')}</p>
       ) : null}
@@ -717,36 +757,7 @@ function Form({
         </Label>
       )}
 
-      {tags.length ? (
-        <fieldset className="grid gap-1.5">
-          <legend className="mb-1.5 text-sm font-semibold">{tr('transactions.form.tags')}</legend>
-          <div className="flex flex-wrap gap-2">
-            {tags.map((t) => {
-              const on = tagIds.includes(t.id);
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  aria-pressed={on}
-                  disabled={!on && tagIds.length >= 10}
-                  onClick={() =>
-                    form.setValue(
-                      'tagIds',
-                      on ? tagIds.filter((id) => id !== t.id) : [...tagIds, t.id],
-                    )
-                  }
-                  className={cn(
-                    'rounded-full outline-offset-2 focus-visible:outline-3 focus-visible:outline-ring',
-                    !on && 'opacity-55 hover:opacity-100',
-                  )}
-                >
-                  <TagPill name={archivedLabel(t.name, t.archived)} color={t.color} />
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      ) : null}
+      <TagPicker tags={tags} value={tagIds} onChange={(ids) => form.setValue('tagIds', ids)} />
 
       <Label>
         {tr('transactions.form.note')}

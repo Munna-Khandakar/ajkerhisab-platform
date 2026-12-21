@@ -14,7 +14,9 @@ import {
   MIN_SPLIT_LINES,
   transactionKinds,
   type AccountType,
+  type CreateRefund,
   type SplitLine,
+  type RefundSummary,
   type TransactionDetail,
   type TransactionKind,
   type TransactionListQuery,
@@ -98,6 +100,8 @@ type Row = {
   payee_id: string | null;
   source: Transaction['source'];
   edited: boolean;
+  refund_of_entry_id: string | null;
+  refunded_amount: string;
   created_at: Date | string;
   created_at_text: string;
   account_id: string;
@@ -134,6 +138,20 @@ const fail = (
 
 const notFound = () =>
   new NotFoundException({ message: 'Transaction not found.', code: 'transaction_not_found' });
+
+const conflict = (code: string, message: string) =>
+  new ConflictException({ error: 'Conflict', message, code });
+
+/**
+ * The versions a user sees: everything except versions an edit replaced. A posted entry is
+ * current; a reversed one is either replaced (history only) or cancelled (shown as reversed).
+ */
+const NOT_REPLACED = sql`not exists (
+  select 1 from journal_entries r
+   where r.workspace_id = e.workspace_id and r.replaces_entry_id = e.id)`;
+
+/** Fields a refund may change in place; anything financial means reverse and record again. */
+const REFUND_EDITABLE = ['description', 'note', 'tagIds'] as const;
 
 /** A ledger account on the other side of the account line, with its share of the amount. */
 interface Counterpart {
@@ -199,6 +217,9 @@ const toDto = (r: Row): Transaction => ({
   tagIds: r.tag_ids,
   source: r.source,
   edited: r.edited,
+  status: r.status,
+  refundOfId: r.refund_of_entry_id,
+  refundedAmount: r.refunded_amount,
   createdAt: toIso(r.created_at),
 });
 
@@ -218,7 +239,7 @@ export class TransactionsService {
 
   async list(workspaceId: string, query: TransactionListQuery): Promise<TransactionPage> {
     const after = decodeEntryCursor(query.cursor);
-    const filters: SQL[] = [sql`e.status = 'posted'`];
+    const filters: SQL[] = [NOT_REPLACED];
     if (query.kind) {
       filters.push(
         sql`e.kind in (${sql.join(
@@ -265,7 +286,7 @@ export class TransactionsService {
     const [row] = await this.rows(
       db,
       workspaceId,
-      sql`e.id = ${entryId}::uuid and e.status = 'posted'`,
+      sql`e.id = ${entryId}::uuid and ${NOT_REPLACED}`,
       1,
     );
     if (!row) throw notFound();
@@ -292,8 +313,27 @@ export class TransactionsService {
         )
       : [];
     const byId = new Map(versions.map((v) => [v.id, v]));
+    const refunds =
+      row.kind === 'expense'
+        ? (
+            await this.rows(
+              db,
+              workspaceId,
+              sql`e.refund_of_entry_id = ${entryId}::uuid and e.status = 'posted'`,
+              1000,
+            )
+          )
+            .reverse()
+            .map((r): RefundSummary => ({
+              id: r.id,
+              date: r.date,
+              amount: r.amount,
+              description: r.description ?? '',
+            }))
+        : [];
     return {
       ...toDto(row),
+      refunds,
       history: ids.flatMap((id): TransactionVersion[] => {
         const v = byId.get(id);
         return v
@@ -389,15 +429,20 @@ export class TransactionsService {
       .where(and(eq(journalEntries.workspaceId, workspaceId), eq(journalEntries.id, entryId)))
       .for('update');
     if (!locked || !isTransactionKind(locked.kind)) throw notFound();
-    if (locked.status !== 'posted') {
-      throw new ConflictException({
-        error: 'Conflict',
-        message: 'This transaction was edited since you opened it. Open the latest version.',
-        code: 'transaction_replaced',
-      });
-    }
+    if (locked.status !== 'posted') throw await this.notCurrent(tx, workspaceId, entryId);
     const current = await this.get(workspaceId, entryId, tx);
+    if (current.kind === 'refund') {
+      return this.updateRefund(tx, workspaceId, actorUserId, current, input, requestId);
+    }
     const kind = input.kind ?? current.kind;
+    if (kind === 'refund') {
+      throw fail(
+        'invalid',
+        'kind_change_not_allowed',
+        'A refund is recorded from its expense.',
+        'kind',
+      );
+    }
     const movement = isMovementKind(kind);
     if (movement !== isMovementKind(current.kind)) {
       throw fail(
@@ -470,6 +515,12 @@ export class TransactionsService {
     };
 
     if (financial.length) {
+      if (current.refunds.length) {
+        throw conflict(
+          'has_refunds',
+          'This expense has refunds. Reverse them before changing its amount, date, account or category.',
+        );
+      }
       if (input.date !== undefined && input.date !== current.date) this.assertDate(next.date);
       const refs = await this.resolve(tx, workspaceId, next, kept, current);
       const { replacement } = await this.ledger.correct(tx, entryId, {
@@ -525,6 +576,204 @@ export class TransactionsService {
       tx,
     );
     return this.get(workspaceId, entryId, tx);
+  }
+
+  /**
+   * Refund an unsplit expense (FR-TX-005): Dr the expense's account · Cr its category, linked
+   * to it. The expense is locked so concurrent refunds can't together exceed it.
+   */
+  async refund(
+    tx: Database,
+    workspaceId: string,
+    actorUserId: string,
+    entryId: string,
+    input: CreateRefund,
+    requestId: string,
+  ): Promise<TransactionDetail> {
+    const [locked] = await tx
+      .select({ status: journalEntries.status, kind: journalEntries.kind })
+      .from(journalEntries)
+      .where(and(eq(journalEntries.workspaceId, workspaceId), eq(journalEntries.id, entryId)))
+      .for('update');
+    if (!locked || !isTransactionKind(locked.kind)) throw notFound();
+    if (locked.status !== 'posted') throw await this.notCurrent(tx, workspaceId, entryId);
+    const original = await this.get(workspaceId, entryId, tx);
+    if (original.kind !== 'expense') {
+      throw fail('invalid', 'not_refundable', 'Only expenses can be refunded.');
+    }
+    if (original.splits.length) {
+      throw fail(
+        'invalid',
+        'split_not_refundable',
+        'A split expense can’t be refunded. Record the refund as income instead.',
+      );
+    }
+    const amount = BigInt(input.amount);
+    this.assertDate(input.date);
+    if (input.date < original.date) {
+      throw fail(
+        'invalid',
+        'before_original',
+        'A refund can’t be dated before its expense.',
+        'date',
+      );
+    }
+    const remaining = BigInt(original.amount) - BigInt(original.refundedAmount);
+    if (amount > remaining) {
+      throw fail(
+        'invalid',
+        'exceeds_refundable',
+        remaining > 0n
+          ? 'Refunds can’t add up to more than the expense.'
+          : 'This expense is already fully refunded.',
+        'amount',
+      );
+    }
+    const tagIds = input.tagIds ?? [];
+    await this.assertTags(tx, workspaceId, tagIds, []);
+    const [category] = await tx
+      .select({ ledgerAccountId: categories.ledgerAccountId })
+      .from(categories)
+      .where(and(eq(categories.workspaceId, workspaceId), eq(categories.id, original.categoryId!)));
+    if (!category) throw notFound();
+    const { entry } = await this.ledger.post(tx, {
+      workspaceId,
+      actorUserId,
+      entryDate: input.date,
+      kind: 'refund',
+      currency: 'BDT',
+      lines: linesFor('income', amount, original.accountId, [
+        { ledgerId: category.ledgerAccountId, amount },
+      ]),
+      description: input.description,
+      note: input.note || null,
+      payeeId: original.payeeId,
+      refundOfEntryId: entryId,
+      // The refund mirrors the expense: its account and category stay usable if archived.
+      allowArchivedAccountIds: [original.accountId, category.ledgerAccountId],
+    });
+    await this.setTags(tx, workspaceId, entry.id, tagIds);
+    await this.audit.record(
+      {
+        action: 'transaction.refunded',
+        actorUserId,
+        workspaceId,
+        targetType: 'transaction',
+        targetId: entry.id,
+        metadata: { refundOf: entryId, source: 'manual' },
+        requestId,
+      },
+      tx,
+    );
+    return this.get(workspaceId, entry.id, tx);
+  }
+
+  /**
+   * Reverse (cancel) the current version (FR-TX-006): a mirror entry on the same date removes
+   * its effect, and it stays visible as reversed. An expense with active refunds can't be
+   * reversed until they are.
+   */
+  async reverse(
+    tx: Database,
+    workspaceId: string,
+    actorUserId: string,
+    entryId: string,
+    requestId: string,
+  ): Promise<TransactionDetail> {
+    const [locked] = await tx
+      .select({ status: journalEntries.status, kind: journalEntries.kind })
+      .from(journalEntries)
+      .where(and(eq(journalEntries.workspaceId, workspaceId), eq(journalEntries.id, entryId)))
+      .for('update');
+    if (!locked || !isTransactionKind(locked.kind)) throw notFound();
+    if (locked.status !== 'posted') throw await this.notCurrent(tx, workspaceId, entryId);
+    const current = await this.get(workspaceId, entryId, tx);
+    if (current.refunds.length) {
+      throw conflict('has_refunds', 'This expense has refunds. Reverse them first.');
+    }
+    await this.ledger.reverse(tx, { workspaceId, entryId, actorUserId });
+    await this.audit.record(
+      {
+        action: 'transaction.reversed',
+        actorUserId,
+        workspaceId,
+        targetType: 'transaction',
+        targetId: entryId,
+        metadata: { kind: current.kind },
+        requestId,
+      },
+      tx,
+    );
+    return this.get(workspaceId, entryId, tx);
+  }
+
+  /** A refund changes only its description, note and tags, in place. */
+  private async updateRefund(
+    tx: Database,
+    workspaceId: string,
+    actorUserId: string,
+    current: TransactionDetail,
+    input: UpdateTransaction,
+    requestId: string,
+  ): Promise<TransactionDetail> {
+    const fields = Object.keys(input) as (keyof UpdateTransaction)[];
+    const other = fields.find((f) => !(REFUND_EDITABLE as readonly string[]).includes(f));
+    if (other) {
+      throw fail(
+        'invalid',
+        'refund_not_editable',
+        'Only a refund’s description, notes and tags can change. To fix anything else, reverse it and record a new refund.',
+        other,
+      );
+    }
+    if (input.tagIds !== undefined) {
+      await this.assertTags(tx, workspaceId, input.tagIds, current.tagIds);
+    }
+    await tx
+      .update(journalEntries)
+      .set({
+        description: input.description ?? current.description,
+        note: input.note !== undefined ? input.note || null : current.note,
+      })
+      .where(and(eq(journalEntries.workspaceId, workspaceId), eq(journalEntries.id, current.id)));
+    if (input.tagIds !== undefined) {
+      await tx
+        .delete(entryTags)
+        .where(and(eq(entryTags.workspaceId, workspaceId), eq(entryTags.entryId, current.id)));
+      await this.setTags(tx, workspaceId, current.id, input.tagIds);
+    }
+    await this.audit.record(
+      {
+        action: 'transaction.updated',
+        actorUserId,
+        workspaceId,
+        targetType: 'transaction',
+        targetId: current.id,
+        metadata: { fields },
+        requestId,
+      },
+      tx,
+    );
+    return this.get(workspaceId, current.id, tx);
+  }
+
+  /** Why a non-posted entry can't change: an edit replaced it, or it was reversed. */
+  private async notCurrent(tx: Database, workspaceId: string, entryId: string) {
+    const [replacement] = await tx
+      .select({ id: journalEntries.id })
+      .from(journalEntries)
+      .where(
+        and(
+          eq(journalEntries.workspaceId, workspaceId),
+          eq(journalEntries.replacesEntryId, entryId),
+        ),
+      );
+    return replacement
+      ? conflict(
+          'transaction_replaced',
+          'This transaction was edited since you opened it. Open the latest version.',
+        )
+      : conflict('transaction_reversed', 'This transaction was reversed.');
   }
 
   private assertDate(date: string) {
@@ -623,20 +872,24 @@ export class TransactionsService {
       }
     }
 
-    if (shape.tagIds.length) {
-      const found = await tx
-        .select({ id: tags.id, archivedAt: tags.archivedAt })
-        .from(tags)
-        .where(and(eq(tags.workspaceId, workspaceId), inArray(tags.id, shape.tagIds)));
-      if (found.length !== shape.tagIds.length) {
-        throw fail('not_found', 'tag_not_found', 'Tag not found.', 'tagIds');
-      }
-      if (found.some((t) => t.archivedAt && !kept.tagIds?.includes(t.id))) {
-        throw fail('archived', 'tag_archived', 'A chosen tag is archived.', 'tagIds');
-      }
-    }
+    await this.assertTags(tx, workspaceId, shape.tagIds, kept.tagIds ?? []);
 
     return { accountLedgerId: account.id, counterparts, keptLedgerIds };
+  }
+
+  /** Tags of the workspace: active, or already on the current version. */
+  private async assertTags(tx: Database, workspaceId: string, tagIds: string[], kept: string[]) {
+    if (!tagIds.length) return;
+    const found = await tx
+      .select({ id: tags.id, archivedAt: tags.archivedAt })
+      .from(tags)
+      .where(and(eq(tags.workspaceId, workspaceId), inArray(tags.id, tagIds)));
+    if (found.length !== tagIds.length) {
+      throw fail('not_found', 'tag_not_found', 'Tag not found.', 'tagIds');
+    }
+    if (found.some((t) => t.archivedAt && !kept.includes(t.id))) {
+      throw fail('archived', 'tag_archived', 'A chosen tag is archived.', 'tagIds');
+    }
   }
 
   /**
@@ -783,6 +1036,7 @@ export class TransactionsService {
     const result = await db.execute<Row>(sql`
       select e.id, e.entry_date::text as date, e.kind, e.status, e.description, e.note,
              e.payee_id, e.source, e.replaces_entry_id is not null as edited,
+             e.refund_of_entry_id, coalesce(rf.total, 0)::text as refunded_amount,
              e.created_at, e.created_at::text as created_at_text,
              acct.ledger_account_id as account_id, dest.ledger_account_id as to_account_id,
              abs(acct.amount)::text as amount,
@@ -795,7 +1049,7 @@ export class TransactionsService {
             join ledger_accounts a on a.workspace_id = l.workspace_id and a.id = l.ledger_account_id
            where l.workspace_id = e.workspace_id and l.entry_id = e.id
              and a.class in ('asset', 'liability')
-             and (e.kind in ('income', 'expense') or l.amount < 0)
+             and (e.kind in ('income', 'expense', 'refund') or l.amount < 0)
            order by l.line_no limit 1
         ) acct on true
         left join lateral (
@@ -815,12 +1069,21 @@ export class TransactionsService {
            where l.workspace_id = e.workspace_id and l.entry_id = e.id
         ) cat on true
         left join lateral (
+          select sum(l.amount) as total
+            from journal_entries r
+            join journal_lines l on l.workspace_id = r.workspace_id and l.entry_id = r.id
+            join ledger_accounts a on a.workspace_id = l.workspace_id and a.id = l.ledger_account_id
+           where e.kind = 'expense'
+             and r.workspace_id = e.workspace_id and r.refund_of_entry_id = e.id
+             and r.status = 'posted' and a.class in ('asset', 'liability')
+        ) rf on true
+        left join lateral (
           select array_agg(et.tag_id::text order by et.tag_id) as ids
             from entry_tags et
            where et.workspace_id = e.workspace_id and et.entry_id = e.id
         ) tg on true
        where e.workspace_id = ${workspaceId}
-         and e.kind in ('income', 'expense', 'transfer', 'card_payment')
+         and e.kind in ('income', 'expense', 'transfer', 'card_payment', 'refund')
          and ${where}
        order by e.entry_date desc, e.created_at desc, e.id desc
        limit ${limit}`);

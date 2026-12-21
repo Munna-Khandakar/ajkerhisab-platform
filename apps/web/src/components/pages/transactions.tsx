@@ -1,6 +1,14 @@
 'use client';
 
-import { ArrowLeftRight, ChevronLeft, ChevronRight, CreditCard, Plus, Split } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Plus,
+  Split,
+  Undo2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { isMovementKind, type Transaction, type TransactionKind } from '@ajkerhisab/contracts';
 import type { MessageKey } from '@ajkerhisab/i18n';
@@ -50,7 +58,8 @@ const VIEWS: Record<
     add: 'transactions.add',
   },
   expense: {
-    kinds: ['expense'],
+    // Refunds reduce spending, so they belong with expenses.
+    kinds: ['expense', 'refund'],
     title: 'transactions.title.expense',
     subtitle: 'transactions.subtitle',
     create: 'expense',
@@ -207,15 +216,18 @@ function TransactionRow({
   const category = t.categoryId ? lookups.category.get(t.categoryId) : undefined;
   const account = lookups.account.get(t.accountId);
   const movement = isMovementKind(t.kind);
+  const refund = t.kind === 'refund';
+  const reversed = t.status === 'reversed';
+  const moneyIn = t.kind === 'income' || refund;
   return (
-    <li>
+    <li className={cn(reversed && 'opacity-70')}>
       <button
         type="button"
         onClick={onOpen}
         aria-label={tr('transactions.details', { name: t.description })}
         className="flex w-full items-center gap-3 rounded-md px-1 py-2.5 text-start outline-offset-2 hover:bg-muted/60 focus-visible:outline-3 focus-visible:outline-ring"
       >
-        {movement || t.splits.length ? (
+        {movement || refund || t.splits.length ? (
           <span
             aria-hidden
             className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"
@@ -224,6 +236,8 @@ function TransactionRow({
               <CreditCard className="size-4" />
             ) : movement ? (
               <ArrowLeftRight className="size-4" />
+            ) : refund ? (
+              <Undo2 className="size-4" />
             ) : (
               <Split className="size-4" />
             )}
@@ -233,13 +247,16 @@ function TransactionRow({
         )}
         <span className="grid min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-semibold">{t.description}</span>
+            <span className={cn('truncate font-semibold', reversed && 'line-through')}>
+              {t.description}
+            </span>
             {t.edited ? <Badge>{tr('transactions.edited')}</Badge> : null}
+            {reversed ? <Badge>{tr('transactions.reversed')}</Badge> : null}
           </span>
           <span className="truncate text-xs text-muted-foreground">
             {movement
               ? `${tr(`transactions.kind.${t.kind}`)} · ${lookups.route(t.accountId, t.toAccountId)}`
-              : `${
+              : `${refund ? `${tr('transactions.kind.refund')} · ` : ''}${
                   t.splits.length
                     ? tr('transactions.split', { count: t.splits.length })
                     : lookups.categoryLabel(t.categoryId)
@@ -250,10 +267,14 @@ function TransactionRow({
         <span
           className={cn(
             'shrink-0 font-bold whitespace-nowrap',
-            t.kind === 'income' ? 'text-success' : 'text-foreground',
+            reversed
+              ? 'text-muted-foreground line-through'
+              : moneyIn
+                ? 'text-success'
+                : 'text-foreground',
           )}
         >
-          {t.kind === 'income' ? '+' : movement ? '' : '−'}
+          {moneyIn ? '+' : movement ? '' : '−'}
           <Money minor={t.amount} />
         </span>
       </button>

@@ -468,6 +468,37 @@ export const en = {
     'Record movements between accounts without inflating spending or earnings.',
   'transactions.addTransfer': 'New transfer',
   'transactions.transfer': 'Transfer',
+  'transactions.kind.refund': 'Refund',
+  'transactions.reversed': 'Reversed',
+  'transactions.detail.refundOf': 'Refund of',
+  'transactions.detail.openExpense': 'Open the expense',
+  'transactions.detail.refunded': 'Refunded',
+  'transactions.detail.refundedOf': '{refunded} of {amount}',
+  'transactions.detail.refunds': 'Refunds',
+  'transactions.detail.recordRefund': 'Record refund',
+  'transactions.detail.reverse': 'Reverse',
+  'transactions.detail.reverseTitle': 'Reverse this transaction?',
+  'transactions.detail.reverseBody':
+    'A reversal cancels its effect on your balances, on the same date. It stays in your history, marked Reversed. This can’t be undone.',
+  'transactions.detail.reverseConfirm': 'Reverse transaction',
+  'transactions.detail.reversedNote':
+    'This transaction was reversed. It no longer counts in balances or totals.',
+  'transactions.detail.hasRefunds': 'This expense has refunds. Reverse them first.',
+  'transactions.detail.changedMeanwhile':
+    'This transaction was changed meanwhile. Close it and open the latest version.',
+  'transactions.refundForm.title': 'Record refund',
+  'transactions.refundForm.editTitle': 'Edit refund',
+  'transactions.refundForm.subtitle':
+    'Money back for “{name}”. It goes to {account} and reduces {category} spending.',
+  'transactions.refundForm.remaining': 'Up to {amount} can still be refunded.',
+  'transactions.refundForm.descriptionDefault': 'Refund: {name}',
+  'transactions.refundForm.exceeds': 'Refunds can’t add up to more than the expense.',
+  'transactions.refundForm.beforeOriginal': 'A refund can’t be dated before its expense.',
+  'transactions.refundForm.submit': 'Record refund',
+  'transactions.refundForm.editNote':
+    'Only a refund’s description, notes and tags can change. To fix the amount or date, reverse it and record a new refund.',
+  'transactions.form.lockedByRefunds':
+    'This expense has refunds, so its type, amount, date, account and category can’t change. Reverse its refunds first.',
   'transactions.splitExpense': 'Split expense',
   'transactions.split': 'Split · {count} categories',
   'transactions.form.split': 'Split across categories',
@@ -550,6 +581,8 @@ export const en = {
   'activity.transaction.created': 'Transaction recorded',
   'activity.transaction.edited': 'Transaction corrected',
   'activity.transaction.updated': 'Transaction details changed',
+  'activity.transaction.refunded': 'Refund recorded',
+  'activity.transaction.reversed': 'Transaction reversed',
 } as const;
 
 export type MessageKey = keyof typeof en;

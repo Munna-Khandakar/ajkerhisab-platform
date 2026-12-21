@@ -8,12 +8,16 @@ import { isoDateSchema, moneyMinorSchema, uuidSchema } from './common.js';
  *   between the user's own accounts and are never income or expense.
  * - a split expense: one Dr line per expense category (2–10) · Cr account. The lines add up
  *   exactly to the total (FR-TX-004).
- * Refunds are a separate item.
+ * - refund: Dr the original expense's account · Cr its category, linked to that expense
+ *   (FR-TX-005). Recorded from the expense, never created directly.
+ * Any of them can be reversed (FR-TX-006): a mirror entry cancels it and it shows as reversed.
  */
 
 export const incomeExpenseKinds = ['income', 'expense'] as const;
 export const movementKinds = ['transfer', 'card_payment'] as const;
-export const transactionKinds = [...incomeExpenseKinds, ...movementKinds] as const;
+/** Kinds a user records directly with POST /transactions. */
+export const recordableKinds = [...incomeExpenseKinds, ...movementKinds] as const;
+export const transactionKinds = [...recordableKinds, 'refund'] as const;
 export const transactionKindSchema = z.enum(transactionKinds);
 export type TransactionKind = z.infer<typeof transactionKindSchema>;
 export type IncomeExpenseKind = (typeof incomeExpenseKinds)[number];
@@ -130,6 +134,19 @@ export const createMovementSchema = z.strictObject({
   ...common,
 });
 
+/**
+ * A refund of an unsplit expense, into the account it was paid from and against its category.
+ * All refunds of one expense together can't exceed it; the date can't be before the expense.
+ */
+export const createRefundSchema = z.strictObject({
+  amount: transactionAmountSchema,
+  date: isoDateSchema,
+  description: transactionDescriptionSchema,
+  tagIds: tagIdsSchema.optional(),
+  note: noteSchema.optional(),
+});
+export type CreateRefund = z.infer<typeof createRefundSchema>;
+
 export const createTransactionSchema = z.discriminatedUnion('kind', [
   createIncomeExpenseSchema,
   createMovementSchema,
@@ -144,6 +161,8 @@ export type CreateTransaction = z.input<typeof createTransactionSchema>;
  * `splits` replaces an expense's breakdown (or splits a single-category expense); `categoryId`
  * turns a split expense back into a single category. When the amount of a split expense
  * changes, send the new `splits` too: they must add up to the new total.
+ * A refund changes only its description, note and tags. An expense with refunds keeps its
+ * kind, amount, date, account and category until its refunds are reversed.
  */
 export const updateTransactionSchema = z
   .strictObject({
@@ -187,6 +206,12 @@ export const transactionSchema = z.object({
   source: z.enum(['manual', 'import', 'recurring', 'ai_draft', 'bill', 'system']),
   /** True when this version replaced an earlier one. */
   edited: z.boolean(),
+  /** `reversed`: cancelled by a reversal; it no longer counts in balances or totals. */
+  status: z.enum(['posted', 'reversed']),
+  /** A refund's original expense; null otherwise. */
+  refundOfId: uuidSchema.nullable(),
+  /** Total of an expense's active refunds, in minor units ("0" when none). */
+  refundedAmount: moneyMinorSchema,
   createdAt: z.iso.datetime({ offset: true }),
 });
 export type Transaction = z.infer<typeof transactionSchema>;
@@ -205,9 +230,20 @@ export const transactionVersionSchema = transactionSchema.pick({
 });
 export type TransactionVersion = z.infer<typeof transactionVersionSchema>;
 
+/** One active refund of an expense. */
+export const refundSummarySchema = z.object({
+  id: uuidSchema,
+  date: isoDateSchema,
+  amount: moneyMinorSchema,
+  description: z.string(),
+});
+export type RefundSummary = z.infer<typeof refundSummarySchema>;
+
 export const transactionDetailSchema = transactionSchema.extend({
   /** Earlier versions, newest first. Empty unless edited. */
   history: z.array(transactionVersionSchema),
+  /** An expense's active refunds, oldest first. */
+  refunds: z.array(refundSummarySchema),
 });
 export type TransactionDetail = z.infer<typeof transactionDetailSchema>;
 

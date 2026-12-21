@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  createRefundSchema,
   createTransactionSchema,
   transactionAmountSchema,
   transactionListQuerySchema,
@@ -95,7 +96,7 @@ describe('updateTransactionSchema and list query', () => {
       'card_payment',
     ]);
     expect(transactionListQuerySchema.parse({}).kind).toBeUndefined();
-    expect(transactionListQuerySchema.safeParse({ kind: 'transfer,refund' }).success).toBe(false);
+    expect(transactionListQuerySchema.safeParse({ kind: 'transfer,reversal' }).success).toBe(false);
   });
 });
 
@@ -163,5 +164,35 @@ describe('split expenses', () => {
     expect(
       updateTransactionSchema.safeParse({ categoryId: cat(1), splits: split.splits }).success,
     ).toBe(false);
+  });
+});
+
+describe('refunds', () => {
+  const refund = { amount: '5000', date: '2026-12-01', description: ' Returned shirt ' };
+
+  it('takes an amount, date and description, plus optional tags and note', () => {
+    expect(createRefundSchema.parse(refund).description).toBe('Returned shirt');
+    expect(createRefundSchema.safeParse({ ...refund, tagIds: [], note: 'x' }).success).toBe(true);
+  });
+
+  it('never takes an account, category or link from the body: they come from the expense', () => {
+    for (const extra of [
+      { accountId: valid.accountId },
+      { categoryId: valid.categoryId },
+      { refundOfId: valid.categoryId },
+      { kind: 'refund' },
+    ]) {
+      expect(createRefundSchema.safeParse({ ...refund, ...extra }).success).toBe(false);
+    }
+    expect(createRefundSchema.safeParse({ ...refund, amount: '0' }).success).toBe(false);
+    expect(createRefundSchema.safeParse({ ...refund, description: '' }).success).toBe(false);
+  });
+
+  it('is not recorded through POST /transactions, but can be listed', () => {
+    expect(createTransactionSchema.safeParse({ ...valid, kind: 'refund' }).success).toBe(false);
+    expect(transactionListQuerySchema.parse({ kind: 'expense,refund' }).kind).toEqual([
+      'expense',
+      'refund',
+    ]);
   });
 });

@@ -66,8 +66,8 @@
 |                | Transfers                                                     | Tested (between asset accounts; edit as correction)            |
 |                | Card payments                                                 | Tested (capped at what the card owes)                          |
 |                | Splits                                                        | Tested (expenses, 2–10 categories, must add up exactly)        |
-|                | Refunds                                                       | Not started                                                    |
-|                | Reversals                                                     | Not started                                                    |
+|                | Refunds                                                       | Tested (unsplit expenses, capped at the expense)               |
+|                | Reversals                                                     | Tested (shown as Reversed; not while refunds exist)            |
 |                | Search and filters                                            | Not started                                                    |
 |                | CSV export                                                    | Not started                                                    |
 |                | CSV import (preview, duplicates)                              | Not started                                                    |

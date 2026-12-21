@@ -1046,3 +1046,304 @@ describe('split expenses', () => {
     expect(edit.body.code).toBe('category_not_found');
   });
 });
+
+describe('refunds and reversals', () => {
+  const refundOf = (s: Setup, id: string, body: Record<string, unknown>, key = randomUUID()) =>
+    as(s.user).post(`${base(s.user)}/transactions/${id}/refunds`, body, key);
+  const reverseOf = (s: Setup, id: string, key = randomUUID()) =>
+    as(s.user).post(`${base(s.user)}/transactions/${id}/reverse`, {}, key);
+  const refundBody = (extra: Record<string, unknown> = {}) => ({
+    amount: '5000',
+    date: '2025-03-12',
+    description: 'Returned fish',
+    ...extra,
+  });
+  const detail = async (s: Setup, id: string) =>
+    (
+      await as(s.user)
+        .get(`${base(s.user)}/transactions/${id}`)
+        .expect(200)
+    ).body;
+
+  it('refunds into the expense’s account and category, linked to it', async () => {
+    const s = await setup();
+    const payee = (
+      await as(s.user)
+        .post(`${base(s.user)}/payees`, { name: 'Fish market' }, null)
+        .expect(201)
+    ).body;
+    const expense = await create(s, expenseBody(s, { payeeId: payee.id }));
+    const refund = (await refundOf(s, expense.id, refundBody({ note: 'Bad fish' })).expect(201))
+      .body;
+    expect(refund).toMatchObject({
+      kind: 'refund',
+      amount: '5000',
+      date: '2025-03-12',
+      accountId: s.cash.id,
+      categoryId: s.expense.id,
+      payeeId: payee.id,
+      refundOfId: expense.id,
+      status: 'posted',
+      description: 'Returned fish',
+      note: 'Bad fish',
+    });
+    const [cashLine, catLine] = await linesOf(refund.id);
+    expect(cashLine).toMatchObject({ accountId: s.cash.id, amount: 5000n });
+    expect(catLine!.amount).toBe(-5000n);
+    // ৳1,000.00 − ৳250.50 + ৳50.00
+    expect(await balanceOf(s, s.cash.id)).toBe('79950');
+
+    const original = await detail(s, expense.id);
+    expect(original).toMatchObject({ refundedAmount: '5000' });
+    expect(original.refunds).toEqual([
+      { id: refund.id, date: '2025-03-12', amount: '5000', description: 'Returned fish' },
+    ]);
+    const listed = (
+      await as(s.user)
+        .get(`${base(s.user)}/transactions?kind=refund`)
+        .expect(200)
+    ).body.transactions;
+    expect(listed.map((t: { id: string }) => t.id)).toEqual([refund.id]);
+
+    const [audit] = await h.database.db
+      .select({ action: auditEvents.action, metadata: auditEvents.metadata })
+      .from(auditEvents)
+      .where(eq(auditEvents.targetId, refund.id));
+    expect(audit).toEqual({
+      action: 'transaction.refunded',
+      metadata: { refundOf: expense.id, source: 'manual' },
+    });
+  });
+
+  it('never lets refunds add up to more than the expense, even at the same time', async () => {
+    const s = await setup();
+    const expense = await create(s, expenseBody(s, { amount: '10000' }));
+    const both = await Promise.all([
+      refundOf(s, expense.id, refundBody({ amount: '6000' })),
+      refundOf(s, expense.id, refundBody({ amount: '6000' })),
+    ]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 400]);
+    const over = (await refundOf(s, expense.id, refundBody({ amount: '4001' })).expect(400)).body;
+    expect(over).toMatchObject({ code: 'exceeds_refundable', issues: [{ path: 'amount' }] });
+    await refundOf(s, expense.id, refundBody({ amount: '4000' })).expect(201);
+    const full = (await refundOf(s, expense.id, refundBody({ amount: '1' })).expect(400)).body;
+    expect(full.code).toBe('exceeds_refundable');
+    expect((await detail(s, expense.id)).refundedAmount).toBe('10000');
+  });
+
+  it('refunds only unsplit expenses, dated between the expense and today', async () => {
+    const s = await setup();
+    const expense = await create(s, expenseBody(s));
+    const early = (await refundOf(s, expense.id, refundBody({ date: '2025-03-09' })).expect(400))
+      .body;
+    expect(early).toMatchObject({ code: 'before_original', issues: [{ path: 'date' }] });
+    await refundOf(s, expense.id, refundBody({ date: tomorrow() })).expect(400);
+    await refundOf(s, expense.id, refundBody({ accountId: s.card.id })).expect(400);
+
+    const income = await create(s, {
+      ...expenseBody(s),
+      kind: 'income',
+      categoryId: s.income.id,
+    });
+    expect((await refundOf(s, income.id, refundBody()).expect(400)).body.code).toBe(
+      'not_refundable',
+    );
+    const refund = (await refundOf(s, expense.id, refundBody()).expect(201)).body;
+    expect((await refundOf(s, refund.id, refundBody()).expect(400)).body.code).toBe(
+      'not_refundable',
+    );
+    const { categoryId: _c, ...noCategory } = expenseBody(s);
+    const split = await create(s, {
+      ...noCategory,
+      amount: '10000',
+      splits: [
+        { categoryId: s.expense.id, amount: '6000' },
+        { categoryId: s.otherExpense.id, amount: '4000' },
+      ],
+    });
+    expect((await refundOf(s, split.id, refundBody()).expect(400)).body.code).toBe(
+      'split_not_refundable',
+    );
+  });
+
+  it('keeps a refunded expense’s amount, date, account and category until its refunds are reversed', async () => {
+    const s = await setup();
+    const expense = await create(s, expenseBody(s));
+    const refund = (await refundOf(s, expense.id, refundBody()).expect(201)).body;
+    const u = s.user;
+
+    const locked = await as(u)
+      .patch(`${base(u)}/transactions/${expense.id}`, { amount: '30000' })
+      .expect(409);
+    expect(locked.body.code).toBe('has_refunds');
+    await as(u)
+      .patch(`${base(u)}/transactions/${expense.id}`, { categoryId: s.otherExpense.id })
+      .expect(409);
+    const renamed = await as(u)
+      .patch(`${base(u)}/transactions/${expense.id}`, { description: 'Fish' })
+      .expect(200);
+    expect(renamed.body).toMatchObject({ id: expense.id, description: 'Fish' });
+
+    // A refund changes only its text; kinds never switch to or from refund.
+    const notEditable = await as(u)
+      .patch(`${base(u)}/transactions/${refund.id}`, { amount: '100' })
+      .expect(400);
+    expect(notEditable.body).toMatchObject({
+      code: 'refund_not_editable',
+      issues: [{ path: 'amount' }],
+    });
+    const tag = (
+      await as(u)
+        .get(`${base(u)}/tags`)
+        .expect(200)
+    ).body.tags[0];
+    const textEdit = await as(u)
+      .patch(`${base(u)}/transactions/${refund.id}`, {
+        description: 'Fish returned',
+        note: 'Smelled off',
+        tagIds: [tag.id],
+      })
+      .expect(200);
+    expect(textEdit.body).toMatchObject({
+      id: refund.id,
+      description: 'Fish returned',
+      note: 'Smelled off',
+      tagIds: [tag.id],
+      amount: '5000',
+    });
+    const toRefund = await as(u)
+      .patch(`${base(u)}/transactions/${expense.id}`, { kind: 'refund' })
+      .expect(400);
+    expect(toRefund.body.code).toBe('kind_change_not_allowed');
+
+    // Reverse the refund: the expense can change again.
+    await reverseOf(s, refund.id).expect(200);
+    const edited = await as(u)
+      .patch(`${base(u)}/transactions/${expense.id}`, { amount: '30000' })
+      .expect(200);
+    expect(edited.body).toMatchObject({ amount: '30000', refundedAmount: '0', refunds: [] });
+  });
+
+  it('reverses a transaction: balances restored, still listed as reversed, nothing more to do', async () => {
+    const s = await setup();
+    const expense = await create(s, expenseBody(s));
+    expect(await balanceOf(s, s.cash.id)).toBe('74950');
+    const key = randomUUID();
+    const reversed = (await reverseOf(s, expense.id, key).expect(200)).body;
+    expect(reversed).toMatchObject({ id: expense.id, status: 'reversed', amount: '25050' });
+    expect(await balanceOf(s, s.cash.id)).toBe('100000');
+    // A retry with the same key replays; it never reverses twice.
+    expect((await reverseOf(s, expense.id, key).expect(200)).body.id).toBe(expense.id);
+
+    const [reversal] = await h.database.db
+      .select({ date: journalEntries.entryDate, kind: journalEntries.kind })
+      .from(journalEntries)
+      .where(eq(journalEntries.reversesEntryId, expense.id));
+    expect(reversal).toEqual({ date: '2025-03-10', kind: 'reversal' });
+
+    const listed = (
+      await as(s.user)
+        .get(`${base(s.user)}/transactions`)
+        .expect(200)
+    ).body.transactions;
+    expect(listed).toEqual([expect.objectContaining({ id: expense.id, status: 'reversed' })]);
+    expect((await detail(s, expense.id)).status).toBe('reversed');
+
+    for (const res of [
+      await reverseOf(s, expense.id),
+      await as(s.user).patch(`${base(s.user)}/transactions/${expense.id}`, { description: 'x' }),
+      await refundOf(s, expense.id, refundBody()),
+    ]) {
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('transaction_reversed');
+    }
+
+    const [audit] = await h.database.db
+      .select({ metadata: auditEvents.metadata })
+      .from(auditEvents)
+      .where(
+        sql`${auditEvents.targetId} = ${expense.id} and ${auditEvents.action} = 'transaction.reversed'`,
+      );
+    expect(audit!.metadata).toEqual({ kind: 'expense' });
+  });
+
+  it('refuses to reverse an expense with refunds, and reverses edited versions and card payments', async () => {
+    const s = await setup();
+    const expense = await create(s, expenseBody(s));
+    const refund = (await refundOf(s, expense.id, refundBody()).expect(201)).body;
+    expect((await reverseOf(s, expense.id).expect(409)).body.code).toBe('has_refunds');
+    await reverseOf(s, refund.id).expect(200);
+    expect((await detail(s, expense.id)).refundedAmount).toBe('0');
+
+    // An edited transaction: the current version is reversed; replaced ones stay history.
+    const edited = (
+      await as(s.user)
+        .patch(`${base(s.user)}/transactions/${expense.id}`, { amount: '1000' })
+        .expect(200)
+    ).body;
+    expect((await reverseOf(s, expense.id).expect(409)).body.code).toBe('transaction_replaced');
+    await reverseOf(s, edited.id).expect(200);
+    await as(s.user)
+      .get(`${base(s.user)}/transactions/${expense.id}`)
+      .expect(404);
+    expect(await balanceOf(s, s.cash.id)).toBe('100000');
+
+    // A card purchase and its payment: reversing the payment means the card owes again.
+    await create(s, expenseBody(s, { accountId: s.card.id, amount: '20000' }));
+    const payment = await create(s, {
+      kind: 'card_payment',
+      amount: '20000',
+      date: '2025-03-11',
+      accountId: s.cash.id,
+      toAccountId: s.card.id,
+      description: 'Card bill',
+    });
+    await reverseOf(s, payment.id).expect(200);
+    // The accounts API shows a card's balance as what it owes.
+    expect(await balanceOf(s, s.card.id)).toBe('20000');
+  });
+
+  it('lets a viewer see refunds but not record refunds or reverse', async () => {
+    const s = await setup();
+    const tx = await create(s, expenseBody(s));
+    const viewer = await signIn(h);
+    const { rows } = await h.database.db.execute<{ id: string }>(
+      sql`select id from users where email = ${viewer.email}`,
+    );
+    await h.database.db
+      .insert(workspaceMembers)
+      .values({ workspaceId: s.user.workspaceId, userId: rows[0]!.id, role: 'viewer' });
+    const v = as(viewer);
+    await v.post(`${base(s.user)}/transactions/${tx.id}/refunds`, refundBody()).expect(403);
+    await v.post(`${base(s.user)}/transactions/${tx.id}/reverse`, {}).expect(403);
+    await v.get(`${base(s.user)}/transactions?kind=expense,refund`).expect(200);
+  });
+
+  it('never refunds or reverses another workspace’s transactions', async () => {
+    const a = await setup();
+    const b = await setup();
+    const tx = await create(a, expenseBody(a));
+    const asB = as(b.user);
+    await asB.post(`${base(a.user)}/transactions/${tx.id}/refunds`, refundBody()).expect(404);
+    await asB.post(`${base(a.user)}/transactions/${tx.id}/reverse`, {}).expect(404);
+    // Through B's own workspace, A's id looks like a missing one.
+    const refund = await asB
+      .post(`${base(b.user)}/transactions/${tx.id}/refunds`, refundBody())
+      .expect(404);
+    expect(refund.body.code).toBe('transaction_not_found');
+    await asB.post(`${base(b.user)}/transactions/${tx.id}/reverse`, {}).expect(404);
+    expect(await balanceOf(a, a.cash.id)).toBe('74950');
+    expect((await detail(a, tx.id)).status).toBe('posted');
+  });
+
+  it('requires an Idempotency-Key to refund or reverse', async () => {
+    const s = await setup();
+    const tx = await create(s, expenseBody(s));
+    await as(s.user)
+      .post(`${base(s.user)}/transactions/${tx.id}/refunds`, refundBody(), null)
+      .expect(400);
+    await as(s.user)
+      .post(`${base(s.user)}/transactions/${tx.id}/reverse`, {}, null)
+      .expect(400);
+  });
+});
