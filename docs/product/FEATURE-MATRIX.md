@@ -116,20 +116,22 @@
 
 ## Marketing site
 
-| Feature                           | Status                                                                                                                                                              |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Landing page (prototype sections) | Tested — Bangla default at `/`, English at `/en/`; light/dark, keyboard-accessible sample preview, layered hero, asymmetric stories, local fonts and reduced motion |
-| Public calculators (islands)      | Savings: Tested (en/bn, browser-only); tax and loan: Not started, shown as Coming Soon                                                                              |
-| Coming Soon section               | Tested — six grouped cards; links to the existing workspace feature catalog; no public notification collection                                                      |
-| FAQ                               | Tested — native details, localized answers matching current product availability                                                                                    |
-| Privacy policy and terms          | Not started                                                                                                                                                         |
-| SEO, metadata, sitemap            | In progress — localized metadata, canonical and language alternates, sitemap and robots; social image and launch-domain verification remain                         |
+| Feature                           | Status                                                                                                                                                                                                                 |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Landing page (prototype sections) | Tested — Bangla default at `/`, English at `/en/`; light/dark, keyboard-accessible sample preview, layered hero, asymmetric stories, local fonts and reduced motion                                                    |
+| Public calculators (islands)      | Implemented — savings, fixed-rate loan EMI, and manual ordinary-income tax estimate; en/bn, browser-only, local scenario download and print/PDF. Full gross-income tax preparation remains outside this public subset. |
+| Coming Soon section               | Tested — six grouped cards; links to the existing workspace feature catalog; no public notification collection                                                                                                         |
+| FAQ                               | Tested — native details, localized answers matching current product availability                                                                                                                                       |
+| Privacy policy and terms          | Review drafts — bilingual pages and footer links; visibly not effective, noindex, excluded from sitemap. Operator identity/contact, providers, retention and owner approval pending.                                   |
+| SEO, metadata, sitemap            | Implemented — localized Open Graph/Twitter images and alt text, canonical/language alternates, sitemap and host-aware robots. Launch-domain configuration must be confirmed before deployment.                         |
 
 The marketing page presents accounts as available, and transactions, budgets, goals, AI
-Connect, and tax/loan calculators as planned. Dashboard amounts are fictional sample data;
+Connect as planned. Dashboard amounts are fictional sample data;
 the preview does not call authenticated APIs. The landing implementation does not change
-the delivery status of any application feature. Privacy/terms, verified tax rules, public
-notification collection (Q-08), app font hosting, and final launch readiness remain separate work.
+the delivery status of any application feature. The public tax rules were checked against
+Finance Act 2026 Schedule 2; it estimates ordinary individual income only and uses separately
+verified rebate, surcharge and adjustable tax-paid amounts. Legal publication, public
+notification collection (Q-08), app font hosting, and deployment remain separate work.
 
 The sample account cards, dashboard Overview/Accounts lists and floating bKash card use
 the owner's supplied images through one shared renderer, with locally optimized images,

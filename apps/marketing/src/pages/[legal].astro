@@ -1,0 +1,9 @@
+---
+import LegalPage from '../components/LegalPage.astro';
+export function getStaticPaths() {
+  return ['privacy', 'terms'].map((legal) => ({ params: { legal } }));
+}
+const kind = Astro.params.legal as 'privacy' | 'terms';
+---
+
+<LegalPage kind={kind} locale="bn" />

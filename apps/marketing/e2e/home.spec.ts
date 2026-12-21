@@ -127,11 +127,11 @@ test('preview tabs support keyboard navigation and show sample accounts', async 
   await overview.focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Accounts' })).toBeFocused();
-  await expect(page.getByRole('tabpanel')).toContainText('৳1,90,800');
-  await expect(page.getByRole('tabpanel')).toContainText('bKash');
+  await expect(island.getByRole('tabpanel')).toContainText('৳1,90,800');
+  await expect(island.getByRole('tabpanel')).toContainText('bKash');
   await page.keyboard.press('End');
-  await expect(page.getByRole('tabpanel')).toContainText('Coming Soon');
-  await expect(page.getByRole('tabpanel')).toContainText('Emergency fund');
+  await expect(island.getByRole('tabpanel')).toContainText('Coming Soon');
+  await expect(island.getByRole('tabpanel')).toContainText('Emergency fund');
   await page.keyboard.press('Home');
   await expect(overview).toHaveAttribute('aria-selected', 'true');
 });
@@ -279,9 +279,11 @@ test('reduced motion keeps product content visible and disables entrance animati
   const island = page.locator('astro-island').filter({ has: overview });
   await island.scrollIntoViewIfNeeded();
   await expect(island).not.toHaveAttribute('ssr', /.*/);
-  await expect(page.getByRole('tabpanel')).toBeVisible();
+  await expect(island.getByRole('tabpanel')).toBeVisible();
   expect(
-    await page.getByRole('tabpanel').evaluate((element) => getComputedStyle(element).animationName),
+    await island
+      .getByRole('tabpanel')
+      .evaluate((element) => getComputedStyle(element).animationName),
   ).toBe('none');
   await page.locator('.accounts-story').scrollIntoViewIfNeeded();
   await expect(page.locator('.accounts-story h3')).toBeVisible();

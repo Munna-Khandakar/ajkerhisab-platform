@@ -1,6 +1,7 @@
 import { useId, useState, useSyncExternalStore, type SubmitEvent } from 'react';
 import { Button, Card, CardDescription, CardTitle } from '@ajkerhisab/ui';
 import { formatInteger, type Locale } from '@ajkerhisab/i18n';
+import { CalculatorActions } from './CalculatorActions';
 import {
   calculateSavingsPlan,
   type SavingsFormInput,
@@ -117,6 +118,7 @@ export function SavingsCalculator({ locale = 'en' }: { locale?: Locale }) {
                 </span>
               </p>
             )}
+            <CalculatorActions locale={locale} kind="savings" input={form} result={result} />
           </div>
         )}
         {result?.ok === false && (

@@ -34,6 +34,8 @@ describe('calculateSavingsPlan', () => {
     [{ target: '100', saved: '-5', months: '12' }, 'saved'],
     [{ target: '100', saved: '', months: '0' }, 'months'],
     [{ target: '100', saved: '', months: '1.5' }, 'months'],
+    [{ target: '100', saved: '', months: '1e2' }, 'months'],
+    [{ target: '100', saved: '', months: '0x10' }, 'months'],
   ])('reports the invalid field', (input, field) => {
     expect(calculateSavingsPlan(input)).toMatchObject({ ok: false, field });
   });

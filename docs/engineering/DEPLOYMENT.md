@@ -56,7 +56,7 @@ node infrastructure/docker/watch-paths.mjs --check  # CI: fails when this file i
 ```
 
 **Marketing:**
-`apps/marketing/**`, `packages/calculators/**`, `packages/config/**`, `packages/i18n/**`, `packages/money/**`, `packages/ui/**`, `infrastructure/docker/marketing.Dockerfile`, `infrastructure/docker/marketing.nginx.conf`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `.dockerignore`
+`apps/marketing/**`, `packages/calculators/**`, `packages/config/**`, `packages/contracts/**`, `packages/i18n/**`, `packages/money/**`, `packages/ui/**`, `infrastructure/docker/marketing.Dockerfile`, `infrastructure/docker/marketing.nginx.conf`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `.dockerignore`
 
 **Web:**
 `apps/web/**`, `packages/config/**`, `packages/contracts/**`, `packages/i18n/**`, `packages/money/**`, `packages/ui/**`, `infrastructure/docker/web.Dockerfile`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `.dockerignore`

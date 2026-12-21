@@ -112,7 +112,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @ajkerhisab/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @ajkerhisab/web exec playwright install --with-deps chromium firefox webkit
       - name: Migrations (and reference data)
         run: pnpm db:migrate
       - run: pnpm test:e2e

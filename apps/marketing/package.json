@@ -11,10 +11,12 @@
     "typecheck": "astro check",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "generate:social": "node scripts/generate-social-images.mjs"
   },
   "dependencies": {
     "@ajkerhisab/calculators": "workspace:*",
+    "@ajkerhisab/contracts": "workspace:*",
     "@ajkerhisab/i18n": "workspace:*",
     "@ajkerhisab/money": "workspace:*",
     "@ajkerhisab/ui": "workspace:*",

@@ -1,5 +1,41 @@
 # Progress
 
+## Marketing completion increment (2026-12-21)
+
+- Added locally generated Bangla/English 1200 × 630 sharing images and complete Open Graph /
+  Twitter metadata. Canonical and language alternates now support localized document paths;
+  generated robots.txt follows the configured site host. Draft legal pages stay out of sitemap.
+- Added bilingual Privacy and Terms review drafts with footer links, explicit not-effective
+  labels and noindex metadata. Business identity/contact, providers, retention and owner
+  approval remain pending; no operational policy was invented.
+- Added keyboard-accessible tabs for public savings, fixed-rate loan EMI and manual ordinary
+  income-tax estimates. All accept Bangla/English digits, validate normalized shared contracts,
+  clear stale results, avoid native form submission before hydration and keep inputs in memory.
+  Printing/PDF and explicit local JSON download create user-requested copies only.
+- Added pure bigint loan amortization with an adjusted final payment and reconciled schedule
+  totals. Added versioned Finance Act 2026 tax rules after visual inspection of the official
+  gazette, with supported-year/category validation, minimums, band breakdown and user-verified
+  rebate/surcharge/paid credits. Full gross-income tax preparation remains outside this subset.
+- Expanded marketing Playwright coverage to desktop Chromium/Firefox/WebKit and mobile
+  Chromium/WebKit; CI installs all three engines. Updated deployment watch paths for the
+  shared contracts dependency. Fixed light-theme AI caption contrast and explicit result text
+  colours, and refined checkbox sizing for the new tax form.
+
+### Verification
+
+Repository lint and typecheck: 15 tasks each passed. Unit coverage: 210 tests, including 45
+shared calculator tests, 29 contracts tests and 36 marketing tests. Repository build: 9 tasks
+passed. Full marketing browser suite: 107 passed, 3 desktop skips of the mobile-menu check.
+Final targeted browser/accessibility checks are recorded in [the launch review](MARKETING-LAUNCH.md).
+
+Local cold mobile Chromium measurements (390px, 4× CPU slowdown, 150ms latency, 4Mbps,
+reduced motion): Bangla LCP 1.38s, English LCP 0.96s; CLS 0 for both. These are local samples,
+not production field metrics. No DB/authenticated endpoint changes; integration suites were
+not rerun. Nothing deployed. Legal publication and deployment approval remain separate.
+
+See [MARKETING-LAUNCH.md](MARKETING-LAUNCH.md) for calculation assumptions, official tax
+sources, legal decisions and reproducible verification commands.
+
 ## Phase 0: Discovery and planning ✅ (2026-12-20)
 
 - Inspected both prototypes (moved unchanged to `design/prototypes/{dashboard,marketing}`).

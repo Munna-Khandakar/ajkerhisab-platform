@@ -1,0 +1,71 @@
+---
+import { Brand, ThemeToggle } from '@ajkerhisab/ui';
+import Base from '../layouts/Base.astro';
+import { legalContent } from '../lib/legal-content';
+
+interface Props {
+  locale: 'en' | 'bn';
+  kind: 'privacy' | 'terms';
+}
+const { locale, kind } = Astro.props;
+const l = (en: string, bn: string) => (locale === 'bn' ? bn : en);
+const content = legalContent(kind, locale);
+const home = locale === 'en' ? '/en/' : '/';
+---
+
+<Base
+  title={`${content.title} — ${l('Review draft', 'পর্যালোচনার খসড়া')} | AjkerHisab`}
+  description={l(
+    'Review draft. Operator details and policy approval are pending.',
+    'পর্যালোচনার খসড়া। পরিচালকের তথ্য ও নীতির অনুমোদন বাকি।',
+  )}
+  lang={locale}
+  pagePath={`/${kind}/`}
+  noindex
+>
+  <a href="#legal-content" class="skip-link">
+    {l('Skip to content', 'মূল বিষয়ে যান')}
+  </a>
+  <header class="landing-container legal-header">
+    <a href={home} aria-label={l('AjkerHisab home', 'আজকের হিসাব হোম')}>
+      <Brand />
+    </a>
+    <div class="legal-actions">
+      <a href={locale === 'en' ? `/${kind}/` : `/en/${kind}/`} lang={locale === 'en' ? 'bn' : 'en'}>
+        {locale === 'en' ? 'বাংলা' : 'English'}
+      </a>
+      <ThemeToggle client:load label={l('Toggle theme', 'থিম বদলান')} />
+    </div>
+  </header>
+  <main id="legal-content" class="landing-container legal-content">
+    <aside class="legal-draft" aria-label={l('Draft status', 'খসড়ার অবস্থা')}>
+      <strong>{l('REVIEW DRAFT · NOT YET EFFECTIVE', 'পর্যালোচনার খসড়া · এখনো কার্যকর নয়')}</strong>
+      <p>
+        {l(
+          'Owner review is required. Business identity, public contact, providers and retention periods remain unconfirmed. This page is excluded from search indexing and the sitemap.',
+          'মালিকের পর্যালোচনা প্রয়োজন। ব্যবসার পরিচয়, যোগাযোগ, সেবাদাতা ও তথ্য সংরক্ষণের সময় এখনো নিশ্চিত নয়। এই পেজ সার্চ ইনডেক্স ও সাইটম্যাপ থেকে বাদ রাখা হয়েছে।',
+        )}
+      </p>
+    </aside>
+    <p class="eyebrow">AjkerHisab</p>
+    <h1>{content.title}</h1>
+    <p class="legal-intro">
+      {l(
+        'Prepared from the current product behavior. No effective date has been set.',
+        'বর্তমান পণ্যের কার্যক্রম অনুযায়ী তৈরি। কার্যকর হওয়ার তারিখ এখনো নির্ধারিত হয়নি।',
+      )}
+    </p>
+    {content.sections.map(([title, text]) => (
+      <section>
+        <h2>{title}</h2>
+        <p>{text}</p>
+      </section>
+    ))}
+    <nav class="legal-actions" aria-label={l('Related pages', 'সংশ্লিষ্ট পেজ')}>
+      <a href={home}>{l('Back to home', 'হোমে ফিরুন')} ↗</a>
+      <a href={`${locale === 'en' ? '/en' : ''}/${kind === 'privacy' ? 'terms' : 'privacy'}/`}>
+        {kind === 'privacy' ? l('Terms draft', 'শর্তের খসড়া') : l('Privacy draft', 'গোপনীয়তার খসড়া')}
+      </a>
+    </nav>
+  </main>
+</Base>

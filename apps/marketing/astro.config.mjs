@@ -14,7 +14,7 @@ export default defineConfig({
   redirects: { '/bn/': '/' },
   integrations: [
     react(),
-    sitemap({ filter: (page) => new URL(page).pathname.replace(/\/$/, '') !== '/bn' }),
+    sitemap({ filter: (page) => !/\/(?:bn|privacy|terms)\/?$/.test(new URL(page).pathname) }),
   ],
   server: { port: Number(process.env.MARKETING_PORT ?? 3000), host: 'localhost' },
   vite: {

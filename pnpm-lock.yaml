@@ -327,6 +327,9 @@ importers:
       '@ajkerhisab/calculators':
         specifier: workspace:*
         version: link:../../packages/calculators
+      '@ajkerhisab/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@ajkerhisab/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

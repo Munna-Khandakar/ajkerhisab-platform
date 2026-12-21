@@ -5,7 +5,7 @@ import Base from '../layouts/Base.astro';
 import Icon from './Icon.astro';
 import FeatureStories from './FeatureStories.astro';
 import { ProductPreview } from './ProductPreview';
-import { SavingsCalculator } from './SavingsCalculator';
+import { PublicCalculators } from './PublicCalculators';
 import { getAccountIconImages } from '../lib/account-icons';
 
 interface Props {
@@ -60,8 +60,8 @@ const faqs = [
   [
     l('What can I use today?', 'এখন কোন সুবিধা ব্যবহার করতে পারব?'),
     l(
-      'Create a personal workspace, organize cash, bank and mobile wallet accounts, record opening balances, and use the public savings calculator. Transactions, budgets, goals and reports are coming later.',
-      'ব্যক্তিগত ওয়ার্কস্পেস তৈরি করুন, নগদ, ব্যাংক ও মোবাইল ওয়ালেট অ্যাকাউন্ট সাজান, প্রারম্ভিক ব্যালেন্স লিখুন এবং সঞ্চয় ক্যালকুলেটর ব্যবহার করুন। লেনদেন, বাজেট, লক্ষ্য ও রিপোর্ট পরে আসবে।',
+      'Create a personal workspace, organize cash, bank and mobile wallet accounts, record opening balances, and try public savings, loan EMI and income tax estimates. Transactions, budgets, goals and reports are coming later.',
+      'ব্যক্তিগত ওয়ার্কস্পেস তৈরি করুন, নগদ, ব্যাংক ও মোবাইল ওয়ালেট অ্যাকাউন্ট সাজান, প্রারম্ভিক ব্যালেন্স লিখুন এবং পাবলিক সঞ্চয়, ঋণের EMI ও আয়করের আনুমানিক হিসাব ব্যবহার করুন। লেনদেন, বাজেট, লক্ষ্য ও রিপোর্ট পরে আসবে।',
     ),
   ],
   [
@@ -75,7 +75,7 @@ const faqs = [
     ),
   ],
   [
-    l('Do I need an account for the savings calculator?', 'সঞ্চয় ক্যালকুলেটরের জন্য অ্যাকাউন্ট লাগবে?'),
+    l('Do I need an account for the calculators?', 'ক্যালকুলেটরের জন্য অ্যাকাউন্ট লাগবে?'),
     l(
       'No. It works on this page without signing in. The amounts you enter stay in your browser and are not saved to a workspace.',
       'না। সাইন ইন ছাড়াই এই পাতায় হিসাব করা যায়। আপনার লেখা পরিমাণ ব্রাউজারেই থাকে, কোনো ওয়ার্কস্পেসে সংরক্ষণ করা হয় না।',
@@ -84,8 +84,8 @@ const faqs = [
   [
     l('Can I use Bangla and Bangla numbers?', 'বাংলা ভাষা ও বাংলা সংখ্যা ব্যবহার করা যাবে?'),
     l(
-      'Yes. Switch between English and Bangla at the top of the page. The savings calculator accepts both English and Bangla digits.',
-      'হ্যাঁ। পাতার ওপর থেকে বাংলা ও ইংরেজি বদলাতে পারবেন। সঞ্চয় ক্যালকুলেটরে বাংলা ও ইংরেজি দুই ধরনের সংখ্যাই লেখা যায়।',
+      'Yes. Switch between English and Bangla at the top of the page. All three calculators accept both English and Bangla digits.',
+      'হ্যাঁ। পাতার ওপর থেকে বাংলা ও ইংরেজি বদলাতে পারবেন। তিনটি ক্যালকুলেটরেই বাংলা ও ইংরেজি দুই ধরনের সংখ্যাই লেখা যায়।',
     ),
   ],
   [
@@ -112,8 +112,8 @@ const faqs = [
     'আজকের হিসাব — সব টাকার হিসাব, এক জায়গায়।',
   )}
   description={l(
-    'Bring cash, bank and mobile wallet accounts together. Personal finance for Bangladesh, in Bangla and English, with a free savings calculator.',
-    'নগদ, ব্যাংক ও মোবাইল ওয়ালেটের হিসাব এক জায়গায়। বাংলাদেশের জন্য ব্যক্তিগত অর্থ ব্যবস্থাপনা, বাংলা ও ইংরেজিতে। সঞ্চয় ক্যালকুলেটর ব্যবহার করুন বিনামূল্যে।',
+    'Bring cash, bank and mobile wallet accounts together. Personal finance for Bangladesh, in Bangla and English, with free savings, loan EMI and income tax estimates.',
+    'নগদ, ব্যাংক ও মোবাইল ওয়ালেটের হিসাব এক জায়গায়। বাংলাদেশের জন্য ব্যক্তিগত অর্থ ব্যবস্থাপনা, বাংলা ও ইংরেজিতে। সঞ্চয়, ঋণের EMI ও আয়করের আনুমানিক হিসাব করুন বিনামূল্যে।',
   )}
 >
   <a class="skip-link" href="#main">
@@ -223,8 +223,8 @@ const faqs = [
         <noscript>
           <p class="hero-caption">
             {l(
-              'Enable JavaScript to switch preview views and use the savings calculator. You can still browse this page and open your workspace.',
-              'নমুনার দৃশ্য বদলাতে ও সঞ্চয় ক্যালকুলেটর ব্যবহার করতে JavaScript চালু করুন। পাতার লেখা পড়তে ও ওয়ার্কস্পেস খুলতে এটি দরকার নেই।',
+              'Enable JavaScript to switch preview views and use the calculators. You can still browse this page and open your workspace.',
+              'নমুনার দৃশ্য বদলাতে ও ক্যালকুলেটর ব্যবহার করতে JavaScript চালু করুন। পাতার লেখা পড়তে ও ওয়ার্কস্পেস খুলতে এটি দরকার নেই।',
             )}
           </p>
         </noscript>
@@ -331,8 +331,8 @@ const faqs = [
           </div>
           <p>
             {l(
-              'An emergency fund, a new laptop, or something just for you. Find a monthly amount you can work toward. No account needed.',
-              'জরুরি তহবিল, নতুন ল্যাপটপ অথবা নিজের জন্য কিছু। প্রতি মাসে কতটা জমাবেন, হিসাব করুন। কোনো অ্যাকাউন্ট লাগবে না।',
+              'Plan your savings, explore loan payments, or estimate income tax. Clear assumptions, useful breakdowns. No account needed.',
+              'সঞ্চয় পরিকল্পনা, ঋণের কিস্তি অথবা আয়করের আনুমানিক হিসাব। স্পষ্ট শর্ত ও বিস্তারিত ফলাফল। কোনো অ্যাকাউন্ট লাগবে না।',
             )}
           </p>
         </div>
@@ -341,11 +341,11 @@ const faqs = [
             <span class="feature-icon">
               <Icon name="target" />
             </span>
-            <h3>{l('Small steps add up.', 'অল্প অল্প করেই বড় সঞ্চয়।')}</h3>
+            <h3>{l('A little clarity before you decide.', 'সিদ্ধান্তের আগে হিসাবটা বুঝে নিন।')}</h3>
             <p>
               {l(
-                'Set a target. Add what you’ve already saved. Choose your timeline. We’ll do the arithmetic.',
-                'লক্ষ্য ঠিক করুন। ইতিমধ্যে কতটা জমেছে লিখুন। সময় বেছে নিন। হিসাবটা ক্যালকুলেটর করবে।',
+                'Choose a tool and enter your numbers. Check the assumptions, then print or download your estimate for later.',
+                'টুল বেছে নিয়ে আপনার তথ্য লিখুন। শর্তগুলো যাচাই করুন, তারপর আনুমানিক হিসাব প্রিন্ট বা ডাউনলোড করে রাখুন।',
               )}
             </p>
             <ul class="check-list">
@@ -363,12 +363,12 @@ const faqs = [
               </li>
             </ul>
             <div class="planned-tools">
-              <span>{l('More tools on the way', 'আরও টুল আসছে')}</span>
-              <b>{l('Income tax · Loan EMI', 'আয়কর · ঋণ EMI')}</b>
-              <small>{soon}</small>
+              <span>{l('Three tools, ready to try', 'তিনটি টুল, এখনই ব্যবহার করুন')}</span>
+              <b>{l('Savings · Loan EMI · Income tax', 'সঞ্চয় · ঋণ EMI · আয়কর')}</b>
+              <small>{l('Free to use · no sign-in', 'বিনামূল্যে ব্যবহার · সাইন ইন ছাড়াই')}</small>
             </div>
           </div>
-          <SavingsCalculator client:visible locale={locale} />
+          <PublicCalculators client:visible locale={locale} />
         </div>
       </div>
     </section>
@@ -458,8 +458,8 @@ const faqs = [
             <h3>{l('Private calculations', 'ব্রাউজারেই হিসাব')}</h3>
             <p>
               {l(
-                'The savings calculator runs in your browser. The amounts you enter stay there and are not saved to your workspace.',
-                'সঞ্চয় ক্যালকুলেটর ব্রাউজারেই চলে। আপনার লেখা পরিমাণ সেখানেই থাকে, ওয়ার্কস্পেসে সংরক্ষণ করা হয় না।',
+                'Public calculators run in your browser. Your inputs are not sent to our server or saved between visits. You can explicitly print or download a copy.',
+                'পাবলিক ক্যালকুলেটর ব্রাউজারেই চলে। আপনার তথ্য সার্ভারে পাঠানো বা পরবর্তী ভিজিটের জন্য রাখা হয় না। চাইলে নিজে প্রিন্ট বা ডাউনলোড করতে পারেন।',
               )}
             </p>
           </article>
@@ -588,7 +588,7 @@ const faqs = [
       </nav>
       <nav aria-label={l('Tools links', 'টুলের লিংক')}>
         <h3>{l('Tools', 'টুলস')}</h3>
-        <a href="#calculators">{l('Savings calculator', 'সঞ্চয় ক্যালকুলেটর')}</a>
+        <a href="#calculators">{l('Public calculators', 'পাবলিক ক্যালকুলেটর')}</a>
         <a href="#product-preview">{l('Product preview', 'পণ্যের নমুনা')}</a>
         <a href={app('/accounts')}>{l('Your accounts', 'আপনার অ্যাকাউন্ট')}</a>
       </nav>
@@ -596,7 +596,12 @@ const faqs = [
         <h3>{l('Good to know', 'জেনে রাখুন')}</h3>
         <a href="#faq">{l('Questions & answers', 'প্রশ্ন ও উত্তর')}</a>
         <a href="#trust">{l('Data & control', 'তথ্য ও নিয়ন্ত্রণ')}</a>
-        <a href={app()}>{l('Open your workspace', 'ওয়ার্কস্পেস খুলুন')}</a>
+        <a href={`${locale === 'en' ? '/en' : ''}/privacy/`}>
+          {l('Privacy · draft', 'গোপনীয়তা · খসড়া')}
+        </a>
+        <a href={`${locale === 'en' ? '/en' : ''}/terms/`}>
+          {l('Terms · draft', 'ব্যবহারের শর্ত · খসড়া')}
+        </a>
       </nav>
     </div>
     <div class="landing-container footer-base">

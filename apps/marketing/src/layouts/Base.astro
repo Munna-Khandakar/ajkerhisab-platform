@@ -7,11 +7,19 @@ interface Props {
   title: string;
   description: string;
   lang?: 'en' | 'bn';
+  /** Localized page path without the language prefix, e.g. /privacy/. */
+  pagePath?: string;
+  noindex?: boolean;
 }
-const { title, description, lang = 'bn' } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site);
-const englishUrl = new URL('/en/', Astro.site);
-const banglaUrl = new URL('/', Astro.site);
+const { title, description, lang = 'bn', pagePath = '/', noindex = false } = Astro.props;
+const englishUrl = new URL(`/en${pagePath}`, Astro.site);
+const banglaUrl = new URL(pagePath, Astro.site);
+const canonical = lang === 'en' ? englishUrl : banglaUrl;
+const shareImage = new URL(`/social/og-${lang}.png`, Astro.site);
+const shareAlt =
+  lang === 'bn'
+    ? 'আজকের হিসাব — সব টাকার হিসাব, এক জায়গায়।'
+    : 'AjkerHisab — All your money. One clear picture.';
 ---
 
 <!doctype html>
@@ -21,6 +29,7 @@ const banglaUrl = new URL('/', Astro.site);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="canonical" href={canonical} />
     <link rel="alternate" hreflang="en" href={englishUrl} />
     <link rel="alternate" hreflang="bn" href={banglaUrl} />
@@ -53,9 +62,20 @@ const banglaUrl = new URL('/', Astro.site);
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AjkerHisab" />
     <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={shareImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:alt" content={shareAlt} />
     <meta property="og:locale" content={lang === 'bn' ? 'bn_BD' : 'en_BD'} />
     <meta property="og:locale:alternate" content={lang === 'bn' ? 'en_BD' : 'bn_BD'} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={shareImage} />
+    <meta name="twitter:image:alt" content={shareAlt} />
     <script is:inline set:html={themeInitScript} />
   </head>
   <body class="antialiased">

@@ -3,6 +3,238 @@
 
 @source '../../../../packages/ui/src';
 
+.legal-header,
+.legal-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  justify-content: space-between;
+}
+.legal-header {
+  padding-block: 2rem;
+}
+.legal-content {
+  max-width: 52rem;
+  padding-block: 2rem 6rem;
+}
+.legal-content h1 {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1.35;
+  margin-block: 1rem;
+}
+.legal-content section {
+  margin-block: 2.5rem;
+}
+.legal-content h2 {
+  font-size: 1.25rem;
+  font-weight: 750;
+  margin-block-end: 0.75rem;
+}
+.legal-content p {
+  color: var(--ah-muted);
+  line-height: 1.85;
+}
+.legal-draft {
+  padding: 1.5rem;
+  border: 1px solid var(--ah-warning);
+  border-radius: var(--ah-radius-lg);
+  margin-block-end: 3rem;
+}
+.legal-draft strong {
+  color: var(--ah-warning);
+  font-size: 0.85rem;
+}
+.legal-draft p {
+  margin-block-start: 0.75rem;
+}
+.legal-actions a {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+.calculator-summary {
+  margin-block-start: 1.5rem;
+  display: grid;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+.calculator-summary > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.calculator-summary dd {
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.calculator-tools {
+  min-width: 0;
+}
+.calculator-tabs {
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.4rem;
+  margin-block-end: 1rem;
+  border-radius: var(--ah-radius-md);
+  border: 1px solid var(--ah-line);
+  background: var(--ah-neutral-soft);
+}
+.calculator-tabs button {
+  flex: 1;
+  min-width: 0;
+  padding: 0.8rem 0.35rem;
+  border-radius: var(--ah-radius-sm);
+  font-size: 0.85rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+.calculator-tabs button[aria-selected='true'] {
+  background: var(--ah-button);
+  color: var(--ah-button-fg);
+}
+.tax-form {
+  display: grid;
+  gap: 1rem;
+}
+.tax-help {
+  font-size: 0.75rem;
+  line-height: 1.7;
+  color: var(--ah-muted);
+}
+.calculator-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.8rem;
+  line-height: 1.65;
+}
+.calculator-check input {
+  margin-block-start: 0.3rem;
+  flex-shrink: 0;
+  accent-color: var(--ah-emerald);
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.tax-adjustments,
+.tax-breakdown {
+  font-size: 0.85rem;
+  padding-block: 0.8rem;
+  border-block: 1px solid var(--ah-line);
+}
+.tax-adjustments summary,
+.tax-breakdown summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.tax-adjustments > div,
+.tax-breakdown > div {
+  margin-block-start: 1rem;
+}
+.tax-source {
+  font-size: 0.7rem;
+  line-height: 1.8;
+  color: var(--ah-muted);
+  overflow-wrap: anywhere;
+}
+.tax-source a,
+.calculator-actions button {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+.tax-table-scroll {
+  overflow-x: auto;
+}
+.tax-breakdown table {
+  width: 100%;
+  text-align: start;
+  border-collapse: collapse;
+  font-size: 0.7rem;
+}
+.tax-breakdown th,
+.tax-breakdown td {
+  padding: 0.6rem 0.3rem;
+  border-bottom: 1px solid var(--ah-line);
+  text-align: start;
+  white-space: nowrap;
+}
+.tax-breakdown caption {
+  text-align: start;
+  padding-block-end: 0.5rem;
+  font-weight: 700;
+}
+.calculator-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin-block-start: 1.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.calculator-actions button {
+  cursor: pointer;
+}
+@media print {
+  html[data-theme] {
+    color-scheme: light;
+    --ah-canvas: Canvas;
+    --ah-ink: CanvasText;
+    --ah-muted: CanvasText;
+    --ah-button: Canvas;
+    --ah-button-fg: CanvasText;
+    --ah-control-bg: Canvas;
+    --ah-neutral-soft: Canvas;
+    --ah-glass: Canvas;
+    --ah-glass-strong: Canvas;
+  }
+  body:has(.calculator-tools) header,
+  body:has(.calculator-tools) footer,
+  body:has(.calculator-tools) main > section:not(#calculators),
+  #calculators .section-intro,
+  #calculators .calculator-context,
+  .calculator-tabs,
+  .calculator-actions,
+  .skip-link,
+  astro-dev-toolbar {
+    display: none !important;
+  }
+  #calculators {
+    padding: 0;
+    margin: 0;
+  }
+  #calculators .landing-container {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+  }
+  #calculators .calculator-layout {
+    display: block;
+  }
+  #calculators .savings-card {
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 1rem;
+  }
+  #calculators details > * {
+    display: block;
+  }
+  #calculators details::details-content {
+    content-visibility: visible;
+    height: auto;
+  }
+  #calculators input:not([type='checkbox']),
+  #calculators select {
+    appearance: none;
+    opacity: 1;
+  }
+  #calculators button[type='submit'] {
+    display: none;
+  }
+  #calculators .savings-result-panel {
+    min-height: 0;
+  }
+}
+
 /* Product-led marketing surfaces. All colors come from the shared UI palette. */
 :root {
   --ah-font-sans:
@@ -1416,7 +1648,7 @@ svg {
   font-size: 11px;
   gap: 7px;
 }
-.savings-card input {
+.savings-card input:not([type='checkbox']) {
   min-width: 0;
   min-height: 48px;
   font-size: 16px;
@@ -1456,14 +1688,22 @@ svg {
   color: var(--ah-button-fg);
   border-color: transparent;
 }
+.savings-result-panel.has-result
+  :is(p, strong, span, dl, dt, dd, table, caption, th, td, summary, button) {
+  color: var(--ah-button-fg);
+}
+.savings-result-panel .tax-help {
+  color: inherit;
+}
 .savings-result-label {
   display: block;
   font-size: 9px;
   letter-spacing: 1.3px;
   opacity: 0.8;
 }
-.savings-result-panel [data-testid='savings-result'] {
+.savings-result-panel > div {
   min-width: 0;
+  width: 100%;
 }
 .savings-result-panel [data-testid='savings-result'] p {
   margin: 8px 0 0;
@@ -1559,7 +1799,7 @@ svg {
   font-size: 11px;
 }
 .ai-example > p {
-  color: var(--ah-muted);
+  color: var(--ah-nav-ink);
   font-size: 12px;
   line-height: 1.9;
   margin-block: 18px;
@@ -1573,7 +1813,7 @@ svg {
 }
 .ai-example > small {
   font-size: 9px;
-  color: var(--ah-muted);
+  color: var(--ah-nav-ink);
 }
 
 /* Supporting content has a quieter visual rhythm. */
