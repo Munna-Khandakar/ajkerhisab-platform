@@ -36,6 +36,21 @@ pnpm dev
 Open http://localhost:3001 and use **Continue with email**. The sign-in link is delivered to
 **Mailpit** at http://localhost:8025, never to a real inbox. New accounts go through onboarding.
 
+### Seeded people
+
+`pnpm db:seed` (or answering yes in `pnpm dev:setup`) adds two synthetic users. Sign in as
+either with **Continue with email**; the link arrives in Mailpit.
+
+| Email                   | Scenario                                                                                                                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new.user@example.test` | Onboarded in Bangla, default categories and tags, no accounts: the empty states                                                                                                                |
+| `salaried@example.test` | English. Six accounts (cash, bank, bKash, Nagad, credit card, DPS savings) and six months of history up to today: salary, rent, bills, transfers, card payments, a split, a refund, a reversal |
+
+The data is synthetic and the same on every run, dated relative to today. Seeding goes through
+the API's own services (`apps/api/src/dev/scenarios.ts`), so every ledger rule applies. A
+scenario whose email already exists is left alone; `pnpm dev:reset` starts from scratch. The
+seed refuses `NODE_ENV=production` and any database that isn't on this machine.
+
 **Google sign-in** appears only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set in
 `apps/api/.env`. Create an OAuth client (type "Web application") in Google Cloud and add the
 redirect URI `http://localhost:3001/api/auth/callback/google`. Use a development OAuth client,
@@ -76,7 +91,7 @@ community image's availability is uncertain (Q-11).
 | `pnpm dev:reset`                             | **Destructive:** deletes local Docker volumes after you type `reset`, then reruns setup                                                                                                          |
 | `pnpm db:generate`                           | Generate a SQL migration from the Drizzle schema (`--name <slug>`)                                                                                                                               |
 | `pnpm db:migrate`                            | Apply migrations to `DATABASE_URL` (`packages/db/.env`)                                                                                                                                          |
-| `pnpm db:seed`                               | Development seed (refuses to run with `NODE_ENV=production`). Reference data is also applied by `db:migrate`.                                                                                    |
+| `pnpm db:seed`                               | Reference data, then the seeded people (see _Seeded people_). Builds the API first; refuses `NODE_ENV=production` and non-local databases.                                                       |
 | `pnpm db:studio`                             | Drizzle Studio                                                                                                                                                                                   |
 | `pnpm build` / `lint` / `typecheck` / `test` | Turborepo tasks across the workspace (cached)                                                                                                                                                    |
 | `pnpm test:integration`                      | PostgreSQL-backed tests (needs `dev:infra`)                                                                                                                                                      |

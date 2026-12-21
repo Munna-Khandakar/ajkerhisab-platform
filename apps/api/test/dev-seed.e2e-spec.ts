@@ -1,0 +1,101 @@
+import { randomUUID } from 'node:crypto';
+import { eq, sql, users, workspaceMembers } from '@ajkerhisab/db';
+import { seedScenarios } from '../src/dev/scenarios.js';
+import { boot, ORIGIN, shutdown, signIn, type Harness } from './helpers.js';
+
+/** Development scenarios (P3-16): created through the app's services, usable, consistent. */
+let h: Harness;
+
+beforeAll(async () => {
+  h = await boot();
+});
+
+afterAll(async () => {
+  await shutdown(h);
+});
+
+const get = (cookie: string, path: string) =>
+  h.http.get(path).set('Cookie', cookie).set('Origin', ORIGIN).expect(200);
+
+async function workspaceOf(email: string) {
+  const [row] = await h.database.db
+    .select({ id: workspaceMembers.workspaceId })
+    .from(workspaceMembers)
+    .innerJoin(users, eq(users.id, workspaceMembers.userId))
+    .where(eq(users.email, email));
+  return row!.id;
+}
+
+describe('development scenarios', () => {
+  it('seeds a new user and a salaried employee once, both able to sign in', async () => {
+    const tag = randomUUID().slice(0, 8);
+    const results = await seedScenarios(h.app, { tag });
+    expect(results.map((r) => [r.key, r.status])).toEqual([
+      ['new-user', 'created'],
+      ['salaried-employee', 'created'],
+    ]);
+    const [fresh, salaried] = results as [(typeof results)[0], (typeof results)[0]];
+    expect(salaried.email).toBe(`salaried+${tag}@example.test`);
+    // Five full months plus the current one so far.
+    expect(salaried.transactions).toBeGreaterThan(120);
+
+    // The new user: onboarded in Bangla, default categories, nothing else.
+    const n = await signIn(h, fresh.email);
+    const nws = await workspaceOf(fresh.email);
+    expect((await get(n.cookie, '/v1/me')).body.user).toMatchObject({ locale: 'bn' });
+    expect((await get(n.cookie, `/v1/workspaces/${nws}/accounts`)).body.accounts).toEqual([]);
+    expect(
+      (await get(n.cookie, `/v1/workspaces/${nws}/categories`)).body.categories.length,
+    ).toBeGreaterThan(10);
+
+    // The salaried employee: six accounts with sensible balances and every kind of record.
+    const s = await signIn(h, salaried.email);
+    const ws = await workspaceOf(salaried.email);
+    const accounts = (await get(s.cookie, `/v1/workspaces/${ws}/accounts`)).body;
+    expect(accounts.accounts).toHaveLength(6);
+    for (const a of accounts.accounts as { type: string; balance: string }[]) {
+      // Cash, bank, wallets and savings never go below zero; the card is paid each month.
+      expect(BigInt(a.balance)).toBeGreaterThanOrEqual(0n);
+    }
+    expect(BigInt(accounts.summary.liquid)).toBeGreaterThan(0n);
+
+    const list = (await get(s.cookie, `/v1/workspaces/${ws}/transactions?limit=100`)).body;
+    const all: { kind: string; status: string; splits: unknown[]; tagIds: string[] }[] = [
+      ...list.transactions,
+    ];
+    let cursor = list.nextCursor as string | null;
+    while (cursor) {
+      const page = (
+        await get(s.cookie, `/v1/workspaces/${ws}/transactions?limit=100&cursor=${cursor}`)
+      ).body;
+      all.push(...page.transactions);
+      cursor = page.nextCursor;
+    }
+    expect(all).toHaveLength(salaried.transactions);
+    const kinds = new Set(all.map((t) => t.kind));
+    for (const kind of ['income', 'expense', 'transfer', 'card_payment', 'refund']) {
+      expect(kinds).toContain(kind);
+    }
+    expect(all.some((t) => t.status === 'reversed')).toBe(true);
+    expect(all.some((t) => t.splits.length > 1)).toBe(true);
+    expect(all.some((t) => t.tagIds.length > 0)).toBe(true);
+
+    // The journal balances and the dashboard summary answers for the current month.
+    const { rows } = await h.database.db.execute<{ total: string }>(
+      sql`select coalesce(sum(amount), 0)::text as total from journal_lines
+           where workspace_id = ${ws}::uuid`,
+    );
+    expect(rows[0]!.total).toBe('0');
+    const summary = (await get(s.cookie, `/v1/workspaces/${ws}/summary`)).body;
+    expect(summary.balances.liquid).toBe(accounts.summary.liquid);
+
+    // A second run leaves both alone.
+    const again = await seedScenarios(h.app, { tag });
+    expect(again.map((r) => r.status)).toEqual(['exists', 'exists']);
+    const count = await h.database.db.execute<{ n: string }>(
+      sql`select count(*)::text as n from journal_entries
+           where workspace_id = ${ws}::uuid and kind <> 'reversal' and kind <> 'opening_balance'`,
+    );
+    expect(Number(count.rows[0]!.n)).toBe(salaried.transactions);
+  }, 120_000);
+});

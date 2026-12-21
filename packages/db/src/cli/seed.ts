@@ -1,6 +1,6 @@
 import { createDatabase } from '../client.js';
 import { loadDbEnv, requireDatabaseUrl } from '../env.js';
-import { developmentScenarios, seedReferenceData } from '../seed/index.js';
+import { seedReferenceData } from '../seed/index.js';
 
 loadDbEnv();
 if (process.env.NODE_ENV === 'production') {
@@ -11,9 +11,6 @@ const { db, close } = createDatabase({ connectionString: requireDatabaseUrl(), m
 try {
   const result = await seedReferenceData(db);
   console.warn(`✔ Reference data: ${result.features} feature catalog entries`);
-  for (const s of developmentScenarios) {
-    console.warn(`… Scenario "${s.key}" (${s.description}) arrives in Phase ${s.phase}`);
-  }
 } finally {
   await close();
 }

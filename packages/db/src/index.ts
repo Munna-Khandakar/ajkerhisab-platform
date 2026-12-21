@@ -1,7 +1,7 @@
 export * from './client.js';
 export * from './schema/index.js';
 export { runMigrations } from './migrate.js';
-export { seedReferenceData, developmentScenarios, featureCatalogSeed } from './seed/index.js';
+export { seedReferenceData, featureCatalogSeed } from './seed/index.js';
 export {
   sql,
   eq,
