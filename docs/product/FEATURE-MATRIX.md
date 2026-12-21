@@ -71,9 +71,9 @@
 |                | Search and filters                                            | Not started                                                    |
 |                | CSV export                                                    | Not started                                                    |
 |                | CSV import (preview, duplicates)                              | Not started                                                    |
-| Organization   | Categories and subcategories                                  | Not started                                                    |
-|                | Payees                                                        | Not started                                                    |
-|                | Tags                                                          | Not started                                                    |
+| Organization   | Categories and subcategories                                  | Tested (17 defaults; one level; archive with subcategories)    |
+|                | Payees                                                        | Tested (payee/payer/both, archive and restore)                 |
+|                | Tags                                                          | Tested (5 defaults, colour, archive and restore)               |
 | Budgets        | Monthly and category budgets, progress, history               | Not started                                                    |
 | Savings goals  | Goals, allocations, estimates, lifecycle                      | Not started                                                    |
 | Bills          | Bills and subscriptions, partial payments, reminders          | Not started                                                    |

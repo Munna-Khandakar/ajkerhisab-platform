@@ -97,6 +97,8 @@ test('accounts page works in Bangla', async ({ page }) => {
   });
   await page.goto('/settings');
   await page.getByRole('combobox', { name: 'Language' }).selectOption('bn');
+  // Wait for the save to land (the page switches to Bangla) before navigating away.
+  await expect(page.getByRole('combobox', { name: 'ভাষা' })).toBeVisible();
   await page.goto('/accounts');
   await expect(page.getByRole('heading', { name: 'অ্যাকাউন্ট ও ওয়ালেট' })).toBeVisible();
   await expect(page.getByText('৳৫০০.০০').first()).toBeVisible();

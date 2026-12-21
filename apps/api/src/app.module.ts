@@ -14,6 +14,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
+import { OrganizeModule } from './modules/organize/organize.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
 
@@ -42,6 +43,7 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
     UsersModule,
     LedgerModule,
     AccountsModule,
+    OrganizeModule,
     OnboardingModule,
   ],
   providers: [

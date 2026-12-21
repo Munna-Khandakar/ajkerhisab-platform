@@ -6,6 +6,9 @@ import type {
   AccountEntryPage,
   AccountGroup,
   AccountList,
+  Category,
+  Payee,
+  Tag,
   WorkspaceDetail,
   WorkspaceFeature,
 } from '@ajkerhisab/contracts';
@@ -24,6 +27,9 @@ export const keys = {
   accountEntries: (id: string, accountId: string) =>
     ['workspace', id, 'finance', 'accounts', accountId, 'entries'] as const,
   groups: (id: string) => ['workspace', id, 'finance', 'groups'] as const,
+  categories: (id: string) => ['workspace', id, 'finance', 'categories'] as const,
+  payees: (id: string) => ['workspace', id, 'finance', 'payees'] as const,
+  tags: (id: string) => ['workspace', id, 'finance', 'tags'] as const,
   sessions: ['me', 'sessions'] as const,
   methods: ['me', 'sign-in-methods'] as const,
 };
@@ -78,6 +84,31 @@ export function useAccountGroups(workspaceId: string) {
       api<{ groups: AccountGroup[] }>(`/workspaces/${workspaceId}/account-groups`).then(
         (r) => r.groups,
       ),
+  });
+}
+
+export function useCategories(workspaceId: string) {
+  return useQuery({
+    queryKey: keys.categories(workspaceId),
+    queryFn: () =>
+      api<{ categories: Category[] }>(`/workspaces/${workspaceId}/categories`).then(
+        (r) => r.categories,
+      ),
+  });
+}
+
+export function usePayees(workspaceId: string) {
+  return useQuery({
+    queryKey: keys.payees(workspaceId),
+    queryFn: () =>
+      api<{ payees: Payee[] }>(`/workspaces/${workspaceId}/payees`).then((r) => r.payees),
+  });
+}
+
+export function useTags(workspaceId: string) {
+  return useQuery({
+    queryKey: keys.tags(workspaceId),
+    queryFn: () => api<{ tags: Tag[] }>(`/workspaces/${workspaceId}/tags`).then((r) => r.tags),
   });
 }
 

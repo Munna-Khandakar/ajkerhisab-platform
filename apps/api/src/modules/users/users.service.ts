@@ -6,6 +6,7 @@ import {
   and,
   asc,
   auditEvents,
+  categories,
   count,
   eq,
   featureInterests,
@@ -13,8 +14,10 @@ import {
   journalEntries,
   journalLines,
   ledgerAccounts,
+  payees,
   sessions,
   sql,
+  tags,
   users,
   workspaceMembers,
   workspaces,
@@ -88,7 +91,7 @@ export class UsersService {
 
   /**
    * Everything AjkerHisab stores about the user, as JSON. Provider tokens, session tokens and
-   * IP addresses are excluded. Financial records join this export in Phase 3.
+   * IP addresses are excluded. Each workspace includes its ledger and organization data.
    */
   async exportData(userId: string, requestId: string) {
     const db = this.database.db;
@@ -165,66 +168,104 @@ export class UsersService {
 
   /**
    * The workspace's complete ledger: every account (including internal equity and category
-   * accounts), group and journal entry with its lines. Amounts are exact integer strings in
+   * accounts), group and journal entry with its lines, plus categories, payees and tags. Amounts are exact integer strings in
    * minor units (poisha), signed debit-positive, so the export reconciles to the journal.
    */
   private async exportLedger(workspaceId: string) {
     const db = this.database.db;
-    const [ledgerAccountRows, groupRows, entryRows, lineRows] = await Promise.all([
-      db
-        .select({
-          id: ledgerAccounts.id,
-          class: ledgerAccounts.class,
-          subtype: ledgerAccounts.subtype,
-          name: ledgerAccounts.name,
-          currency: ledgerAccounts.currency,
-          groupId: ledgerAccounts.groupId,
-          institutionLabel: ledgerAccounts.institutionLabel,
-          archivedAt: ledgerAccounts.archivedAt,
-          createdAt: ledgerAccounts.createdAt,
-        })
-        .from(ledgerAccounts)
-        .where(eq(ledgerAccounts.workspaceId, workspaceId))
-        .orderBy(asc(ledgerAccounts.createdAt)),
-      db
-        .select({
-          id: accountGroups.id,
-          name: accountGroups.name,
-          sortOrder: accountGroups.sortOrder,
-        })
-        .from(accountGroups)
-        .where(eq(accountGroups.workspaceId, workspaceId))
-        .orderBy(asc(accountGroups.sortOrder)),
-      db
-        .select({
-          id: journalEntries.id,
-          date: journalEntries.entryDate,
-          kind: journalEntries.kind,
-          status: journalEntries.status,
-          currency: journalEntries.currency,
-          description: journalEntries.description,
-          note: journalEntries.note,
-          source: journalEntries.source,
-          reversesEntryId: journalEntries.reversesEntryId,
-          refundOfEntryId: journalEntries.refundOfEntryId,
-          replacesEntryId: journalEntries.replacesEntryId,
-          createdAt: journalEntries.createdAt,
-        })
-        .from(journalEntries)
-        .where(eq(journalEntries.workspaceId, workspaceId))
-        .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt)),
-      db
-        .select({
-          entryId: journalLines.entryId,
-          lineNo: journalLines.lineNo,
-          accountId: journalLines.ledgerAccountId,
-          amount: sql<string>`${journalLines.amount}::text`,
-          memo: journalLines.memo,
-        })
-        .from(journalLines)
-        .where(eq(journalLines.workspaceId, workspaceId))
-        .orderBy(asc(journalLines.entryId), asc(journalLines.lineNo)),
-    ]);
+    const [ledgerAccountRows, groupRows, entryRows, lineRows, categoryRows, payeeRows, tagRows] =
+      await Promise.all([
+        db
+          .select({
+            id: ledgerAccounts.id,
+            class: ledgerAccounts.class,
+            subtype: ledgerAccounts.subtype,
+            name: ledgerAccounts.name,
+            currency: ledgerAccounts.currency,
+            groupId: ledgerAccounts.groupId,
+            institutionLabel: ledgerAccounts.institutionLabel,
+            archivedAt: ledgerAccounts.archivedAt,
+            createdAt: ledgerAccounts.createdAt,
+          })
+          .from(ledgerAccounts)
+          .where(eq(ledgerAccounts.workspaceId, workspaceId))
+          .orderBy(asc(ledgerAccounts.createdAt)),
+        db
+          .select({
+            id: accountGroups.id,
+            name: accountGroups.name,
+            sortOrder: accountGroups.sortOrder,
+          })
+          .from(accountGroups)
+          .where(eq(accountGroups.workspaceId, workspaceId))
+          .orderBy(asc(accountGroups.sortOrder)),
+        db
+          .select({
+            id: journalEntries.id,
+            date: journalEntries.entryDate,
+            kind: journalEntries.kind,
+            status: journalEntries.status,
+            currency: journalEntries.currency,
+            description: journalEntries.description,
+            note: journalEntries.note,
+            source: journalEntries.source,
+            reversesEntryId: journalEntries.reversesEntryId,
+            refundOfEntryId: journalEntries.refundOfEntryId,
+            replacesEntryId: journalEntries.replacesEntryId,
+            createdAt: journalEntries.createdAt,
+          })
+          .from(journalEntries)
+          .where(eq(journalEntries.workspaceId, workspaceId))
+          .orderBy(asc(journalEntries.entryDate), asc(journalEntries.createdAt)),
+        db
+          .select({
+            entryId: journalLines.entryId,
+            lineNo: journalLines.lineNo,
+            accountId: journalLines.ledgerAccountId,
+            amount: sql<string>`${journalLines.amount}::text`,
+            memo: journalLines.memo,
+          })
+          .from(journalLines)
+          .where(eq(journalLines.workspaceId, workspaceId))
+          .orderBy(asc(journalLines.entryId), asc(journalLines.lineNo)),
+        db
+          .select({
+            id: categories.id,
+            parentId: categories.parentId,
+            kind: categories.kind,
+            name: categories.name,
+            icon: categories.icon,
+            color: categories.color,
+            ledgerAccountId: categories.ledgerAccountId,
+            archivedAt: categories.archivedAt,
+            createdAt: categories.createdAt,
+          })
+          .from(categories)
+          .where(eq(categories.workspaceId, workspaceId))
+          .orderBy(asc(categories.createdAt), asc(categories.id)),
+        db
+          .select({
+            id: payees.id,
+            name: payees.name,
+            kind: payees.kind,
+            archivedAt: payees.archivedAt,
+            createdAt: payees.createdAt,
+          })
+          .from(payees)
+          .where(eq(payees.workspaceId, workspaceId))
+          .orderBy(asc(payees.createdAt), asc(payees.id)),
+        db
+          .select({
+            id: tags.id,
+            name: tags.name,
+            color: tags.color,
+            archivedAt: tags.archivedAt,
+            createdAt: tags.createdAt,
+          })
+          .from(tags)
+          .where(eq(tags.workspaceId, workspaceId))
+          .orderBy(asc(tags.createdAt), asc(tags.id)),
+      ]);
     const linesByEntry = new Map<string, Omit<(typeof lineRows)[number], 'entryId'>[]>();
     for (const { entryId, ...line } of lineRows) {
       linesByEntry.set(entryId, [...(linesByEntry.get(entryId) ?? []), line]);
@@ -234,6 +275,9 @@ export class UsersService {
       accounts: ledgerAccountRows,
       groups: groupRows,
       entries: entryRows.map((e) => ({ ...e, lines: linesByEntry.get(e.id) ?? [] })),
+      categories: categoryRows,
+      payees: payeeRows,
+      tags: tagRows,
     };
   }
 

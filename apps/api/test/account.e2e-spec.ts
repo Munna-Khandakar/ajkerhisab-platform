@@ -92,10 +92,22 @@ describe('data export', () => {
       .expect(201);
     const res = await h.http.get('/v1/me/export').set('Cookie', session.cookie).expect(200);
     const ledger = res.body.workspaces[0].ledger;
-    expect(ledger.accounts.map((a: { subtype: string }) => a.subtype).sort()).toEqual([
+    const subtypes = ledger.accounts.map((a: { subtype: string }) => a.subtype) as string[];
+    expect(subtypes.filter((t) => !t.endsWith('_category')).sort()).toEqual([
       'cash',
       'opening_equity',
     ]);
+    // Every default category is exported with the ledger account behind it.
+    expect(ledger.categories).toHaveLength(17);
+    expect(subtypes.filter((t) => t.endsWith('_category'))).toHaveLength(17);
+    const accountIds = new Set(ledger.accounts.map((a: { id: string }) => a.id));
+    expect(
+      ledger.categories.every((c: { ledgerAccountId: string }) =>
+        accountIds.has(c.ledgerAccountId),
+      ),
+    ).toBe(true);
+    expect(ledger.tags).toHaveLength(5);
+    expect(ledger.payees).toEqual([]);
     expect(ledger.groups).toHaveLength(3);
     expect(ledger.entries).toHaveLength(1);
     const lines = ledger.entries[0].lines as { amount: string }[];

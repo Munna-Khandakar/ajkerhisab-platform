@@ -119,12 +119,12 @@ export const navigation: NavGroup[] = [
     label: 'nav.manage',
     items: [
       {
-        ...b('/categories', 'nav.organization'),
+        ...r('/categories', 'nav.organization'),
         icon: 'layers',
         children: [
-          b('/categories', 'nav.categories'),
-          b('/payees', 'nav.payees'),
-          b('/tags', 'nav.tags'),
+          r('/categories', 'nav.categories'),
+          r('/payees', 'nav.payees'),
+          r('/tags', 'nav.tags'),
           r('/groups', 'nav.groups'),
         ],
       },
