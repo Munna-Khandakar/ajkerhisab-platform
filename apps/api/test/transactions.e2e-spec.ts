@@ -336,6 +336,193 @@ describe('listing', () => {
   });
 });
 
+describe('search and filters', () => {
+  /**
+   * Cash and a bKash wallet; a subcategory "Hilsa" under the first expense category; a payee;
+   * a tag; and five transactions, one of each shape the filters must handle.
+   */
+  async function fixture() {
+    const s = await setup();
+    const api = as(s.user);
+    const wallet = (
+      await api
+        .post(`${base(s.user)}/accounts`, { name: 'Wallet bKash', type: 'bkash' })
+        .expect(201)
+    ).body as { id: string };
+    const hilsa = (
+      await api
+        .post(
+          `${base(s.user)}/categories`,
+          { name: 'Hilsa', kind: 'expense', parentId: s.expense.id },
+          null,
+        )
+        .expect(201)
+    ).body as { id: string };
+    const shop = (
+      await api.post(`${base(s.user)}/payees`, { name: 'Karwan Bazar Store' }, null).expect(201)
+    ).body as { id: string };
+    const tag = (await api.get(`${base(s.user)}/tags`).expect(200)).body.tags[0] as { id: string };
+
+    const fish = await create(
+      s,
+      expenseBody(s, {
+        date: '2025-05-02',
+        categoryId: hilsa.id,
+        description: 'Fish for Eid',
+        payeeId: shop.id,
+      }),
+    );
+    const rent = await create(
+      s,
+      expenseBody(s, {
+        date: '2025-05-10',
+        categoryId: s.otherExpense.id,
+        description: 'Flat rent',
+        note: 'Paid 50% now',
+        tagIds: [tag.id],
+      }),
+    );
+    const salary = await create(s, {
+      ...expenseBody(s, { date: '2025-06-01', description: 'Salary June' }),
+      kind: 'income',
+      categoryId: s.income.id,
+    });
+    const topUp = await create(s, {
+      kind: 'transfer',
+      amount: '5000',
+      date: '2025-06-03',
+      accountId: s.cash.id,
+      toAccountId: wallet.id,
+      description: 'Top up',
+    });
+    const { categoryId: _c, ...noCategory } = expenseBody(s);
+    const split = await create(s, {
+      ...noCategory,
+      amount: '10000',
+      date: '2025-06-05',
+      description: 'Mixed shopping',
+      splits: [
+        { categoryId: s.otherExpense.id, amount: '6000' },
+        { categoryId: hilsa.id, amount: '4000' },
+      ],
+    });
+    return { s, wallet, hilsa, shop, tag, fish, rent, salary, topUp, split };
+  }
+
+  type Fixture = Awaited<ReturnType<typeof fixture>>;
+
+  const ids = async (f: Fixture, query: string, status = 200) => {
+    const res = await as(f.s.user)
+      .get(`${base(f.s.user)}/transactions?${query}`)
+      .expect(status);
+    return status === 200 ? (res.body.transactions as { id: string }[]).map((t) => t.id) : [];
+  };
+
+  it('searches descriptions, notes, payees, categories and accounts, ignoring case', async () => {
+    const f = await fixture();
+    expect(await ids(f, 'q=FISH')).toEqual([f.fish.id]);
+    expect(await ids(f, `q=${encodeURIComponent('50%')}`)).toEqual([f.rent.id]);
+    expect(await ids(f, 'q=karwan')).toEqual([f.fish.id]);
+    // A subcategory's name, and its main category's name, find it (and the split using it).
+    expect(await ids(f, 'q=hilsa')).toEqual([f.split.id, f.fish.id]);
+    expect(await ids(f, `q=${encodeURIComponent(f.s.expense.name)}`)).toEqual(
+      expect.arrayContaining([f.split.id, f.fish.id]),
+    );
+    expect(await ids(f, 'q=bkash')).toEqual([f.topUp.id]);
+    // LIKE wildcards are literal: "%" alone matches only text containing "%".
+    expect(await ids(f, `q=${encodeURIComponent('%')}`)).toEqual([f.rent.id]);
+    expect(await ids(f, 'q=_')).toEqual([]);
+    expect(await ids(f, 'q=nothing-like-this')).toEqual([]);
+    // Blank is no search.
+    expect(await ids(f, 'q=%20%20')).toHaveLength(5);
+    await ids(f, `q=${'x'.repeat(101)}`, 400);
+  });
+
+  it('filters by account on either side, category with its subcategories, payee and tag', async () => {
+    const f = await fixture();
+    expect(await ids(f, `accountId=${f.wallet.id}`)).toEqual([f.topUp.id]);
+    expect(await ids(f, `accountId=${f.s.cash.id}`)).toHaveLength(5);
+    expect(await ids(f, `categoryId=${f.hilsa.id}`)).toEqual([f.split.id, f.fish.id]);
+    expect(await ids(f, `categoryId=${f.s.expense.id}`)).toEqual([f.split.id, f.fish.id]);
+    expect(await ids(f, `categoryId=${f.s.otherExpense.id}`)).toEqual([f.split.id, f.rent.id]);
+    expect(await ids(f, `categoryId=${f.s.income.id}`)).toEqual([f.salary.id]);
+    expect(await ids(f, `payeeId=${f.shop.id}`)).toEqual([f.fish.id]);
+    expect(await ids(f, `tagId=${f.tag.id}`)).toEqual([f.rent.id]);
+    await ids(f, 'categoryId=not-a-uuid', 400);
+  });
+
+  it('filters by date range, combines every filter, and pages through the matches', async () => {
+    const f = await fixture();
+    expect(await ids(f, 'from=2025-05-10&to=2025-06-03')).toEqual([
+      f.topUp.id,
+      f.salary.id,
+      f.rent.id,
+    ]);
+    expect(await ids(f, 'from=2025-06-02')).toEqual([f.split.id, f.topUp.id]);
+    expect(await ids(f, 'to=2025-05-02')).toEqual([f.fish.id]);
+    await ids(f, 'from=2025-06-02&to=2025-06-01', 400);
+    await ids(f, 'month=2025-06&from=2025-06-01', 400);
+
+    expect(
+      await ids(f, `kind=expense&categoryId=${f.s.expense.id}&from=2025-06-01&q=mixed`),
+    ).toEqual([f.split.id]);
+    expect(await ids(f, `month=2025-05&categoryId=${f.s.otherExpense.id}`)).toEqual([f.rent.id]);
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: { transactions: { id: string }[]; nextCursor: string | null } = (
+        await as(f.s.user)
+          .get(
+            `${base(f.s.user)}/transactions?accountId=${f.s.cash.id}&limit=2${cursor ? `&cursor=${cursor}` : ''}`,
+          )
+          .expect(200)
+      ).body;
+      seen.push(...page.transactions.map((t) => t.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(seen).toEqual([f.split.id, f.topUp.id, f.salary.id, f.rent.id, f.fish.id]);
+  });
+
+  it('finds reversed transactions but never versions an edit replaced', async () => {
+    const f = await fixture();
+    const edited = (
+      await as(f.s.user)
+        .patch(`${base(f.s.user)}/transactions/${f.rent.id}`, { amount: '30000' })
+        .expect(200)
+    ).body as { id: string };
+    await as(f.s.user)
+      .post(`${base(f.s.user)}/transactions/${f.fish.id}/reverse`, {})
+      .expect(200);
+    expect(await ids(f, 'q=rent')).toEqual([edited.id]);
+    expect(await ids(f, 'q=fish')).toEqual([f.fish.id]);
+  });
+
+  it('never finds another workspace’s transactions through its ids or names', async () => {
+    const f = await fixture();
+    const b = await setup();
+    const asB = as(b.user);
+    const own = await create(b, expenseBody(b, { description: 'Own groceries' }));
+    for (const query of [
+      `accountId=${f.s.cash.id}`,
+      `categoryId=${f.hilsa.id}`,
+      `payeeId=${f.shop.id}`,
+      `tagId=${f.tag.id}`,
+      'q=karwan',
+      'q=fish',
+    ]) {
+      const list = (await asB.get(`${base(b.user)}/transactions?${query}`).expect(200)).body;
+      expect(list.transactions).toEqual([]);
+    }
+    expect(
+      (await asB.get(`${base(b.user)}/transactions?q=own`).expect(200)).body.transactions.map(
+        (t: { id: string }) => t.id,
+      ),
+    ).toEqual([own.id]);
+    await asB.get(`${base(f.s.user)}/transactions?q=fish`).expect(404);
+  });
+});
+
 describe('editing', () => {
   it('changes description, note, payee and tags in place, without touching the ledger', async () => {
     const s = await setup();

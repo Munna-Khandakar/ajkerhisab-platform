@@ -98,6 +98,37 @@ describe('updateTransactionSchema and list query', () => {
     expect(transactionListQuerySchema.parse({}).kind).toBeUndefined();
     expect(transactionListQuerySchema.safeParse({ kind: 'transfer,reversal' }).success).toBe(false);
   });
+
+  it('trims the search and treats a blank one as none', () => {
+    expect(transactionListQuerySchema.parse({ q: '  bazar  ' }).q).toBe('bazar');
+    expect(transactionListQuerySchema.parse({ q: '   ' }).q).toBeUndefined();
+    expect(transactionListQuerySchema.safeParse({ q: 'x'.repeat(101) }).success).toBe(false);
+  });
+
+  it('accepts a date range with either end open, but not with a month', () => {
+    expect(
+      transactionListQuerySchema.parse({ from: '2026-11-01', to: '2026-11-30' }),
+    ).toMatchObject({ from: '2026-11-01', to: '2026-11-30' });
+    expect(transactionListQuerySchema.safeParse({ from: '2026-11-01' }).success).toBe(true);
+    expect(transactionListQuerySchema.safeParse({ to: '2026-11-30' }).success).toBe(true);
+    expect(
+      transactionListQuerySchema.safeParse({ from: '2026-12-02', to: '2026-12-01' }).success,
+    ).toBe(false);
+    expect(
+      transactionListQuerySchema.safeParse({ month: '2026-12', from: '2026-12-01' }).success,
+    ).toBe(false);
+    expect(transactionListQuerySchema.safeParse({ from: '2026-02-30' }).success).toBe(false);
+  });
+
+  it('takes ids for the account, category, payee and tag filters', () => {
+    const id = valid.accountId;
+    expect(
+      transactionListQuerySchema.parse({ accountId: id, categoryId: id, payeeId: id, tagId: id }),
+    ).toMatchObject({ accountId: id, categoryId: id, payeeId: id, tagId: id });
+    for (const key of ['accountId', 'categoryId', 'payeeId', 'tagId']) {
+      expect(transactionListQuerySchema.safeParse({ [key]: 'nope' }).success).toBe(false);
+    }
+  });
 });
 
 describe('split expenses', () => {

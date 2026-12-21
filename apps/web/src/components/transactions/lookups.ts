@@ -1,6 +1,6 @@
 'use client';
 
-import type { Account, Category, Payee, Tag } from '@ajkerhisab/contracts';
+import type { Account, Category, Payee, Tag, TransactionKind } from '@ajkerhisab/contracts';
 import { useAccounts, useCategories, usePayees, useTags } from '@/lib/queries';
 import { useSession } from '../app-providers';
 
@@ -59,3 +59,20 @@ export function useLookups() {
 }
 
 export type Lookups = ReturnType<typeof useLookups>;
+
+/** Main categories followed by their subcategories, for one kind. */
+export function categoryOptions(
+  all: Category[],
+  kind: TransactionKind,
+  keep?: string | null,
+  keepAlso: string[] = [],
+) {
+  const usable = all.filter(
+    (c) => c.kind === kind && (!c.archived || c.id === keep || keepAlso.includes(c.id)),
+  );
+  const mains = usable.filter((c) => !c.parentId || !usable.some((p) => p.id === c.parentId));
+  return mains.flatMap((m) => [
+    { category: m, sub: false },
+    ...usable.filter((c) => c.parentId === m.id).map((c) => ({ category: c, sub: true })),
+  ]);
+}

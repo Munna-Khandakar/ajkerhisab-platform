@@ -1,6 +1,6 @@
 'use client';
 
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type {
   Account,
   AccountEntryPage,
@@ -120,10 +120,19 @@ export function useTags(workspaceId: string) {
 }
 
 export interface TransactionFilter {
-  /** YYYY-MM; omit for all dates. */
+  /** YYYY-MM; omit for all dates. Never together with from/to. */
   month?: string;
+  /** Inclusive date range, either end optional. */
+  from?: string;
+  to?: string;
   /** Omit for every kind. */
   kinds?: TransactionKind[];
+  /** Text search, matched by the API. */
+  q?: string;
+  accountId?: string;
+  categoryId?: string;
+  payeeId?: string;
+  tagId?: string;
 }
 
 export function useTransactions(workspaceId: string, filter: TransactionFilter) {
@@ -132,7 +141,19 @@ export function useTransactions(workspaceId: string, filter: TransactionFilter) 
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams();
-      if (filter.month) params.set('month', filter.month);
+      for (const key of [
+        'month',
+        'from',
+        'to',
+        'q',
+        'accountId',
+        'categoryId',
+        'payeeId',
+        'tagId',
+      ] as const) {
+        const value = filter[key];
+        if (value) params.set(key, value);
+      }
       if (filter.kinds?.length) params.set('kind', filter.kinds.join(','));
       if (pageParam) params.set('cursor', pageParam);
       const query = params.toString();
@@ -141,6 +162,8 @@ export function useTransactions(workspaceId: string, filter: TransactionFilter) 
       );
     },
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    // Keep showing the last results while a new search or filter loads.
+    placeholderData: keepPreviousData,
   });
 }
 

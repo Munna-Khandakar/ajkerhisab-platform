@@ -145,10 +145,21 @@ version with history in details, splits up to 10 lines.
 | P3-07 | Transfers and card payments   | ✅ Same `/transactions` resource (kinds `transfer`, `card_payment`), no migration. Transfer: two different asset accounts (cash, bank, wallets, savings, other assets). Card payment: asset account → credit card, at most what the card owes (card row locked; an edited payment's own amount still counts). No category or payee; never income or expense; fees are separate expenses. Edits stay within income ↔ expense or transfer ↔ card payment. Web: kind toggle with From/To accounts, Transfers and Account transfers pages, Transfer button on Accounts                                                                                                                                                                     |
 | P3-08 | Splits                        | ✅ No migration: a split expense is one entry with one debit per expense category (2–10, each category once) and a single account credit; the lines must add up exactly to the total (checked in the contract, the service and the form). Expenses only. `splits` on create/edit replaces `categoryId`; editing the breakdown is a correction; a new amount needs a new breakdown. Web: Split expense button, breakdown editor with a live "left to assign" check, split lines in details and history                                                                                                                                                                                                                                  |
 | P3-09 | Refunds and reversals         | ✅ No migration. `POST /transactions/:id/refunds` (unsplit expenses; into the expense's account and category; total ≤ the expense, locked against concurrent refunds; dated on or after the expense) and `POST /transactions/:id/reverse` (mirror entry on the original date). Reversed transactions stay listed with `status: reversed`. Decisions (2026-12-21): refund to the original account; an expense with refunds can't change its amount, date, account or category, or be reversed, until its refunds are reversed; refunds allow text edits only; reversed rows struck through with a badge. Web: Record refund and Reverse (with confirmation) in details, refunds listed with expenses, locked edit form, activity labels |
+| P3-10 | Search, filters, paging       | ✅ No migration. `GET /transactions` adds `q` (case-insensitive text in description, note, payee, category or its main category, account names; LIKE wildcards escaped), `from`/`to` (inclusive range, not with `month`), `accountId` (either side of a movement), `categoryId` (a main category includes its subcategories; splits match on any line), `payeeId`, `tagId`; filters combine and keep keyset paging. Web: search box (sent after typing pauses or on Enter), account/category/payee/tag pickers (archived items included; category and payee hidden on transfer lists), Custom range next to the month picker, "No transactions match" state with Clear filters                                                         |
 
 **Fixed in increment 1:** the API integration tests had been running against the
 _development_ database (`apps/api/.env` had no `TEST_DATABASE_URL`). They now require a
 database whose name ends in `_test` and apply migrations themselves.
+
+### Verification (2026-12-21, after P3-10)
+
+| Check                                 | Result                                                                               |
+| ------------------------------------- | ------------------------------------------------------------------------------------ |
+| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks                                                       |
+| `pnpm test`                           | ✅ 249 unit tests (contracts 67 incl. 3 new list-query tests)                        |
+| `pnpm build`                          | ✅ 9/9                                                                               |
+| `pnpm test:integration`               | ✅ 133 (db 17, API 116 incl. 5 new search/filter tests with cross-workspace leakage) |
+| `pnpm test:e2e` (web)                 | ✅ 35 + 1 desktop-only skip, passing 3× in a row (`--repeat-each=3`)                 |
 
 ### Verification (2026-12-21, after P3-09)
 

@@ -150,6 +150,28 @@ const NOT_REPLACED = sql`not exists (
   select 1 from journal_entries r
    where r.workspace_id = e.workspace_id and r.replaces_entry_id = e.id)`;
 
+/**
+ * Text search (FR-TX-008): a case-insensitive substring of the description, the note, the payee,
+ * a category or its main category, or an account on the entry. The text is a bound parameter and
+ * LIKE wildcards in it are escaped, so `50%` finds "50%" literally.
+ */
+function matchesText(text: string): SQL {
+  const pattern = `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return sql`(
+    e.description ilike ${pattern} or e.note ilike ${pattern}
+    or exists (
+      select 1 from payees p
+       where p.workspace_id = e.workspace_id and p.id = e.payee_id and p.name ilike ${pattern})
+    or exists (
+      select 1 from journal_lines l
+        join ledger_accounts a on a.workspace_id = l.workspace_id and a.id = l.ledger_account_id
+        left join categories c on c.workspace_id = l.workspace_id and c.ledger_account_id = l.ledger_account_id
+        left join categories pc on pc.workspace_id = c.workspace_id and pc.id = c.parent_id
+       where l.workspace_id = e.workspace_id and l.entry_id = e.id
+         and ((a.class in ('asset', 'liability') and a.name ilike ${pattern})
+              or c.name ilike ${pattern} or pc.name ilike ${pattern})))`;
+}
+
 /** Fields a refund may change in place; anything financial means reverse and record again. */
 const REFUND_EDITABLE = ['description', 'note', 'tagIds'] as const;
 
@@ -255,6 +277,29 @@ export class TransactionsService {
         sql`e.entry_date >= ${`${query.month}-01`}::date and e.entry_date < ${next}::date`,
       );
     }
+    if (query.from) filters.push(sql`e.entry_date >= ${query.from}::date`);
+    if (query.to) filters.push(sql`e.entry_date <= ${query.to}::date`);
+    if (query.accountId) {
+      filters.push(sql`exists (
+        select 1 from journal_lines l
+         where l.workspace_id = e.workspace_id and l.entry_id = e.id
+           and l.ledger_account_id = ${query.accountId}::uuid)`);
+    }
+    if (query.categoryId) {
+      filters.push(sql`exists (
+        select 1 from journal_lines l
+          join categories c on c.workspace_id = l.workspace_id and c.ledger_account_id = l.ledger_account_id
+         where l.workspace_id = e.workspace_id and l.entry_id = e.id
+           and (c.id = ${query.categoryId}::uuid or c.parent_id = ${query.categoryId}::uuid))`);
+    }
+    if (query.payeeId) filters.push(sql`e.payee_id = ${query.payeeId}::uuid`);
+    if (query.tagId) {
+      filters.push(sql`exists (
+        select 1 from entry_tags et
+         where et.workspace_id = e.workspace_id and et.entry_id = e.id
+           and et.tag_id = ${query.tagId}::uuid)`);
+    }
+    if (query.q) filters.push(matchesText(query.q));
     if (after) {
       filters.push(
         sql`(e.entry_date, e.created_at, e.id) < (${after.date}::date, ${after.createdAt}::timestamptz, ${after.id}::uuid)`,

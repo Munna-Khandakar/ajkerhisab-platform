@@ -68,7 +68,7 @@
 |                | Splits                                                        | Tested (expenses, 2–10 categories, must add up exactly)        |
 |                | Refunds                                                       | Tested (unsplit expenses, capped at the expense)               |
 |                | Reversals                                                     | Tested (shown as Reversed; not while refunds exist)            |
-|                | Search and filters                                            | Not started                                                    |
+|                | Search and filters                                            | Tested (text, date range, account, category, payee, tag)       |
 |                | CSV export                                                    | Not started                                                    |
 |                | CSV import (preview, duplicates)                              | Not started                                                    |
 | Organization   | Categories and subcategories                                  | Tested (17 defaults; one level; archive with subcategories)    |

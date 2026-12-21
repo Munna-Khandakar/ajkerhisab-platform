@@ -14,7 +14,6 @@ import {
   movementKinds,
   recordableKinds,
   type Account,
-  type Category,
   type TransactionDetail,
   type TransactionKind,
   splitTotal,
@@ -40,7 +39,7 @@ import { useSession } from '../app-providers';
 import type { MessageKey } from '@ajkerhisab/i18n';
 import { useLocale, useT } from '../i18n-provider';
 import { ErrorState, LoadingCards } from '../states';
-import { useLookups, type Lookups } from './lookups';
+import { categoryOptions, useLookups, type Lookups } from './lookups';
 import { TagPicker } from './tag-picker';
 
 interface FormValues {
@@ -111,23 +110,6 @@ function checkSplits(
 
 /** Accounts money can move between: anything that isn't a liability. */
 const isAssetAccount = (a: Account) => !isLiabilityType(a.type);
-
-/** Main categories followed by their subcategories, for one kind. */
-function categoryOptions(
-  all: Category[],
-  kind: TransactionKind,
-  keep?: string | null,
-  keepAlso: string[] = [],
-) {
-  const usable = all.filter(
-    (c) => c.kind === kind && (!c.archived || c.id === keep || keepAlso.includes(c.id)),
-  );
-  const mains = usable.filter((c) => !c.parentId || !usable.some((p) => p.id === c.parentId));
-  return mains.flatMap((m) => [
-    { category: m, sub: false },
-    ...usable.filter((c) => c.parentId === m.id).map((c) => ({ category: c, sub: true })),
-  ]);
-}
 
 /**
  * Record or edit a transaction; an expense can be split across categories. Every submission sends an Idempotency-Key: a retry of the

@@ -318,3 +318,85 @@ test('refund an expense, then reverse the refund and the expense', async ({ page
   await expect(page.getByText('Refund recorded').first()).toBeVisible();
   await expect(page.getByText('Transaction reversed').first()).toBeVisible();
 });
+
+test('search and filter transactions by text, category, tag and date range', async ({ page }) => {
+  await signInWithEmail(page, uniqueEmail('tx-search'));
+  await completeOnboarding(page, 'Rahim Uddin', {
+    opening: { 'Opening balance · Cash': '10,000' },
+  });
+
+  const record = async (
+    kind: 'Expense' | 'Income',
+    amount: string,
+    description: string,
+    category: string,
+    tag?: string,
+  ) => {
+    await page.getByRole('button', { name: 'Add transaction' }).last().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText(kind, { exact: true }).click();
+    await expect(dialog.getByRole('radio', { name: kind })).toBeChecked();
+    await dialog.getByLabel('Amount (BDT)').fill(amount);
+    await dialog.getByLabel('Description').fill(description);
+    await dialog.getByRole('combobox', { name: 'Account' }).selectOption({ label: 'Cash' });
+    await dialog.getByRole('combobox', { name: 'Category' }).selectOption({ label: category });
+    if (tag) await dialog.getByRole('button', { name: tag }).click();
+    await dialog.getByRole('button', { name: 'Record transaction' }).click();
+    await expect(dialog).toBeHidden();
+  };
+
+  await page.goto('/transactions');
+  await record('Expense', '500', 'Weekly bazar', 'Groceries', 'Essential');
+  await record('Expense', '1200', 'Dinner with friends', 'Dining out');
+  await record('Income', '5000', 'December salary', 'Salary');
+
+  const row = (name: string) => page.getByRole('button', { name: `Details: ${name}` });
+  const filters = page.getByRole('search', { name: 'Filters' });
+  const search = filters.getByRole('searchbox', { name: 'Search transactions' });
+  await expect(row('December salary')).toBeVisible();
+
+  // Text matches descriptions and category names, ignoring case.
+  await search.fill('DINNER');
+  await expect(row('Weekly bazar')).toHaveCount(0);
+  await expect(row('Dinner with friends')).toBeVisible();
+  await search.fill('groceries');
+  await expect(row('Dinner with friends')).toHaveCount(0);
+  await expect(row('Weekly bazar')).toBeVisible();
+  await filters.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(search).toHaveValue('');
+  await expect(row('December salary')).toBeVisible();
+
+  // Pickers apply at once and combine.
+  await filters.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Dining out' });
+  await expect(row('Weekly bazar')).toHaveCount(0);
+  await expect(row('Dinner with friends')).toBeVisible();
+  await filters.getByRole('combobox', { name: 'Tag' }).selectOption({ label: 'Essential' });
+  await expect(page.getByText('No transactions match these filters.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).last().click();
+  await filters.getByRole('combobox', { name: 'Tag' }).selectOption({ label: 'Essential' });
+  await expect(row('Weekly bazar')).toBeVisible();
+  await expect(row('December salary')).toHaveCount(0);
+  await filters.getByRole('button', { name: 'Clear filters' }).click();
+
+  // A custom date range: an old range is empty, this month again lists everything.
+  await page.getByRole('button', { name: 'Custom range' }).click();
+  await page.getByLabel('From', { exact: true }).fill('2020-01-01');
+  await expect(row('December salary')).toBeVisible();
+  await page.getByLabel('To', { exact: true }).fill('2020-01-31');
+  await expect(page.getByText('No transactions in this period.')).toBeVisible();
+  await page.getByRole('button', { name: 'This month' }).click();
+  await expect(row('Weekly bazar')).toBeVisible();
+
+  // Each list offers only the filters that fit it.
+  await page.goto('/transactions/expense');
+  const expenseCategories = page
+    .getByRole('search', { name: 'Filters' })
+    .getByRole('combobox', { name: 'Category' });
+  await expect(expenseCategories.getByRole('option', { name: 'Groceries' })).toHaveCount(1);
+  await expect(expenseCategories.getByRole('option', { name: 'Salary' })).toHaveCount(0);
+  await page.goto('/accounts/transfers');
+  const movementFilters = page.getByRole('search', { name: 'Filters' });
+  await expect(movementFilters.getByRole('combobox', { name: 'Account' })).toBeVisible();
+  await expect(movementFilters.getByRole('combobox', { name: 'Category' })).toHaveCount(0);
+  await expect(movementFilters.getByRole('combobox', { name: 'Payee or payer' })).toHaveCount(0);
+});

@@ -13,13 +13,14 @@ import { useState } from 'react';
 import { isMovementKind, type Transaction, type TransactionKind } from '@ajkerhisab/contracts';
 import type { MessageKey } from '@ajkerhisab/i18n';
 import { Badge, Button, Card, CardDescription, cn, Input } from '@ajkerhisab/ui';
-import { useTransactions } from '@/lib/queries';
+import { useTransactions, type TransactionFilter } from '@/lib/queries';
 import { Money, todayDhaka, useCanWriteFinance, useFormatDay } from '../accounts/shared';
 import { useSession } from '../app-providers';
 import { useT } from '../i18n-provider';
 import { Swatch } from '../organize/shared';
 import { ErrorState, LoadingCards, PageHeader } from '../states';
 import { useLookups, type Lookups } from '../transactions/lookups';
+import { TransactionFilters, useTransactionFilters } from '../transactions/transaction-filters';
 import { useTransactionDialogs } from '../transactions/transaction-dialogs';
 
 /** Shift a YYYY-MM month by whole months (calendar arithmetic, no time zones involved). */
@@ -28,6 +29,16 @@ function shiftMonth(month: string, by: number): string {
   const index = y * 12 + (m - 1) + by;
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
+
+/** Last day of a YYYY-MM month, as YYYY-MM-DD. */
+function monthEnd(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+}
+
+/** The dates listed: one month, every date, or an inclusive range (either end may be blank). */
+type Period =
+  { kind: 'month'; month: string } | { kind: 'all' } | { kind: 'range'; from: string; to: string };
 
 export type TransactionsView = 'all' | 'income' | 'expense' | 'transfer' | 'movements';
 
@@ -89,10 +100,25 @@ export function TransactionsPage({ view = 'all' }: { view?: TransactionsView }) 
   const { workspace } = useSession();
   const canWrite = useCanWriteFinance();
   const dialogs = useTransactionDialogs();
-  const thisMonth = todayDhaka().slice(0, 7);
-  /** null = all dates. */
-  const [month, setMonth] = useState<string | null>(thisMonth);
-  const list = useTransactions(workspace.id, { month: month ?? undefined, kinds });
+  const today = todayDhaka();
+  const thisMonth = today.slice(0, 7);
+  const [period, setPeriod] = useState<Period>({ kind: 'month', month: thisMonth });
+  const month = period.kind === 'month' ? period.month : null;
+  const setMonth = (m: string | null) =>
+    setPeriod(m ? { kind: 'month', month: m } : { kind: 'all' });
+  const search = useTransactionFilters();
+  const { q, accountId, categoryId, payeeId, tagId } = search.filters;
+  const filter: TransactionFilter = {
+    kinds,
+    ...(period.kind === 'month' ? { month: period.month } : {}),
+    ...(period.kind === 'range' ? { from: period.from, to: period.to } : {}),
+    ...(q ? { q } : {}),
+    ...(accountId ? { accountId } : {}),
+    ...(categoryId ? { categoryId } : {}),
+    ...(payeeId ? { payeeId } : {}),
+    ...(tagId ? { tagId } : {}),
+  };
+  const list = useTransactions(workspace.id, filter);
   const lookups = useLookups();
   const rows = list.data?.pages.flatMap((p) => p.transactions) ?? [];
 
@@ -117,33 +143,74 @@ export function TransactionsPage({ view = 'all' }: { view?: TransactionsView }) 
       <div
         className="mb-4 flex flex-wrap items-center gap-2"
         role="group"
-        aria-label={tr('transactions.month')}
+        aria-label={tr('transactions.period')}
       >
-        <Button
-          size="icon"
-          variant="secondary"
-          aria-label={tr('transactions.prevMonth')}
-          onClick={() => setMonth(shiftMonth(month ?? thisMonth, -1))}
-        >
-          <ChevronLeft />
-        </Button>
-        <Input
-          type="month"
-          aria-label={tr('transactions.month')}
-          className="w-auto"
-          value={month ?? ''}
-          max={thisMonth}
-          onChange={(e) => setMonth(e.target.value || null)}
-        />
-        <Button
-          size="icon"
-          variant="secondary"
-          aria-label={tr('transactions.nextMonth')}
-          disabled={month !== null && month >= thisMonth}
-          onClick={() => setMonth(shiftMonth(month ?? thisMonth, 1))}
-        >
-          <ChevronRight />
-        </Button>
+        {period.kind === 'range' ? (
+          <>
+            <Input
+              type="date"
+              aria-label={tr('transactions.from')}
+              className="w-auto"
+              value={period.from}
+              max={period.to || today}
+              onChange={(e) => {
+                const from = e.target.value;
+                setPeriod({
+                  kind: 'range',
+                  from,
+                  to: from && period.to && period.to < from ? from : period.to,
+                });
+              }}
+            />
+            <span aria-hidden className="text-muted-foreground">
+              –
+            </span>
+            <Input
+              type="date"
+              aria-label={tr('transactions.to')}
+              className="w-auto"
+              value={period.to}
+              min={period.from || undefined}
+              max={today}
+              onChange={(e) => {
+                const to = e.target.value;
+                setPeriod({
+                  kind: 'range',
+                  from: to && period.from && period.from > to ? to : period.from,
+                  to,
+                });
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <Button
+              size="icon"
+              variant="secondary"
+              aria-label={tr('transactions.prevMonth')}
+              onClick={() => setMonth(shiftMonth(month ?? thisMonth, -1))}
+            >
+              <ChevronLeft />
+            </Button>
+            <Input
+              type="month"
+              aria-label={tr('transactions.month')}
+              className="w-auto"
+              value={month ?? ''}
+              max={thisMonth}
+              onChange={(e) => setMonth(e.target.value || null)}
+            />
+            <Button
+              size="icon"
+              variant="secondary"
+              aria-label={tr('transactions.nextMonth')}
+              disabled={month !== null && month >= thisMonth}
+              onClick={() => setMonth(shiftMonth(month ?? thisMonth, 1))}
+            >
+              <ChevronRight />
+            </Button>
+          </>
+        )}
         <Button
           variant={month === thisMonth ? 'secondary' : 'ghost'}
           aria-pressed={month === thisMonth}
@@ -158,7 +225,23 @@ export function TransactionsPage({ view = 'all' }: { view?: TransactionsView }) 
         >
           {tr('transactions.allDates')}
         </Button>
+        <Button
+          variant={period.kind === 'range' ? 'secondary' : 'ghost'}
+          aria-pressed={period.kind === 'range'}
+          onClick={() => {
+            if (period.kind === 'range') return;
+            const m = month ?? thisMonth;
+            setPeriod({
+              kind: 'range',
+              from: `${m}-01`,
+              to: m === thisMonth ? today : monthEnd(m),
+            });
+          }}
+        >
+          {tr('transactions.customRange')}
+        </Button>
       </div>
+      <TransactionFilters state={search} kinds={kinds} lookups={lookups} />
       {list.isPending || lookups.isPending ? (
         <LoadingCards count={2} />
       ) : list.isError || lookups.isError ? (
@@ -166,15 +249,23 @@ export function TransactionsPage({ view = 'all' }: { view?: TransactionsView }) 
           error={list.error ?? lookups.error}
           onRetry={() => void Promise.all([list.refetch(), lookups.refetch()])}
         />
+      ) : rows.length === 0 && search.active ? (
+        <Card className="grid justify-items-start gap-3">
+          <CardDescription>{tr('transactions.noMatches')}</CardDescription>
+          <Button onClick={search.clear}>{tr('transactions.clearFilters')}</Button>
+        </Card>
       ) : rows.length === 0 ? (
         <Card className="grid justify-items-start gap-3">
           <CardDescription>
-            {tr(month === null ? 'transactions.emptyAll' : 'transactions.empty')}
+            {tr(period.kind === 'all' ? 'transactions.emptyAll' : 'transactions.empty')}
           </CardDescription>
           {add}
         </Card>
       ) : (
-        <Card className="p-2 sm:p-3">
+        <Card
+          className={cn('p-2 transition-opacity sm:p-3', list.isPlaceholderData && 'opacity-60')}
+          aria-busy={list.isPlaceholderData}
+        >
           <ul className="grid divide-y divide-border">
             {rows.map((t) => (
               <TransactionRow
