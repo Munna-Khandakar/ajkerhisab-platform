@@ -13,6 +13,7 @@ import { Swatch } from '../organize/shared';
 import { MonthNav } from '../month-nav';
 import { ErrorState, LoadingCards, PageHeader } from '../states';
 import { useLookups, type Lookups } from '../transactions/lookups';
+import { ExportCsvButton } from '../transactions/export-button';
 import { TransactionFilters, useTransactionFilters } from '../transactions/transaction-filters';
 import { useTransactionDialogs } from '../transactions/transaction-dialogs';
 
@@ -125,7 +126,18 @@ export function TransactionsPage({ view = 'all' }: { view?: TransactionsView }) 
 
   return (
     <>
-      <PageHeader title={tr(title)} subtitle={tr(subtitle)} actions={add} />
+      <PageHeader
+        title={tr(title)}
+        subtitle={tr(subtitle)}
+        actions={
+          rows.length || add ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              {rows.length ? <ExportCsvButton filter={filter} /> : null}
+              {add}
+            </div>
+          ) : null
+        }
+      />
       <div
         className="mb-4 flex flex-wrap items-center gap-2"
         role="group"

@@ -521,6 +521,252 @@ describe('search and filters', () => {
     ).toEqual([own.id]);
     await asB.get(`${base(f.s.user)}/transactions?q=fish`).expect(404);
   });
+
+  describe('CSV export', () => {
+    /** RFC 4180 reader for the tests: quoted fields, doubled quotes, CRLF rows. */
+    function parseCsv(text: string): string[][] {
+      const rows: string[][] = [];
+      let row: string[] = [];
+      let field = '';
+      let quoted = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i]!;
+        if (quoted) {
+          if (c !== '"') {
+            field += c;
+          } else if (text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else {
+            quoted = false;
+          }
+        } else if (c === '"') {
+          quoted = true;
+        } else if (c === ',') {
+          row.push(field);
+          field = '';
+        } else if (c === '\r' && text[i + 1] === '\n') {
+          row.push(field);
+          rows.push(row);
+          row = [];
+          field = '';
+          i++;
+        } else {
+          field += c;
+        }
+      }
+      return rows;
+    }
+
+    const COLUMNS = [
+      'date',
+      'type',
+      'amount_bdt',
+      'account',
+      'destination',
+      'category',
+      'splits',
+      'description',
+      'note',
+      'payee',
+      'tags',
+      'source',
+      'status',
+      'id',
+      'refund_of_id',
+    ];
+
+    /** The export as objects keyed by column, after checking the file's framing. */
+    const exported = async (u: User, query = '') => {
+      const res = await as(u)
+        .get(`${base(u)}/transactions/export${query ? `?${query}` : ''}`)
+        .expect(200);
+      expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.headers['content-disposition']).toBe(
+        `attachment; filename="ajkerhisab-transactions-${todayInDhaka()}.csv"`,
+      );
+      const text = res.text;
+      expect(text.charCodeAt(0)).toBe(0xfeff);
+      expect(text.endsWith('\r\n')).toBe(true);
+      const [header, ...rows] = parseCsv(text.slice(1));
+      expect(header).toEqual(COLUMNS);
+      return rows.map((r) => Object.fromEntries(COLUMNS.map((c, i) => [c, r[i]])));
+    };
+
+    it('exports what the list shows, with names, splits, payee, tags and source', async () => {
+      const f = await fixture();
+      const tagName = (
+        await as(f.s.user)
+          .get(`${base(f.s.user)}/tags`)
+          .expect(200)
+      ).body.tags.find((t: { id: string }) => t.id === f.tag.id).name as string;
+      const hilsa = `${f.s.expense.name} › Hilsa`;
+
+      const june = await exported(f.s.user, 'month=2025-06');
+      expect(june).toEqual([
+        {
+          date: '2025-06-05',
+          type: 'expense',
+          amount_bdt: '100.00',
+          account: 'Cash',
+          destination: '',
+          category: '',
+          splits: `${f.s.otherExpense.name}: 60.00; ${hilsa}: 40.00`,
+          description: 'Mixed shopping',
+          note: '',
+          payee: '',
+          tags: '',
+          source: 'manual',
+          status: 'posted',
+          id: f.split.id,
+          refund_of_id: '',
+        },
+        expect.objectContaining({
+          type: 'transfer',
+          amount_bdt: '50.00',
+          account: 'Cash',
+          destination: 'Wallet bKash',
+          category: '',
+          id: f.topUp.id,
+        }),
+        expect.objectContaining({
+          type: 'income',
+          amount_bdt: '250.50',
+          category: f.s.income.name,
+          description: 'Salary June',
+          id: f.salary.id,
+        }),
+      ]);
+      const may = await exported(f.s.user, 'month=2025-05');
+      expect(may).toEqual([
+        expect.objectContaining({ id: f.rent.id, note: 'Paid 50% now', tags: tagName }),
+        expect.objectContaining({ id: f.fish.id, category: hilsa, payee: 'Karwan Bazar Store' }),
+      ]);
+      // Same filters, same rows, same order as the list.
+      for (const query of ['', 'q=hilsa', `categoryId=${f.s.otherExpense.id}`, 'kind=transfer']) {
+        const listed = (
+          await as(f.s.user)
+            .get(`${base(f.s.user)}/transactions?${query}`)
+            .expect(200)
+        ).body.transactions.map((t: { id: string }) => t.id);
+        expect((await exported(f.s.user, query)).map((r) => r.id)).toEqual(listed);
+      }
+    });
+
+    it('neutralizes formulas, keeps Bangla text, and marks refunds and reversals', async () => {
+      const f = await fixture();
+      const risky = await create(
+        f.s,
+        expenseBody(f.s, {
+          date: '2025-07-01',
+          description: '=HYPERLINK("http://x","y")',
+          note: '+8801700000000',
+        }),
+      );
+      const bangla = await create(
+        f.s,
+        expenseBody(f.s, { date: '2025-07-02', description: 'ঈদের বাজার, "বড়" কেনাকাটা' }),
+      );
+      await as(f.s.user)
+        .post(`${base(f.s.user)}/transactions/${bangla.id}/reverse`, {})
+        .expect(200);
+      const refund = (
+        await as(f.s.user)
+          .post(`${base(f.s.user)}/transactions/${risky.id}/refunds`, {
+            amount: '1000',
+            date: '2025-07-03',
+            description: 'Part refund',
+          })
+          .expect(201)
+      ).body;
+      const rows = await exported(f.s.user, 'month=2025-07');
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      expect(byId.get(risky.id)).toMatchObject({
+        description: `'=HYPERLINK("http://x","y")`,
+        note: `'+8801700000000`,
+      });
+      expect(byId.get(bangla.id)).toMatchObject({
+        description: 'ঈদের বাজার, "বড়" কেনাকাটা',
+        status: 'reversed',
+      });
+      expect(byId.get(refund.id)).toMatchObject({
+        type: 'refund',
+        amount_bdt: '10.00',
+        account: 'Cash',
+        category: f.s.expense.name,
+        refund_of_id: risky.id,
+      });
+    });
+
+    it('audits each export by row count only, never its contents', async () => {
+      const f = await fixture();
+      await exported(f.s.user, 'q=fish');
+      const events = await h.database.db
+        .select()
+        .from(auditEvents)
+        .where(eq(auditEvents.workspaceId, f.s.user.workspaceId));
+      const exports = events.filter((e) => e.action === 'transactions.exported');
+      expect(exports).toHaveLength(1);
+      expect(exports[0]!.metadata).toEqual({ rows: 1, format: 'csv' });
+      expect(JSON.stringify(exports[0])).not.toMatch(/fish|Karwan|250\.50|25050/i);
+    });
+
+    it('lets a viewer export, never leaks another workspace, and checks the filters', async () => {
+      const f = await fixture();
+      const viewer = await signIn(h);
+      const { rows } = await h.database.db.execute<{ id: string }>(
+        sql`select id from users where email = ${viewer.email}`,
+      );
+      await h.database.db
+        .insert(workspaceMembers)
+        .values({ workspaceId: f.s.user.workspaceId, userId: rows[0]!.id, role: 'viewer' });
+      expect(
+        await exported({ ...viewer, workspaceId: f.s.user.workspaceId } as User, 'q=fish'),
+      ).toHaveLength(1);
+
+      const b = await setup();
+      await as(b.user)
+        .get(`${base(f.s.user)}/transactions/export`)
+        .expect(404);
+      for (const query of [`accountId=${f.s.cash.id}`, `categoryId=${f.hilsa.id}`, 'q=fish']) {
+        expect(await exported(b.user, query)).toEqual([]);
+      }
+      await as(f.s.user)
+        .get(`${base(f.s.user)}/transactions/export?month=2025-06&from=2025-06-01`)
+        .expect(400);
+      await h.http
+        .get(`${base(f.s.user)}/transactions/export`)
+        .set('Origin', ORIGIN)
+        .expect(401);
+    });
+
+    it('refuses an export over the row limit and asks for a shorter period', async () => {
+      const s = await setup();
+      const { rows } = await h.database.db.execute<{ ledger: string }>(
+        sql`select ledger_account_id as ledger from categories where id = ${s.expense.id}::uuid`,
+      );
+      await h.database.db.execute(sql`
+        with e as (
+          insert into journal_entries (workspace_id, entry_date, kind, description)
+          select ${s.user.workspaceId}::uuid, date '2024-01-01' + (g % 365), 'expense', 'Bulk ' || g
+            from generate_series(1, 20001) g
+          returning id
+        )
+        insert into journal_lines (workspace_id, entry_id, line_no, ledger_account_id, amount, currency)
+        select ${s.user.workspaceId}::uuid, e.id, n, case n when 1 then ${rows[0]!.ledger}::uuid
+                                                     else ${s.cash.id}::uuid end,
+               case n when 1 then 100 else -100 end, 'BDT'
+          from e cross join (values (1), (2)) as v(n)`);
+      const res = await as(s.user)
+        .get(`${base(s.user)}/transactions/export`)
+        .expect(400);
+      expect(res.body.code).toBe('export_too_large');
+      expect((await exported(s.user, 'from=2024-01-01&to=2024-01-31')).length).toBeGreaterThan(
+        1000,
+      );
+    }, 120_000);
+  });
 });
 
 describe('editing', () => {

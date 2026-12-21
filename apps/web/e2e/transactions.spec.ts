@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { completeOnboarding, signInWithEmail, uniqueEmail } from './support';
 
@@ -449,4 +450,62 @@ test('the dashboard sums the month from the ledger: balance, income, expenses, c
   await page.getByRole('button', { name: 'This month' }).click();
   await expect(kpi('Expenses')).toContainText('৳2,200.00');
   await expect(kpi('Liquid balance')).toContainText('Cash, bank, mobile wallets and savings');
+});
+
+test('export the filtered list as CSV', async ({ page }) => {
+  await signInWithEmail(page, uniqueEmail('tx-export'));
+  await completeOnboarding(page, 'Rahim Uddin', {
+    opening: { 'Opening balance · Cash': '10,000' },
+  });
+  const record = async (amount: string, description: string, category: string) => {
+    await page.getByRole('button', { name: 'Add transaction' }).last().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Amount (BDT)').fill(amount);
+    await dialog.getByLabel('Description').fill(description);
+    await dialog.getByRole('combobox', { name: 'Account' }).selectOption({ label: 'Cash' });
+    await dialog.getByRole('combobox', { name: 'Category' }).selectOption({ label: category });
+    await dialog.getByRole('button', { name: 'Record transaction' }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await page.goto('/transactions');
+  // No rows, nothing to export.
+  await expect(page.getByRole('button', { name: 'Export CSV' })).toHaveCount(0);
+  await record('1250.50', '=SUM(A1:A9) bazar', 'Groceries');
+  await record('300', 'ঈদের কেনাকাটা', 'Shopping');
+
+  // The file holds what the list shows: here, the Groceries filter.
+  await page
+    .getByRole('search', { name: 'Filters' })
+    .getByRole('combobox', { name: 'Category' })
+    .selectOption({ label: 'Groceries' });
+  await expect(page.getByRole('button', { name: /Details: ঈদের/ })).toHaveCount(0);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export CSV' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^ajkerhisab-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+  const text = readFileSync(await download.path(), 'utf8');
+  expect(text.charCodeAt(0)).toBe(0xfeff);
+  const lines = text.slice(1).trimEnd().split('\r\n');
+  expect(lines[0]).toBe(
+    'date,type,amount_bdt,account,destination,category,splits,description,note,payee,tags,source,status,id,refund_of_id',
+  );
+  expect(lines).toHaveLength(2);
+  expect(lines[1]).toContain('"expense","1250.50","Cash","","Groceries"');
+  // A formula in a description is neutralized.
+  expect(lines[1]).toContain(`"'=SUM(A1:A9) bazar"`);
+
+  // Without the filter, Bangla text comes through intact.
+  await page
+    .getByRole('search', { name: 'Filters' })
+    .getByRole('button', { name: 'Clear filters' })
+    .click();
+  await expect(page.getByRole('button', { name: /Details: ঈদের/ })).toBeVisible();
+  const [all] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export CSV' }).click(),
+  ]);
+  const allText = readFileSync(await all.path(), 'utf8');
+  expect(allText).toContain('"ঈদের কেনাকাটা"');
+  expect(allText.trimEnd().split('\r\n')).toHaveLength(3);
 });

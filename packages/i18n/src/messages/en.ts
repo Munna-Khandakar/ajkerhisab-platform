@@ -467,6 +467,12 @@ export const en = {
   'transactions.prevMonth': 'Previous month',
   'transactions.nextMonth': 'Next month',
   'transactions.month': 'Month',
+  'transactions.export': 'Export CSV',
+  'transactions.export.busy': 'Preparing…',
+  'transactions.export.tooLarge':
+    'One file holds up to {max} transactions. Choose a shorter period or narrow the filters.',
+  'transactions.export.failed': 'The export didn’t work. Please try again.',
+  'activity.transactions.exported': 'Transactions exported (CSV)',
   'transactions.filters': 'Filters',
   'transactions.search': 'Search transactions',
   'transactions.filter.account': 'Account',

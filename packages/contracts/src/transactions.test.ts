@@ -3,7 +3,9 @@ import {
   createRefundSchema,
   createTransactionSchema,
   transactionAmountSchema,
+  transactionExportQuerySchema,
   transactionListQuerySchema,
+  transactionCsvColumns,
   updateTransactionSchema,
 } from './index.js';
 
@@ -128,6 +130,32 @@ describe('updateTransactionSchema and list query', () => {
     for (const key of ['accountId', 'categoryId', 'payeeId', 'tagId']) {
       expect(transactionListQuerySchema.safeParse({ [key]: 'nope' }).success).toBe(false);
     }
+  });
+});
+
+describe('CSV export query', () => {
+  it('takes the list filters, without paging, and the same period rules', () => {
+    const id = valid.accountId;
+    expect(
+      transactionExportQuerySchema.parse({
+        month: '2026-12',
+        kind: 'expense,refund',
+        q: ' x ',
+        tagId: id,
+      }),
+    ).toEqual({ month: '2026-12', kind: ['expense', 'refund'], q: 'x', tagId: id });
+    expect(transactionExportQuerySchema.parse({ cursor: 'abc', limit: '5' })).toEqual({});
+    expect(
+      transactionExportQuerySchema.safeParse({ month: '2026-12', to: '2026-12-31' }).success,
+    ).toBe(false);
+    expect(
+      transactionExportQuerySchema.safeParse({ from: '2026-12-02', to: '2026-12-01' }).success,
+    ).toBe(false);
+  });
+
+  it('has fixed, unique English column names starting with date, type and amount', () => {
+    expect(transactionCsvColumns.slice(0, 3)).toEqual(['date', 'type', 'amount_bdt']);
+    expect(new Set(transactionCsvColumns).size).toBe(transactionCsvColumns.length);
   });
 });
 

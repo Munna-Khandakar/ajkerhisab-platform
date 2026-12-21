@@ -463,6 +463,12 @@ export const bn: Record<MessageKey, string> = {
   'transactions.prevMonth': 'আগের মাস',
   'transactions.nextMonth': 'পরের মাস',
   'transactions.month': 'মাস',
+  'transactions.export': 'CSV রপ্তানি',
+  'transactions.export.busy': 'তৈরি হচ্ছে…',
+  'transactions.export.tooLarge':
+    'একটি ফাইলে সর্বোচ্চ {max}টি লেনদেন রাখা যায়। ছোট সময়সীমা বা আরও নির্দিষ্ট ফিল্টার বেছে নিন।',
+  'transactions.export.failed': 'রপ্তানি হয়নি। আবার চেষ্টা করুন।',
+  'activity.transactions.exported': 'লেনদেন রপ্তানি করা হয়েছে (CSV)',
   'transactions.filters': 'ফিল্টার',
   'transactions.search': 'লেনদেন খুঁজুন',
   'transactions.filter.account': 'অ্যাকাউন্ট',

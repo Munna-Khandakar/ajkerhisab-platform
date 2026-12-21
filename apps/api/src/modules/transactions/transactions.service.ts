@@ -19,11 +19,14 @@ import {
   type RefundSummary,
   type TransactionDetail,
   type TransactionKind,
+  type TransactionExportQuery,
   type TransactionListQuery,
   type TransactionPage,
   type Transaction,
   type TransactionVersion,
   type UpdateTransaction,
+  MAX_EXPORT_ROWS,
+  transactionCsvColumns,
 } from '@ajkerhisab/contracts';
 import {
   and,
@@ -44,6 +47,7 @@ import { monthRange, todayInDhaka } from '../../common/dates.js';
 import { decodeEntryCursor, encodeEntryCursor } from '../../common/entry-cursor.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DATABASE } from '../database/database.module.js';
+import { CSV_BOM, csvRow, decimal } from './csv.js';
 import type { LineInput } from '../ledger/ledger.rules.js';
 import { LedgerService } from '../ledger/ledger.service.js';
 
@@ -172,6 +176,9 @@ function matchesText(text: string): SQL {
               or c.name ilike ${pattern} or pc.name ilike ${pattern})))`;
 }
 
+/** Rows read per query while exporting. */
+const EXPORT_BATCH = 1000;
+
 /** Fields a refund may change in place; anything financial means reverse and record again. */
 const REFUND_EDITABLE = ['description', 'note', 'tagIds'] as const;
 
@@ -245,6 +252,51 @@ const toDto = (r: Row): Transaction => ({
   createdAt: toIso(r.created_at),
 });
 
+/** The list's filters (FR-TX-008), shared by the paged list and the CSV export. */
+function filtersFor(query: TransactionExportQuery): SQL[] {
+  const filters: SQL[] = [NOT_REPLACED];
+  if (query.kind) {
+    filters.push(
+      sql`e.kind in (${sql.join(
+        query.kind.map((k) => sql`${k}`),
+        sql`, `,
+      )})`,
+    );
+  }
+  if (query.month) {
+    const { start, next } = monthRange(query.month);
+    filters.push(sql`e.entry_date >= ${start}::date and e.entry_date < ${next}::date`);
+  }
+  if (query.from) filters.push(sql`e.entry_date >= ${query.from}::date`);
+  if (query.to) filters.push(sql`e.entry_date <= ${query.to}::date`);
+  if (query.accountId) {
+    filters.push(sql`exists (
+        select 1 from journal_lines l
+         where l.workspace_id = e.workspace_id and l.entry_id = e.id
+           and l.ledger_account_id = ${query.accountId}::uuid)`);
+  }
+  if (query.categoryId) {
+    filters.push(sql`exists (
+        select 1 from journal_lines l
+          join categories c on c.workspace_id = l.workspace_id and c.ledger_account_id = l.ledger_account_id
+         where l.workspace_id = e.workspace_id and l.entry_id = e.id
+           and (c.id = ${query.categoryId}::uuid or c.parent_id = ${query.categoryId}::uuid))`);
+  }
+  if (query.payeeId) filters.push(sql`e.payee_id = ${query.payeeId}::uuid`);
+  if (query.tagId) {
+    filters.push(sql`exists (
+        select 1 from entry_tags et
+         where et.workspace_id = e.workspace_id and et.entry_id = e.id
+           and et.tag_id = ${query.tagId}::uuid)`);
+  }
+  if (query.q) filters.push(matchesText(query.q));
+  return filters;
+}
+
+/** Keyset paging: entries after this one in newest-first order. */
+const olderThan = (c: { date: string; createdAt: string; id: string }) =>
+  sql`(e.entry_date, e.created_at, e.id) < (${c.date}::date, ${c.createdAt}::timestamptz, ${c.id}::uuid)`;
+
 /**
  * Income, expense, transfers and card payments (FR-TX-001..003, FR-TX-006 edit, FR-TX-007).
  * Transfers and card payments never touch an income or expense account. Every write is one balanced
@@ -261,47 +313,8 @@ export class TransactionsService {
 
   async list(workspaceId: string, query: TransactionListQuery): Promise<TransactionPage> {
     const after = decodeEntryCursor(query.cursor);
-    const filters: SQL[] = [NOT_REPLACED];
-    if (query.kind) {
-      filters.push(
-        sql`e.kind in (${sql.join(
-          query.kind.map((k) => sql`${k}`),
-          sql`, `,
-        )})`,
-      );
-    }
-    if (query.month) {
-      const { start, next } = monthRange(query.month);
-      filters.push(sql`e.entry_date >= ${start}::date and e.entry_date < ${next}::date`);
-    }
-    if (query.from) filters.push(sql`e.entry_date >= ${query.from}::date`);
-    if (query.to) filters.push(sql`e.entry_date <= ${query.to}::date`);
-    if (query.accountId) {
-      filters.push(sql`exists (
-        select 1 from journal_lines l
-         where l.workspace_id = e.workspace_id and l.entry_id = e.id
-           and l.ledger_account_id = ${query.accountId}::uuid)`);
-    }
-    if (query.categoryId) {
-      filters.push(sql`exists (
-        select 1 from journal_lines l
-          join categories c on c.workspace_id = l.workspace_id and c.ledger_account_id = l.ledger_account_id
-         where l.workspace_id = e.workspace_id and l.entry_id = e.id
-           and (c.id = ${query.categoryId}::uuid or c.parent_id = ${query.categoryId}::uuid))`);
-    }
-    if (query.payeeId) filters.push(sql`e.payee_id = ${query.payeeId}::uuid`);
-    if (query.tagId) {
-      filters.push(sql`exists (
-        select 1 from entry_tags et
-         where et.workspace_id = e.workspace_id and et.entry_id = e.id
-           and et.tag_id = ${query.tagId}::uuid)`);
-    }
-    if (query.q) filters.push(matchesText(query.q));
-    if (after) {
-      filters.push(
-        sql`(e.entry_date, e.created_at, e.id) < (${after.date}::date, ${after.createdAt}::timestamptz, ${after.id}::uuid)`,
-      );
-    }
+    const filters = filtersFor(query);
+    if (after) filters.push(olderThan(after));
     const rows = await this.rows(
       this.database.db,
       workspaceId,
@@ -317,6 +330,109 @@ export class TransactionsService {
           ? encodeEntryCursor(last.date, last.created_at_text, last.id)
           : null,
     };
+  }
+
+  /**
+   * CSV export (FR-TX-011): every transaction matching the list's filters, newest first, with
+   * names instead of ids, the split breakdown, payee, tags and source. Read in keyset batches;
+   * more than MAX_EXPORT_ROWS is refused so one request stays quick. The export is audited
+   * (row count only, never contents).
+   */
+  async exportCsv(
+    workspaceId: string,
+    actorUserId: string,
+    query: TransactionExportQuery,
+    requestId: string,
+  ): Promise<{ csv: string; rows: number }> {
+    const db = this.database.db;
+    const filters = filtersFor(query);
+    const found: Row[] = [];
+    for (;;) {
+      const last = found.at(-1);
+      const where = last
+        ? [...filters, olderThan({ date: last.date, createdAt: last.created_at_text, id: last.id })]
+        : filters;
+      const batch = await this.rows(db, workspaceId, sql.join(where, sql` and `), EXPORT_BATCH);
+      found.push(...batch);
+      if (found.length > MAX_EXPORT_ROWS) {
+        throw new BadRequestException({
+          message: `An export can hold up to ${MAX_EXPORT_ROWS} transactions. Choose a shorter period.`,
+          code: 'export_too_large',
+        });
+      }
+      if (batch.length < EXPORT_BATCH) break;
+    }
+
+    const [accountRows, categoryRows, payeeRows, tagRows] = await Promise.all([
+      db
+        .select({ id: ledgerAccounts.id, name: ledgerAccounts.name })
+        .from(ledgerAccounts)
+        .where(eq(ledgerAccounts.workspaceId, workspaceId)),
+      db
+        .select({ id: categories.id, name: categories.name, parentId: categories.parentId })
+        .from(categories)
+        .where(eq(categories.workspaceId, workspaceId)),
+      db
+        .select({ id: payees.id, name: payees.name })
+        .from(payees)
+        .where(eq(payees.workspaceId, workspaceId)),
+      db
+        .select({ id: tags.id, name: tags.name })
+        .from(tags)
+        .where(eq(tags.workspaceId, workspaceId)),
+    ]);
+    const names = (list: { id: string; name: string }[]) =>
+      new Map(list.map((x) => [x.id, x.name]));
+    const accountName = names(accountRows);
+    const payeeName = names(payeeRows);
+    const tagName = names(tagRows);
+    const categoryById = new Map(categoryRows.map((c) => [c.id, c]));
+    /** "Groceries", or "Groceries › Fish" for a subcategory, as in the app. */
+    const categoryLabel = (id: string | null) => {
+      const c = id ? categoryById.get(id) : undefined;
+      if (!c) return '';
+      const parent = c.parentId ? categoryById.get(c.parentId) : undefined;
+      return parent ? `${parent.name} › ${c.name}` : c.name;
+    };
+
+    const lines = found.map((r) => {
+      const { categoryId, splits } = categoryOf(r);
+      return csvRow([
+        r.date,
+        r.kind,
+        decimal(BigInt(r.amount)),
+        accountName.get(r.account_id) ?? '',
+        r.to_account_id ? (accountName.get(r.to_account_id) ?? '') : '',
+        categoryLabel(categoryId),
+        splits
+          .map((l) => `${categoryLabel(l.categoryId)}: ${decimal(BigInt(l.amount))}`)
+          .join('; '),
+        r.description ?? '',
+        r.note ?? '',
+        r.payee_id ? (payeeName.get(r.payee_id) ?? '') : '',
+        r.tag_ids
+          .map((id) => tagName.get(id) ?? '')
+          .filter(Boolean)
+          .sort((a, b) => a.localeCompare(b))
+          .join('; '),
+        r.source,
+        r.status,
+        r.id,
+        r.refund_of_entry_id ?? '',
+      ]);
+    });
+
+    await this.audit.record({
+      action: 'transactions.exported',
+      actorUserId,
+      workspaceId,
+      targetType: 'workspace',
+      targetId: workspaceId,
+      metadata: { rows: found.length, format: 'csv' },
+      requestId,
+    });
+    const header = transactionCsvColumns.join(',');
+    return { csv: `${CSV_BOM}${[header, ...lines].join('\r\n')}\r\n`, rows: found.length };
   }
 
   /** The current version of a transaction, with its earlier versions if it was edited. */

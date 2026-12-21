@@ -256,50 +256,87 @@ export const MAX_SEARCH_LENGTH = 100;
  * Search and filters (FR-TX-008). Every filter narrows the list (AND). The period is a month or
  * a date range (`from`/`to`, inclusive, either end optional), never both; omit both for all dates.
  */
-export const transactionListQuerySchema = z
-  .object({
-    month: monthSchema.optional(),
-    from: isoDateSchema.optional(),
-    to: isoDateSchema.optional(),
-    /** One kind or several, comma-separated (e.g. `transfer,card_payment`). */
-    kind: z
-      .string()
-      .max(80)
-      .optional()
-      .transform((v) => (v ? [...new Set(v.split(','))] : undefined))
-      .pipe(z.array(transactionKindSchema).min(1).optional()),
-    /**
-     * Text, case-insensitive: description, note, payee, category (or its main category) and
-     * account names. Blank means no search.
-     */
-    q: z
-      .string()
-      .trim()
-      .max(MAX_SEARCH_LENGTH)
-      .optional()
-      .transform((v) => v || undefined),
-    /** Either side of a transfer or card payment. */
-    accountId: uuidSchema.optional(),
-    /** A main category includes its subcategories; a split matches on any of its lines. */
-    categoryId: uuidSchema.optional(),
-    payeeId: uuidSchema.optional(),
-    tagId: uuidSchema.optional(),
+const transactionFilterSchema = z.object({
+  month: monthSchema.optional(),
+  from: isoDateSchema.optional(),
+  to: isoDateSchema.optional(),
+  /** One kind or several, comma-separated (e.g. `transfer,card_payment`). */
+  kind: z
+    .string()
+    .max(80)
+    .optional()
+    .transform((v) => (v ? [...new Set(v.split(','))] : undefined))
+    .pipe(z.array(transactionKindSchema).min(1).optional()),
+  /**
+   * Text, case-insensitive: description, note, payee, category (or its main category) and
+   * account names. Blank means no search.
+   */
+  q: z
+    .string()
+    .trim()
+    .max(MAX_SEARCH_LENGTH)
+    .optional()
+    .transform((v) => v || undefined),
+  /** Either side of a transfer or card payment. */
+  accountId: uuidSchema.optional(),
+  /** A main category includes its subcategories; a split matches on any of its lines. */
+  categoryId: uuidSchema.optional(),
+  payeeId: uuidSchema.optional(),
+  tagId: uuidSchema.optional(),
+});
+
+function checkPeriod(
+  v: { month?: string | undefined; from?: string | undefined; to?: string | undefined },
+  ctx: z.RefinementCtx,
+) {
+  if (v.month && (v.from || v.to)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['month'],
+      message: 'Use a month or a date range, not both.',
+    });
+  }
+  if (v.from && v.to && v.from > v.to) {
+    ctx.addIssue({ code: 'custom', path: ['to'], message: 'The range ends before it starts.' });
+  }
+}
+
+export const transactionListQuerySchema = transactionFilterSchema
+  .extend({
     cursor: z.string().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })
-  .superRefine((v, ctx) => {
-    if (v.month && (v.from || v.to)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['month'],
-        message: 'Use a month or a date range, not both.',
-      });
-    }
-    if (v.from && v.to && v.from > v.to) {
-      ctx.addIssue({ code: 'custom', path: ['to'], message: 'The range ends before it starts.' });
-    }
-  });
+  .superRefine(checkPeriod);
 export type TransactionListQuery = z.infer<typeof transactionListQuerySchema>;
+
+/** Most rows one CSV export returns; past this, narrow the dates. */
+export const MAX_EXPORT_ROWS = 20_000;
+
+/**
+ * CSV export (FR-TX-011): the same filters as the list, without paging, so the file holds what
+ * the user is looking at.
+ */
+export const transactionExportQuerySchema = transactionFilterSchema.superRefine(checkPeriod);
+export type TransactionExportQuery = z.infer<typeof transactionExportQuerySchema>;
+
+/** Columns of the exported CSV, in order. Headers are English so files work in any language. */
+export const transactionCsvColumns = [
+  'date',
+  'type',
+  'amount_bdt',
+  'account',
+  'destination',
+  'category',
+  'splits',
+  'description',
+  'note',
+  'payee',
+  'tags',
+  'source',
+  'status',
+  'id',
+  'refund_of_id',
+] as const;
 
 export const transactionPageSchema = z.object({
   transactions: z.array(transactionSchema),

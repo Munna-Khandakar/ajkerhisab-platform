@@ -2,22 +2,27 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Param,
   Patch,
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiHeader, ApiTags } from '@nestjs/swagger';
+import { ApiHeader, ApiProduces, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import {
   createRefundSchema,
   createTransactionSchema,
+  transactionExportQuerySchema,
   transactionListQuerySchema,
   updateTransactionSchema,
   uuidSchema,
   type CreateRefund,
+  type TransactionExportQuery,
   type TransactionListQuery,
   type UpdateTransaction,
 } from '@ajkerhisab/contracts';
@@ -29,6 +34,7 @@ import {
   RequireFeature,
   RequirePermission,
 } from '../../common/decorators.js';
+import { todayInDhaka } from '../../common/dates.js';
 import type { AppRequest, AuthUser, WorkspaceContext } from '../../common/request.js';
 import { FeatureGuard } from '../features/feature.guard.js';
 import { IdempotencyService } from '../ledger/idempotency.service.js';
@@ -83,6 +89,27 @@ export class TransactionsController {
         ),
     );
     return result;
+  }
+
+  /** CSV of the transactions matching the list's filters (FR-TX-011). Declared before `:id`. */
+  @Get('export')
+  @RequirePermission('finance.read')
+  @ApiProduces('text/csv')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Cache-Control', 'no-store')
+  async export(
+    @CurrentWorkspace() ws: WorkspaceContext,
+    @CurrentUser() user: AuthUser,
+    @Query({ schema: transactionExportQuerySchema }) query: TransactionExportQuery,
+    @Req() req: AppRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    const { csv } = await this.transactions.exportCsv(ws.id, user.id, query, req.requestId);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="ajkerhisab-transactions-${todayInDhaka()}.csv"`,
+    );
+    return csv;
   }
 
   @Get(':transactionId')

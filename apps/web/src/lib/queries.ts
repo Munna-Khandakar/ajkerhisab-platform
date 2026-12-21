@@ -137,26 +137,32 @@ export interface TransactionFilter {
   tagId?: string;
 }
 
+/** A filter as API query parameters; shared by the list and the CSV export. */
+export function transactionFilterParams(filter: TransactionFilter): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const key of [
+    'month',
+    'from',
+    'to',
+    'q',
+    'accountId',
+    'categoryId',
+    'payeeId',
+    'tagId',
+  ] as const) {
+    const value = filter[key];
+    if (value) params.set(key, value);
+  }
+  if (filter.kinds?.length) params.set('kind', filter.kinds.join(','));
+  return params;
+}
+
 export function useTransactions(workspaceId: string, filter: TransactionFilter) {
   return useInfiniteQuery({
     queryKey: keys.transactions(workspaceId, filter),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => {
-      const params = new URLSearchParams();
-      for (const key of [
-        'month',
-        'from',
-        'to',
-        'q',
-        'accountId',
-        'categoryId',
-        'payeeId',
-        'tagId',
-      ] as const) {
-        const value = filter[key];
-        if (value) params.set(key, value);
-      }
-      if (filter.kinds?.length) params.set('kind', filter.kinds.join(','));
+      const params = transactionFilterParams(filter);
       if (pageParam) params.set('cursor', pageParam);
       const query = params.toString();
       return api<TransactionPage>(
