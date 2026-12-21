@@ -23,6 +23,7 @@ import {
 } from '@ajkerhisab/db';
 import type { Locale } from '@ajkerhisab/i18n';
 import { todayInDhaka } from '../../common/dates.js';
+import { decodeEntryCursor, encodeEntryCursor } from '../../common/entry-cursor.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DATABASE } from '../database/database.module.js';
 import { LedgerService } from '../ledger/ledger.service.js';
@@ -41,27 +42,6 @@ export interface NewAccount {
 
 const notFound = () =>
   new NotFoundException({ message: 'Account not found.', code: 'account_not_found' });
-
-/** Cursor = base64url("<YYYY-MM-DD>|<created_at as PostgreSQL text>|<line uuid>"). */
-function decodeCursor(cursor: string | undefined) {
-  if (!cursor) return null;
-  const [date, createdAt, lineId] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
-  if (
-    !date ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-    !createdAt ||
-    !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:\d{2})?$/.test(createdAt) ||
-    Number.isNaN(Date.parse(createdAt.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'))) ||
-    !lineId ||
-    !/^[0-9a-f-]{36}$/.test(lineId)
-  ) {
-    throw new BadRequestException({ message: 'Invalid cursor.', code: 'invalid_cursor' });
-  }
-  return { date, createdAt, lineId };
-}
-
-const encodeCursor = (date: string, createdAt: string, lineId: string) =>
-  Buffer.from(`${date}|${createdAt}|${lineId}`, 'utf8').toString('base64url');
 
 /**
  * Accounts the user tracks (cash, bank, mobile wallets, cards). Balances always come from the
@@ -266,7 +246,7 @@ export class AccountsService {
   ): Promise<AccountEntryPage> {
     const account = await this.findVisible(this.database.db, workspaceId, accountId);
     const cls = classOf(account.subtype as AccountType);
-    const after = decodeCursor(cursor);
+    const after = decodeEntryCursor(cursor);
     const result = await this.database.db.execute<{
       entry_id: string;
       date: string;
@@ -294,7 +274,7 @@ export class AccountsService {
         from history
        ${
          after
-           ? sql`where (entry_date, created_at, line_id) < (${after.date}::date, ${after.createdAt}::timestamptz, ${after.lineId}::uuid)`
+           ? sql`where (entry_date, created_at, line_id) < (${after.date}::date, ${after.createdAt}::timestamptz, ${after.id}::uuid)`
            : sql``
        }
        order by entry_date desc, created_at desc, line_id desc
@@ -313,7 +293,7 @@ export class AccountsService {
       })),
       nextCursor:
         result.rows.length > limit && last
-          ? encodeCursor(last.date, last.created_at, last.line_id)
+          ? encodeEntryCursor(last.date, last.created_at, last.line_id)
           : null,
     };
   }

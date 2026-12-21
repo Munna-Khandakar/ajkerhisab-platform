@@ -20,3 +20,4 @@ export {
   inArray,
   count,
 } from 'drizzle-orm';
+export type { SQL } from 'drizzle-orm';

@@ -62,7 +62,7 @@
 |                | Details, history, balance history                             | Tested (running balance per posting; charts come with reports) |
 |                | Archive                                                       | Tested                                                         |
 |                | Reconcile (statement comparison)                              | Not started                                                    |
-| Transactions   | Income and expense                                            | Not started                                                    |
+| Transactions   | Income and expense                                            | Tested (create, list by month, details, edit as correction)    |
 |                | Transfers                                                     | Not started                                                    |
 |                | Card payments                                                 | Not started                                                    |
 |                | Splits                                                        | Not started                                                    |

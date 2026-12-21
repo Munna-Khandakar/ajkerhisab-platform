@@ -5,8 +5,10 @@ import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { Button } from '@ajkerhisab/ui';
 import { findParent, findSection } from '@/lib/navigation';
+import { useCanWriteFinance } from '../accounts/shared';
 import { useSession } from '../app-providers';
 import { useLocale, useT } from '../i18n-provider';
+import { useTransactionDialogs } from '../transactions/transaction-dialogs';
 import { useUpdateProfile } from '../use-preferences';
 
 function subscribeTheme(callback: () => void) {
@@ -24,6 +26,8 @@ export function Topbar({
   onOpenSearch: () => void;
 }) {
   const tr = useT();
+  const dialogs = useTransactionDialogs();
+  const canWrite = useCanWriteFinance();
   const locale = useLocale();
   const pathname = usePathname();
   const { me } = useSession();
@@ -103,15 +107,17 @@ export function Topbar({
         >
           {theme === 'dark' ? <Sun /> : <Moon />}
         </Button>
-        <Button
-          variant="primary"
-          disabled
-          title={tr('nav.addTransactionSoon')}
-          className="hidden sm:inline-flex"
-        >
-          <Plus />
-          <span className="hidden xl:inline">{tr('nav.addTransaction')}</span>
-        </Button>
+        {canWrite ? (
+          <Button
+            variant="primary"
+            aria-label={tr('nav.addTransaction')}
+            className="hidden sm:inline-flex"
+            onClick={() => dialogs.openCreate()}
+          >
+            <Plus />
+            <span className="hidden xl:inline">{tr('nav.addTransaction')}</span>
+          </Button>
+        ) : null}
         <span className="sr-only">{me.user.email}</span>
       </div>
     </header>

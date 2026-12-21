@@ -1,0 +1,532 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  accountTypes,
+  type TransactionDetail,
+  type TransactionKind,
+  type TransactionListQuery,
+  type TransactionPage,
+  type Transaction,
+  type TransactionVersion,
+  type UpdateTransaction,
+} from '@ajkerhisab/contracts';
+import {
+  and,
+  categories,
+  entryTags,
+  eq,
+  inArray,
+  journalEntries,
+  ledgerAccounts,
+  payees,
+  sql,
+  tags,
+  type Database,
+  type DatabaseHandle,
+  type SQL,
+} from '@ajkerhisab/db';
+import { todayInDhaka } from '../../common/dates.js';
+import { decodeEntryCursor, encodeEntryCursor } from '../../common/entry-cursor.js';
+import { AuditService } from '../audit/audit.service.js';
+import { DATABASE } from '../database/database.module.js';
+import type { LineInput } from '../ledger/ledger.rules.js';
+import { LedgerService } from '../ledger/ledger.service.js';
+
+export interface NewTransaction {
+  kind: TransactionKind;
+  amount: bigint;
+  date: string;
+  accountId: string;
+  categoryId: string;
+  description: string;
+  payeeId?: string | null;
+  tagIds?: string[];
+  note?: string;
+}
+
+/** What an income/expense entry consists of, in domain terms. */
+interface Shape {
+  kind: TransactionKind;
+  amount: bigint;
+  date: string;
+  accountId: string;
+  categoryId: string;
+  description: string;
+  note: string | null;
+  payeeId: string | null;
+  tagIds: string[];
+}
+
+/** References the user's current version already uses; they stay usable after archiving. */
+interface Kept {
+  accountId?: string;
+  categoryId?: string;
+  payeeId?: string | null;
+  tagIds?: string[];
+}
+
+type Row = {
+  id: string;
+  date: string;
+  kind: TransactionKind;
+  status: 'posted' | 'reversed';
+  description: string | null;
+  note: string | null;
+  payee_id: string | null;
+  source: Transaction['source'];
+  edited: boolean;
+  created_at: Date | string;
+  created_at_text: string;
+  account_id: string;
+  amount: string;
+  category_id: string;
+  tag_ids: string[];
+};
+
+const FINANCIAL_FIELDS = ['kind', 'amount', 'date', 'accountId', 'categoryId'] as const;
+
+const fail = (
+  status: 'not_found' | 'archived' | 'invalid',
+  code: string,
+  message: string,
+  path?: string,
+) => {
+  const body = { message, code, ...(path ? { issues: [{ path, message }] } : {}) };
+  if (status === 'not_found') return new NotFoundException(body);
+  if (status === 'archived')
+    return new UnprocessableEntityException({ error: 'Unprocessable Entity', ...body });
+  return new BadRequestException({ error: 'Bad Request', ...body });
+};
+
+const notFound = () =>
+  new NotFoundException({ message: 'Transaction not found.', code: 'transaction_not_found' });
+
+/** Income: Dr account · Cr category. Expense: Dr category · Cr account. */
+function linesFor(
+  kind: TransactionKind,
+  amount: bigint,
+  account: string,
+  category: string,
+): LineInput[] {
+  return kind === 'income'
+    ? [
+        { accountId: account, amount },
+        { accountId: category, amount: -amount },
+      ]
+    : [
+        { accountId: category, amount },
+        { accountId: account, amount: -amount },
+      ];
+}
+
+const toIso = (v: Date | string) => (v instanceof Date ? v : new Date(v)).toISOString();
+
+const toDto = (r: Row): Transaction => ({
+  id: r.id,
+  kind: r.kind,
+  date: r.date,
+  amount: r.amount,
+  accountId: r.account_id,
+  categoryId: r.category_id,
+  description: r.description ?? '',
+  note: r.note,
+  payeeId: r.payee_id,
+  tagIds: r.tag_ids,
+  source: r.source,
+  edited: r.edited,
+  createdAt: toIso(r.created_at),
+});
+
+/**
+ * Income and expense (FR-TX-001, FR-TX-006 edit, FR-TX-007). Every write is one balanced
+ * journal entry posted through LedgerService inside the caller's transaction, which also holds
+ * the idempotency record and the audit event. Amounts never leave bigint.
+ */
+@Injectable()
+export class TransactionsService {
+  constructor(
+    @Inject(DATABASE) private readonly database: DatabaseHandle,
+    private readonly ledger: LedgerService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async list(workspaceId: string, query: TransactionListQuery): Promise<TransactionPage> {
+    const after = decodeEntryCursor(query.cursor);
+    const filters: SQL[] = [sql`e.status = 'posted'`];
+    if (query.kind) filters.push(sql`e.kind = ${query.kind}`);
+    if (query.month) {
+      const [y, m] = query.month.split('-').map(Number) as [number, number];
+      const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+      filters.push(
+        sql`e.entry_date >= ${`${query.month}-01`}::date and e.entry_date < ${next}::date`,
+      );
+    }
+    if (after) {
+      filters.push(
+        sql`(e.entry_date, e.created_at, e.id) < (${after.date}::date, ${after.createdAt}::timestamptz, ${after.id}::uuid)`,
+      );
+    }
+    const rows = await this.rows(
+      this.database.db,
+      workspaceId,
+      sql.join(filters, sql` and `),
+      query.limit + 1,
+    );
+    const page = rows.slice(0, query.limit);
+    const last = page.at(-1);
+    return {
+      transactions: page.map(toDto),
+      nextCursor:
+        rows.length > query.limit && last
+          ? encodeEntryCursor(last.date, last.created_at_text, last.id)
+          : null,
+    };
+  }
+
+  /** The current version of a transaction, with its earlier versions if it was edited. */
+  async get(
+    workspaceId: string,
+    entryId: string,
+    db: Database = this.database.db,
+  ): Promise<TransactionDetail> {
+    const [row] = await this.rows(
+      db,
+      workspaceId,
+      sql`e.id = ${entryId}::uuid and e.status = 'posted'`,
+      1,
+    );
+    if (!row) throw notFound();
+    const chain = await db.execute<{ id: string; depth: number }>(sql`
+      with recursive chain as (
+        select replaces_entry_id as id, 1 as depth from journal_entries
+         where workspace_id = ${workspaceId} and id = ${entryId}::uuid and replaces_entry_id is not null
+        union all
+        select e.replaces_entry_id, c.depth + 1 from journal_entries e
+          join chain c on e.id = c.id
+         where e.workspace_id = ${workspaceId} and e.replaces_entry_id is not null
+      )
+      select id, depth from chain order by depth`);
+    const ids = chain.rows.map((r) => r.id);
+    const versions = ids.length
+      ? await this.rows(
+          db,
+          workspaceId,
+          sql`e.id in (${sql.join(
+            ids.map((id) => sql`${id}::uuid`),
+            sql`, `,
+          )})`,
+          ids.length,
+        )
+      : [];
+    const byId = new Map(versions.map((v) => [v.id, v]));
+    return {
+      ...toDto(row),
+      history: ids.flatMap((id): TransactionVersion[] => {
+        const v = byId.get(id);
+        return v
+          ? [
+              {
+                id: v.id,
+                kind: v.kind,
+                date: v.date,
+                amount: v.amount,
+                accountId: v.account_id,
+                categoryId: v.category_id,
+                createdAt: toIso(v.created_at),
+              },
+            ]
+          : [];
+      }),
+    };
+  }
+
+  async create(
+    tx: Database,
+    workspaceId: string,
+    actorUserId: string,
+    input: NewTransaction,
+    requestId: string,
+  ): Promise<TransactionDetail> {
+    const shape: Shape = {
+      ...input,
+      note: input.note || null,
+      payeeId: input.payeeId ?? null,
+      tagIds: input.tagIds ?? [],
+    };
+    this.assertDate(shape.date);
+    const refs = await this.resolve(tx, workspaceId, shape, {});
+    const { entry } = await this.ledger.post(tx, {
+      workspaceId,
+      actorUserId,
+      entryDate: shape.date,
+      kind: shape.kind,
+      currency: 'BDT',
+      lines: linesFor(shape.kind, shape.amount, refs.accountLedgerId, refs.categoryLedgerId),
+      description: shape.description,
+      note: shape.note,
+      payeeId: shape.payeeId,
+    });
+    await this.setTags(tx, workspaceId, entry.id, shape.tagIds);
+    await this.audit.record(
+      {
+        action: 'transaction.created',
+        actorUserId,
+        workspaceId,
+        targetType: 'transaction',
+        targetId: entry.id,
+        // Kind and source only: amounts and descriptions stay out of the audit trail.
+        metadata: { kind: shape.kind, source: 'manual' },
+        requestId,
+      },
+      tx,
+    );
+    return this.get(workspaceId, entry.id, tx);
+  }
+
+  /**
+   * Edit the current version. A financial change (kind, amount, date, account, category)
+   * reverses it and posts a linked replacement with a new id; anything else changes in place.
+   */
+  async update(
+    tx: Database,
+    workspaceId: string,
+    actorUserId: string,
+    entryId: string,
+    input: UpdateTransaction,
+    requestId: string,
+  ): Promise<TransactionDetail> {
+    const [locked] = await tx
+      .select({
+        status: journalEntries.status,
+        kind: journalEntries.kind,
+        source: journalEntries.source,
+      })
+      .from(journalEntries)
+      .where(and(eq(journalEntries.workspaceId, workspaceId), eq(journalEntries.id, entryId)))
+      .for('update');
+    if (!locked || (locked.kind !== 'income' && locked.kind !== 'expense')) throw notFound();
+    if (locked.status !== 'posted') {
+      throw new ConflictException({
+        error: 'Conflict',
+        message: 'This transaction was edited since you opened it. Open the latest version.',
+        code: 'transaction_replaced',
+      });
+    }
+    const current = await this.get(workspaceId, entryId, tx);
+    const next: Shape = {
+      kind: input.kind ?? current.kind,
+      amount: input.amount !== undefined ? BigInt(input.amount) : BigInt(current.amount),
+      date: input.date ?? current.date,
+      accountId: input.accountId ?? current.accountId,
+      categoryId: input.categoryId ?? current.categoryId,
+      description: input.description ?? current.description,
+      note: input.note !== undefined ? input.note || null : current.note,
+      payeeId: input.payeeId !== undefined ? input.payeeId : current.payeeId,
+      tagIds: input.tagIds ?? current.tagIds,
+    };
+    const financial = FINANCIAL_FIELDS.filter((f) =>
+      f === 'amount' ? next.amount !== BigInt(current.amount) : next[f] !== current[f],
+    );
+    const fields = (Object.keys(input) as (keyof UpdateTransaction)[]).filter((f) =>
+      f === 'amount' ? financial.includes('amount') : true,
+    );
+    const kept: Kept = {
+      accountId: current.accountId,
+      categoryId: current.categoryId,
+      payeeId: current.payeeId,
+      tagIds: current.tagIds,
+    };
+
+    if (financial.length) {
+      if (input.date !== undefined && input.date !== current.date) this.assertDate(next.date);
+      const refs = await this.resolve(tx, workspaceId, next, kept);
+      const { replacement } = await this.ledger.correct(tx, entryId, {
+        workspaceId,
+        actorUserId,
+        entryDate: next.date,
+        kind: next.kind,
+        currency: 'BDT',
+        lines: linesFor(next.kind, next.amount, refs.accountLedgerId, refs.categoryLedgerId),
+        description: next.description,
+        note: next.note,
+        payeeId: next.payeeId,
+        source: locked.source,
+        allowArchivedAccountIds: refs.keptLedgerIds,
+      });
+      await this.setTags(tx, workspaceId, replacement.entry.id, next.tagIds);
+      await this.audit.record(
+        {
+          action: 'transaction.edited',
+          actorUserId,
+          workspaceId,
+          targetType: 'transaction',
+          targetId: replacement.entry.id,
+          metadata: { replaces: entryId, fields },
+          requestId,
+        },
+        tx,
+      );
+      return this.get(workspaceId, replacement.entry.id, tx);
+    }
+
+    await this.resolve(tx, workspaceId, next, kept);
+    await tx
+      .update(journalEntries)
+      .set({ description: next.description, note: next.note, payeeId: next.payeeId })
+      .where(and(eq(journalEntries.workspaceId, workspaceId), eq(journalEntries.id, entryId)));
+    if (input.tagIds !== undefined) {
+      await tx
+        .delete(entryTags)
+        .where(and(eq(entryTags.workspaceId, workspaceId), eq(entryTags.entryId, entryId)));
+      await this.setTags(tx, workspaceId, entryId, next.tagIds);
+    }
+    await this.audit.record(
+      {
+        action: 'transaction.updated',
+        actorUserId,
+        workspaceId,
+        targetType: 'transaction',
+        targetId: entryId,
+        metadata: { fields },
+        requestId,
+      },
+      tx,
+    );
+    return this.get(workspaceId, entryId, tx);
+  }
+
+  private assertDate(date: string) {
+    if (date > todayInDhaka()) {
+      throw fail('invalid', 'future_date', 'The date can’t be in the future.', 'date');
+    }
+  }
+
+  /**
+   * Check every reference belongs to the workspace and fits: a user account, a category of the
+   * transaction's kind, a payee, tags. Archived ones are refused unless the current version
+   * already uses them. Another workspace's id looks exactly like a missing one.
+   */
+  private async resolve(tx: Database, workspaceId: string, shape: Shape, kept: Kept) {
+    const [account] = await tx
+      .select({ id: ledgerAccounts.id, archivedAt: ledgerAccounts.archivedAt })
+      .from(ledgerAccounts)
+      .where(
+        and(
+          eq(ledgerAccounts.workspaceId, workspaceId),
+          eq(ledgerAccounts.id, shape.accountId),
+          inArray(ledgerAccounts.subtype, [...accountTypes]),
+        ),
+      );
+    if (!account) throw fail('not_found', 'account_not_found', 'Account not found.', 'accountId');
+    if (account.archivedAt && kept.accountId !== account.id) {
+      throw fail('archived', 'account_archived', 'This account is archived.', 'accountId');
+    }
+
+    const [category] = await tx
+      .select({
+        kind: categories.kind,
+        ledgerAccountId: categories.ledgerAccountId,
+        archivedAt: categories.archivedAt,
+      })
+      .from(categories)
+      .where(and(eq(categories.workspaceId, workspaceId), eq(categories.id, shape.categoryId)));
+    if (!category)
+      throw fail('not_found', 'category_not_found', 'Category not found.', 'categoryId');
+    if (category.kind !== shape.kind) {
+      throw fail(
+        'invalid',
+        'category_kind_mismatch',
+        `Choose an ${shape.kind} category.`,
+        'categoryId',
+      );
+    }
+    if (category.archivedAt && kept.categoryId !== shape.categoryId) {
+      throw fail('archived', 'category_archived', 'This category is archived.', 'categoryId');
+    }
+
+    if (shape.payeeId) {
+      const [payee] = await tx
+        .select({ archivedAt: payees.archivedAt })
+        .from(payees)
+        .where(and(eq(payees.workspaceId, workspaceId), eq(payees.id, shape.payeeId)));
+      if (!payee) throw fail('not_found', 'payee_not_found', 'Payee not found.', 'payeeId');
+      if (payee.archivedAt && kept.payeeId !== shape.payeeId) {
+        throw fail('archived', 'payee_archived', 'This payee is archived.', 'payeeId');
+      }
+    }
+
+    if (shape.tagIds.length) {
+      const found = await tx
+        .select({ id: tags.id, archivedAt: tags.archivedAt })
+        .from(tags)
+        .where(and(eq(tags.workspaceId, workspaceId), inArray(tags.id, shape.tagIds)));
+      if (found.length !== shape.tagIds.length) {
+        throw fail('not_found', 'tag_not_found', 'Tag not found.', 'tagIds');
+      }
+      if (found.some((t) => t.archivedAt && !kept.tagIds?.includes(t.id))) {
+        throw fail('archived', 'tag_archived', 'A chosen tag is archived.', 'tagIds');
+      }
+    }
+
+    const keptLedgerIds = [
+      ...(kept.accountId === account.id ? [account.id] : []),
+      ...(kept.categoryId === shape.categoryId ? [category.ledgerAccountId] : []),
+    ];
+    return {
+      accountLedgerId: account.id,
+      categoryLedgerId: category.ledgerAccountId,
+      keptLedgerIds,
+    };
+  }
+
+  private async setTags(tx: Database, workspaceId: string, entryId: string, tagIds: string[]) {
+    if (!tagIds.length) return;
+    await tx.insert(entryTags).values(tagIds.map((tagId) => ({ workspaceId, entryId, tagId })));
+  }
+
+  /**
+   * Income/expense entries as domain rows: the account line (asset or liability) gives the
+   * account and the amount; the category line gives the category.
+   */
+  private async rows(db: Database, workspaceId: string, where: SQL, limit: number): Promise<Row[]> {
+    const result = await db.execute<Row>(sql`
+      select e.id, e.entry_date::text as date, e.kind, e.status, e.description, e.note,
+             e.payee_id, e.source, e.replaces_entry_id is not null as edited,
+             e.created_at, e.created_at::text as created_at_text,
+             acct.ledger_account_id as account_id, abs(acct.amount)::text as amount,
+             cat.id as category_id, coalesce(tg.ids, '{}') as tag_ids
+        from journal_entries e
+        join lateral (
+          select l.ledger_account_id, l.amount
+            from journal_lines l
+            join ledger_accounts a on a.workspace_id = l.workspace_id and a.id = l.ledger_account_id
+           where l.workspace_id = e.workspace_id and l.entry_id = e.id
+             and a.class in ('asset', 'liability')
+           order by l.line_no limit 1
+        ) acct on true
+        join lateral (
+          select c.id
+            from journal_lines l
+            join categories c on c.workspace_id = l.workspace_id and c.ledger_account_id = l.ledger_account_id
+           where l.workspace_id = e.workspace_id and l.entry_id = e.id
+           order by l.line_no limit 1
+        ) cat on true
+        left join lateral (
+          select array_agg(et.tag_id::text order by et.tag_id) as ids
+            from entry_tags et
+           where et.workspace_id = e.workspace_id and et.entry_id = e.id
+        ) tg on true
+       where e.workspace_id = ${workspaceId}
+         and e.kind in ('income', 'expense')
+         and ${where}
+       order by e.entry_date desc, e.created_at desc, e.id desc
+       limit ${limit}`);
+    return result.rows;
+  }
+}

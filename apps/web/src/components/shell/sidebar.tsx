@@ -8,8 +8,10 @@ import { Brand, Brandmark, Button, cn } from '@ajkerhisab/ui';
 import { hardNavigate } from '@/lib/browser';
 import { authPost } from '@/lib/client-api';
 import { navigation, type NavItem, type NavLeaf } from '@/lib/navigation';
+import { useCanWriteFinance } from '../accounts/shared';
 import { useSession } from '../app-providers';
 import { useT } from '../i18n-provider';
+import { useTransactionDialogs } from '../transactions/transaction-dialogs';
 import { navIcons } from './icons';
 
 const linkBase =
@@ -116,6 +118,8 @@ export function SidebarContent({
 }) {
   const tr = useT();
   const { me, workspace } = useSession();
+  const dialogs = useTransactionDialogs();
+  const canWrite = useCanWriteFinance();
   const initials = (me.user.name || me.user.email)
     .split(/\s+/)
     .map((w) => w[0])
@@ -160,15 +164,19 @@ export function SidebarContent({
         </div>
       )}
 
-      <Button
-        variant="primary"
-        disabled
-        title={tr('nav.addTransactionSoon')}
-        className={cn(collapsed && 'px-0')}
-      >
-        <Plus />
-        <span className={cn(collapsed && 'sr-only')}>{tr('nav.addTransaction')}</span>
-      </Button>
+      {canWrite ? (
+        <Button
+          variant="primary"
+          className={cn(collapsed && 'px-0')}
+          onClick={() => {
+            onNavigate?.();
+            dialogs.openCreate();
+          }}
+        >
+          <Plus />
+          <span className={cn(collapsed && 'sr-only')}>{tr('nav.addTransaction')}</span>
+        </Button>
+      ) : null}
 
       <nav
         aria-label={tr('nav.mainMenu')}

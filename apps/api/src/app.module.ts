@@ -15,6 +15,7 @@ import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { OrganizeModule } from './modules/organize/organize.module.js';
+import { TransactionsModule } from './modules/transactions/transactions.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
 
@@ -44,6 +45,7 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
     LedgerModule,
     AccountsModule,
     OrganizeModule,
+    TransactionsModule,
     OnboardingModule,
   ],
   providers: [

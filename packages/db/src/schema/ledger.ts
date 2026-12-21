@@ -18,6 +18,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { users } from './auth.js';
+import { payees } from './organize.js';
 import { workspaces } from './workspaces.js';
 
 /**
@@ -166,6 +167,8 @@ export const journalEntries = pgTable(
     currency: text().notNull().default('BDT'),
     description: text(),
     note: text(),
+    /** Who was paid or who paid (FR-TX-007). Descriptive: may change in place after posting. */
+    payeeId: uuid(),
     source: journalEntrySource().notNull().default('manual'),
     /** Set on a reversal entry: the entry it cancels. At most one reversal per entry. */
     reversesEntryId: uuid(),
@@ -197,10 +200,16 @@ export const journalEntries = pgTable(
       columns: [t.workspaceId, t.replacesEntryId],
       foreignColumns: [t.workspaceId, t.id],
     }),
+    foreignKey({
+      name: 'journal_entries_payee_fk',
+      columns: [t.workspaceId, t.payeeId],
+      foreignColumns: [payees.workspaceId, payees.id],
+    }),
     uniqueIndex('journal_entries_one_reversal').on(t.reversesEntryId),
     uniqueIndex('journal_entries_one_replacement').on(t.replacesEntryId),
     index('journal_entries_workspace_date_idx').on(t.workspaceId, t.entryDate, t.id),
     index('journal_entries_refund_of_idx').on(t.refundOfEntryId),
+    index('journal_entries_payee_idx').on(t.workspaceId, t.payeeId),
     check('journal_entries_currency_format', currencyCheck('currency')),
     check(
       'journal_entries_reversal_link',

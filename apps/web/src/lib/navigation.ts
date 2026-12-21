@@ -51,12 +51,12 @@ export const navigation: NavGroup[] = [
     items: [
       { href: '/dashboard', label: 'nav.dashboard', icon: 'grid', status: 'ready' },
       {
-        ...b('/transactions', 'nav.transactions'),
+        ...r('/transactions', 'nav.transactions'),
         icon: 'arrows',
         children: [
-          b('/transactions', 'nav.transactions.all'),
-          b('/transactions/income', 'nav.transactions.income'),
-          b('/transactions/expense', 'nav.transactions.expense'),
+          r('/transactions', 'nav.transactions.all'),
+          r('/transactions/income', 'nav.transactions.income'),
+          r('/transactions/expense', 'nav.transactions.expense'),
           b('/transactions/transfer', 'nav.transactions.transfer'),
           b('/transactions/recurring', 'nav.transactions.recurring'),
         ],

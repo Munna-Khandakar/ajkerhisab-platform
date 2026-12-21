@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountInputValue, formatBdt, parseAmountInput } from './money';
+import { amountInputValue, formatBdt, parseAmountInput, parseTransactionAmount } from './money';
 
 describe('money helpers', () => {
   it('parses English and Bangla input exactly, never via floats', () => {
@@ -22,5 +22,14 @@ describe('money helpers', () => {
   it('round-trips amounts for editable fields', () => {
     expect(amountInputValue('125050')).toBe('1250.50');
     expect(amountInputValue('50000')).toBe('500');
+  });
+
+  it('accepts transaction amounts above zero up to ৳1,000,000,000.00 only', () => {
+    expect(parseTransactionAmount('১,২৫০.৫০')).toBe('125050');
+    expect(parseTransactionAmount('0.01')).toBe('1');
+    expect(parseTransactionAmount('1,000,000,000')).toBe('100000000000');
+    for (const bad of ['', '0', '0.00', '1,000,000,000.01', '12.345', '-5', 'abc']) {
+      expect(parseTransactionAmount(bad)).toBeNull();
+    }
   });
 });

@@ -27,9 +27,15 @@ export interface PostEntryInput {
   lines: readonly LineInput[];
   description?: string | null;
   note?: string | null;
+  payeeId?: string | null;
   source?: JournalEntrySource;
   refundOfEntryId?: string | null;
   replacesEntryId?: string | null;
+  /**
+   * Archived accounts this entry may still post to. Only for corrections that keep an account
+   * the original already used; new entries never post to archived accounts.
+   */
+  allowArchivedAccountIds?: readonly string[];
 }
 
 export interface ReverseInput {
@@ -61,7 +67,13 @@ export class LedgerService {
 
   async post(tx: Database, input: PostEntryInput): Promise<PostedEntry> {
     assertBalanced(input.lines);
-    await this.checkAccounts(tx, input.workspaceId, input.currency, input.lines, false);
+    await this.checkAccounts(
+      tx,
+      input.workspaceId,
+      input.currency,
+      input.lines,
+      input.allowArchivedAccountIds ?? [],
+    );
     return this.insert(tx, {
       workspaceId: input.workspaceId,
       entryDate: input.entryDate,
@@ -69,6 +81,7 @@ export class LedgerService {
       currency: input.currency,
       description: input.description ?? null,
       note: input.note ?? null,
+      payeeId: input.payeeId ?? null,
       source: input.source ?? 'manual',
       refundOfEntryId: input.refundOfEntryId ?? null,
       replacesEntryId: input.replacesEntryId ?? null,
@@ -184,7 +197,8 @@ export class LedgerService {
     workspaceId: string,
     currency: string,
     lines: readonly LineInput[],
-    allowArchived: boolean,
+    /** true: any archived account (reversals); a list: only those (corrections). */
+    allowArchived: boolean | readonly string[],
   ): Promise<void> {
     const ids = [...new Set(lines.map((l) => l.accountId))];
     const accounts = await tx
@@ -199,7 +213,10 @@ export class LedgerService {
     if (accounts.length !== ids.length) throw new LedgerRuleError('account_not_found');
     for (const account of accounts) {
       if (account.currency !== currency) throw new LedgerRuleError('currency_mismatch');
-      if (account.archivedAt && !allowArchived) throw new LedgerRuleError('account_archived');
+      const allowed =
+        allowArchived === true ||
+        (Array.isArray(allowArchived) && allowArchived.includes(account.id));
+      if (account.archivedAt && !allowed) throw new LedgerRuleError('account_archived');
     }
   }
 

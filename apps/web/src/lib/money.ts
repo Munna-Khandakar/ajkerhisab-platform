@@ -1,4 +1,5 @@
 import { formatMoney, fromMinorString, safeParseMoney } from '@ajkerhisab/money';
+import { transactionAmountSchema } from '@ajkerhisab/contracts';
 import type { Locale } from '@ajkerhisab/i18n';
 
 /** Display an API amount (integer minor-unit string) as BDT, e.g. "৳১২,৩৪,৫৬৭.৫০". */
@@ -24,4 +25,14 @@ export function amountInputValue(minor: string): string {
   const whole = value / 100n;
   const fraction = (value % 100n).toString().padStart(2, '0');
   return fraction === '00' ? whole.toString() : `${whole}.${fraction}`;
+}
+
+/**
+ * Parse a transaction amount: like `parseAmountInput`, but it must be more than zero and at
+ * most ৳1,000,000,000.00 (FR-TX-001). Returns the minor-unit string, or null.
+ */
+export function parseTransactionAmount(text: string): string | null {
+  if (!text.trim()) return null;
+  const minor = parseAmountInput(text);
+  return minor !== null && transactionAmountSchema.safeParse(minor).success ? minor : null;
 }

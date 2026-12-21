@@ -10,6 +10,16 @@ export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input data-slot="input" className={cn(control, className)} {...props} />;
 }
 
+export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
+  return (
+    <textarea
+      data-slot="textarea"
+      className={cn(control, 'min-h-20 resize-y', className)}
+      {...props}
+    />
+  );
+}
+
 export function Select({ className, ...props }: ComponentProps<'select'>) {
   return (
     <select data-slot="select" className={cn(control, 'appearance-auto', className)} {...props} />

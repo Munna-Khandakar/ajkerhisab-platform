@@ -5,13 +5,14 @@ import {
   index,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { ledgerAccounts } from './ledger.js';
+import { journalEntries, ledgerAccounts } from './ledger.js';
 import { workspaces } from './workspaces.js';
 
 /**
@@ -129,6 +130,35 @@ export const tags = pgTable(
       .on(t.workspaceId, t.defaultKey)
       .where(sql`${t.defaultKey} IS NOT NULL`),
     check('tags_color_format', colorCheck('color')),
+  ],
+);
+
+/**
+ * Tags on a journal entry (FR-TX-007). Descriptive like the payee: changed in place, never by
+ * reversal. An edit that posts a replacement entry copies the tags to it.
+ */
+export const entryTags = pgTable(
+  'entry_tags',
+  {
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    entryId: uuid().notNull(),
+    tagId: uuid().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.entryId, t.tagId] }),
+    foreignKey({
+      name: 'entry_tags_entry_fk',
+      columns: [t.workspaceId, t.entryId],
+      foreignColumns: [journalEntries.workspaceId, journalEntries.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'entry_tags_tag_fk',
+      columns: [t.workspaceId, t.tagId],
+      foreignColumns: [tags.workspaceId, tags.id],
+    }),
+    index('entry_tags_tag_idx').on(t.workspaceId, t.tagId),
   ],
 );
 

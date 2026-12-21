@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { WorkspaceDetail } from '@ajkerhisab/contracts';
 import { Badge, Button, Card, CardDescription, CardTitle } from '@ajkerhisab/ui';
 import { api } from '@/lib/client-api';
-import { keys, useAccounts, useWorkspaceDetail } from '@/lib/queries';
+import { keys, useAccounts, useTransactions, useWorkspaceDetail } from '@/lib/queries';
 import { AccountIcon, Money } from '../accounts/shared';
 import { useSession } from '../app-providers';
 import { useT } from '../i18n-provider';
@@ -17,6 +17,7 @@ export function Dashboard() {
   const { me, workspace } = useSession();
   const detail = useWorkspaceDetail(workspace.id);
   const accounts = useAccounts(workspace.id);
+  const transactions = useTransactions(workspace.id, {});
   const qc = useQueryClient();
   const dismiss = useMutation({
     mutationFn: () =>
@@ -37,7 +38,11 @@ export function Dashboard() {
       done: (accounts.data?.accounts.length ?? 0) > 0,
       href: '/accounts',
     },
-    { key: 'dashboard.checklist.transaction', done: false, pending: true },
+    {
+      key: 'dashboard.checklist.transaction',
+      done: (transactions.data?.pages[0]?.transactions.length ?? 0) > 0,
+      href: '/transactions',
+    },
   ] as const;
   const done = checklist.filter((c) => c.done).length;
 

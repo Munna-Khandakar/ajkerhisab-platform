@@ -1,0 +1,592 @@
+import { randomUUID } from 'node:crypto';
+import {
+  auditEvents,
+  eq,
+  journalEntries,
+  journalLines,
+  sql,
+  workspaceMembers,
+} from '@ajkerhisab/db';
+import { todayInDhaka } from '../src/common/dates.js';
+import { boot, onboardedUser, ORIGIN, shutdown, signIn, type Harness } from './helpers.js';
+
+/** Income and expense transactions (FR-TX-001, 006 edit, 007, 009, 010) over real HTTP. */
+let h: Harness;
+
+beforeAll(async () => {
+  h = await boot();
+});
+
+afterAll(async () => {
+  await shutdown(h);
+});
+
+type User = Awaited<ReturnType<typeof onboardedUser>>;
+interface Category {
+  id: string;
+  name: string;
+  kind: 'income' | 'expense';
+}
+
+const as = (u: { cookie: string }) => ({
+  get: (path: string) => h.http.get(path).set('Cookie', u.cookie).set('Origin', ORIGIN),
+  post: (path: string, body: unknown, key: string | null = randomUUID()) => {
+    const req = h.http.post(path).set('Cookie', u.cookie).set('Origin', ORIGIN);
+    return (key ? req.set('Idempotency-Key', key) : req).send(body as object);
+  },
+  patch: (path: string, body: unknown, key: string | null = randomUUID()) => {
+    const req = h.http.patch(path).set('Cookie', u.cookie).set('Origin', ORIGIN);
+    return (key ? req.set('Idempotency-Key', key) : req).send(body as object);
+  },
+});
+
+const base = (u: { workspaceId: string }) => `/v1/workspaces/${u.workspaceId}`;
+
+const tomorrow = () => {
+  const d = new Date(`${todayInDhaka()}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+/** A user with Cash (৳1,000.00) and a card, plus the default categories. */
+async function setup(u?: User) {
+  const user = u ?? (await onboardedUser(h));
+  const cash = (
+    await as(user)
+      .post(`${base(user)}/accounts`, { name: 'Cash', type: 'cash', openingBalance: '100000' })
+      .expect(201)
+  ).body;
+  const card = (
+    await as(user)
+      .post(`${base(user)}/accounts`, { name: 'Card', type: 'credit_card' })
+      .expect(201)
+  ).body;
+  const cats: Category[] = (
+    await as(user)
+      .get(`${base(user)}/categories`)
+      .expect(200)
+  ).body.categories;
+  const income = cats.find((c) => c.kind === 'income')!;
+  const expense = cats.find((c) => c.kind === 'expense')!;
+  const otherExpense = cats.filter((c) => c.kind === 'expense')[1]!;
+  return { user, cash, card, income, expense, otherExpense };
+}
+
+type Setup = Awaited<ReturnType<typeof setup>>;
+
+const expenseBody = (s: Setup, extra: Record<string, unknown> = {}) => ({
+  kind: 'expense',
+  amount: '25050',
+  date: '2025-03-10',
+  accountId: s.cash.id,
+  categoryId: s.expense.id,
+  description: 'Weekly groceries',
+  ...extra,
+});
+
+async function create(s: Setup, body: Record<string, unknown>, status = 201) {
+  return (
+    await as(s.user)
+      .post(`${base(s.user)}/transactions`, body)
+      .expect(status)
+  ).body;
+}
+
+const balanceOf = async (s: Setup, accountId: string) =>
+  (
+    await as(s.user)
+      .get(`${base(s.user)}/accounts/${accountId}`)
+      .expect(200)
+  ).body.balance as string;
+
+const linesOf = (entryId: string) =>
+  h.database.db
+    .select({ accountId: journalLines.ledgerAccountId, amount: journalLines.amount })
+    .from(journalLines)
+    .where(eq(journalLines.entryId, entryId))
+    .orderBy(journalLines.lineNo);
+
+describe('recording income and expense', () => {
+  it('posts an expense as Dr category · Cr account and an income as Dr account · Cr category', async () => {
+    const s = await setup();
+    const expense = await create(s, expenseBody(s, { note: 'Fish and rice' }));
+    expect(expense).toMatchObject({
+      kind: 'expense',
+      amount: '25050',
+      date: '2025-03-10',
+      accountId: s.cash.id,
+      categoryId: s.expense.id,
+      description: 'Weekly groceries',
+      note: 'Fish and rice',
+      payeeId: null,
+      tagIds: [],
+      source: 'manual',
+      edited: false,
+      history: [],
+    });
+    const [catLine, cashLine] = await linesOf(expense.id);
+    expect(catLine!.amount).toBe(25050n);
+    expect(cashLine).toMatchObject({ accountId: s.cash.id, amount: -25050n });
+
+    const income = await create(s, {
+      ...expenseBody(s),
+      kind: 'income',
+      categoryId: s.income.id,
+      amount: '500000',
+      description: 'Salary',
+    });
+    const [cashIn, catIn] = await linesOf(income.id);
+    expect(cashIn).toMatchObject({ accountId: s.cash.id, amount: 500000n });
+    expect(catIn!.amount).toBe(-500000n);
+    // ৳1,000.00 − ৳250.50 + ৳5,000.00
+    expect(await balanceOf(s, s.cash.id)).toBe('574950');
+  });
+
+  it('records a card purchase as an expense that increases what is owed', async () => {
+    const s = await setup();
+    await create(s, expenseBody(s, { accountId: s.card.id, amount: '120000' }));
+    expect(await balanceOf(s, s.card.id)).toBe('120000');
+  });
+
+  it('stores payee and tags, and audits without amounts or descriptions', async () => {
+    const s = await setup();
+    const payee = (
+      await as(s.user)
+        .post(`${base(s.user)}/payees`, { name: 'Shwapno' }, null)
+        .expect(201)
+    ).body;
+    const tags = (
+      await as(s.user)
+        .get(`${base(s.user)}/tags`)
+        .expect(200)
+    ).body.tags as {
+      id: string;
+    }[];
+    const tx = await create(
+      s,
+      expenseBody(s, { payeeId: payee.id, tagIds: [tags[1]!.id, tags[0]!.id] }),
+    );
+    expect(tx.payeeId).toBe(payee.id);
+    expect([...tx.tagIds].sort()).toEqual([tags[0]!.id, tags[1]!.id].sort());
+
+    const [event] = await h.database.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.targetId, tx.id));
+    expect(event).toMatchObject({
+      action: 'transaction.created',
+      metadata: { kind: 'expense', source: 'manual' },
+    });
+    expect(JSON.stringify(event!.metadata)).not.toMatch(/25050|groceries/i);
+  });
+
+  it('requires an Idempotency-Key and replays retries instead of posting twice', async () => {
+    const s = await setup();
+    await as(s.user)
+      .post(`${base(s.user)}/transactions`, expenseBody(s), null)
+      .expect(400);
+    const key = randomUUID();
+    const first = await as(s.user)
+      .post(`${base(s.user)}/transactions`, expenseBody(s), key)
+      .expect(201);
+    const again = await as(s.user)
+      .post(`${base(s.user)}/transactions`, expenseBody(s), key)
+      .expect(201);
+    expect(again.body.id).toBe(first.body.id);
+    await as(s.user)
+      .post(`${base(s.user)}/transactions`, expenseBody(s, { amount: '1' }), key)
+      .expect(422);
+    expect(await balanceOf(s, s.cash.id)).toBe('74950');
+  });
+
+  it('validates amounts, dates, descriptions and the category kind', async () => {
+    const s = await setup();
+    for (const amount of ['0', '-100', '100000000001', '12.5']) {
+      await create(s, expenseBody(s, { amount }), 400);
+    }
+    await create(s, expenseBody(s, { amount: '100000000000' }));
+    const future = await create(s, expenseBody(s, { date: tomorrow() }), 400);
+    expect(future.code).toBe('future_date');
+    await create(s, expenseBody(s, { date: todayInDhaka() }));
+    await create(s, expenseBody(s, { description: '  ' }), 400);
+    await create(s, expenseBody(s, { kind: 'transfer' }), 400);
+    const mismatch = await create(s, expenseBody(s, { categoryId: s.income.id }), 400);
+    expect(mismatch.code).toBe('category_kind_mismatch');
+    await create(s, expenseBody(s, { workspaceId: randomUUID() }), 400);
+  });
+
+  it('refuses archived accounts, categories, payees and tags for new transactions', async () => {
+    const s = await setup();
+    const u = s.user;
+    const payee = (
+      await as(u)
+        .post(`${base(u)}/payees`, { name: 'Old shop' }, null)
+        .expect(201)
+    ).body;
+    const tag = (
+      await as(u)
+        .post(`${base(u)}/tags`, { name: 'Old tag' }, null)
+        .expect(201)
+    ).body;
+    await as(u)
+      .patch(`${base(u)}/payees/${payee.id}`, { archived: true }, null)
+      .expect(200);
+    await as(u)
+      .patch(`${base(u)}/tags/${tag.id}`, { archived: true }, null)
+      .expect(200);
+    await as(u).patch(`${base(u)}/categories/${s.otherExpense.id}`, { archived: true }, null);
+    await as(u)
+      .patch(`${base(u)}/accounts/${s.card.id}`, { archived: true }, null)
+      .expect(200);
+
+    const codes = await Promise.all(
+      [
+        { accountId: s.card.id },
+        { categoryId: s.otherExpense.id },
+        { payeeId: payee.id },
+        { tagIds: [tag.id] },
+      ].map(async (extra) => (await create(s, expenseBody(s, extra), 422)).code),
+    );
+    expect(codes).toEqual([
+      'account_archived',
+      'category_archived',
+      'payee_archived',
+      'tag_archived',
+    ]);
+    // Internal ledger accounts (a category's, opening equity) are never usable as the account.
+    const { rows } = await h.database.db.execute<{ id: string }>(
+      sql`select id from ledger_accounts where workspace_id = ${u.workspaceId} and class = 'equity'`,
+    );
+    await create(s, expenseBody(s, { accountId: rows[0]!.id }), 404);
+  });
+});
+
+describe('listing', () => {
+  it('lists the current versions newest first, filtered by month and kind, with paging', async () => {
+    const s = await setup();
+    await create(s, expenseBody(s, { date: '2025-02-28', description: 'Feb' }));
+    const a = await create(s, expenseBody(s, { date: '2025-03-01', description: 'Mar 1' }));
+    const b = await create(s, expenseBody(s, { date: '2025-03-15', description: 'Mar 15' }));
+    const c = await create(s, {
+      ...expenseBody(s, { date: '2025-03-15', description: 'Pay' }),
+      kind: 'income',
+      categoryId: s.income.id,
+    });
+
+    const march = (
+      await as(s.user)
+        .get(`${base(s.user)}/transactions?month=2025-03`)
+        .expect(200)
+    ).body;
+    expect(march.transactions.map((t: { id: string }) => t.id)).toEqual([c.id, b.id, a.id]);
+    expect(march.nextCursor).toBeNull();
+    const incomes = (
+      await as(s.user)
+        .get(`${base(s.user)}/transactions?month=2025-03&kind=income`)
+        .expect(200)
+    ).body;
+    expect(incomes.transactions.map((t: { id: string }) => t.id)).toEqual([c.id]);
+
+    // Paging over all dates: no duplicates, no gaps, opening balances never listed.
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: { transactions: { id: string }[]; nextCursor: string | null } = (
+        await as(s.user)
+          .get(`${base(s.user)}/transactions?limit=2${cursor ? `&cursor=${cursor}` : ''}`)
+          .expect(200)
+      ).body;
+      seen.push(...page.transactions.map((t) => t.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(seen).toHaveLength(4);
+    expect(new Set(seen).size).toBe(4);
+    await as(s.user)
+      .get(`${base(s.user)}/transactions?cursor=bogus`)
+      .expect(400);
+    await as(s.user)
+      .get(`${base(s.user)}/transactions?month=2025-13`)
+      .expect(400);
+  });
+
+  it('reconciles: listed expenses for a month equal the expense ledger lines', async () => {
+    const s = await setup();
+    for (const amount of ['1001', '2002', '3003']) {
+      await create(s, expenseBody(s, { amount, date: '2025-04-02' }));
+    }
+    const edited = await create(s, expenseBody(s, { amount: '9999', date: '2025-04-03' }));
+    await as(s.user)
+      .patch(`${base(s.user)}/transactions/${edited.id}`, { amount: '4004' })
+      .expect(200);
+    const listed = (
+      await as(s.user)
+        .get(`${base(s.user)}/transactions?month=2025-04&kind=expense`)
+        .expect(200)
+    ).body.transactions as { amount: string }[];
+    const listedTotal = listed.reduce((sum, t) => sum + BigInt(t.amount), 0n);
+    const { rows } = await h.database.db.execute<{ total: string }>(sql`
+      select coalesce(sum(l.amount), 0)::text as total
+        from journal_lines l
+        join journal_entries e on e.workspace_id = l.workspace_id and e.id = l.entry_id
+        join ledger_accounts a on a.workspace_id = l.workspace_id and a.id = l.ledger_account_id
+       where l.workspace_id = ${s.user.workspaceId} and a.class = 'expense'
+         and e.entry_date >= '2025-04-01' and e.entry_date < '2025-05-01'`);
+    expect(listedTotal).toBe(10010n);
+    expect(BigInt(rows[0]!.total)).toBe(listedTotal);
+  });
+});
+
+describe('editing', () => {
+  it('changes description, note, payee and tags in place, without touching the ledger', async () => {
+    const s = await setup();
+    const tx = await create(s, expenseBody(s));
+    const payee = (
+      await as(s.user)
+        .post(`${base(s.user)}/payees`, { name: 'Bazaar' }, null)
+        .expect(201)
+    ).body;
+    const tag = (
+      await as(s.user)
+        .get(`${base(s.user)}/tags`)
+        .expect(200)
+    ).body.tags[0];
+    const before = await h.database.db.execute<{ n: number }>(
+      sql`select count(*)::int as n from journal_entries where workspace_id = ${s.user.workspaceId}`,
+    );
+    const res = await as(s.user)
+      .patch(`${base(s.user)}/transactions/${tx.id}`, {
+        description: 'Bazaar run',
+        note: 'Vegetables',
+        payeeId: payee.id,
+        tagIds: [tag.id],
+      })
+      .expect(200);
+    expect(res.body).toMatchObject({
+      id: tx.id,
+      description: 'Bazaar run',
+      note: 'Vegetables',
+      payeeId: payee.id,
+      tagIds: [tag.id],
+      edited: false,
+    });
+    const after = await h.database.db.execute<{ n: number }>(
+      sql`select count(*)::int as n from journal_entries where workspace_id = ${s.user.workspaceId}`,
+    );
+    expect(after.rows[0]!.n).toBe(before.rows[0]!.n);
+    // Clearing works too.
+    const cleared = await as(s.user)
+      .patch(`${base(s.user)}/transactions/${tx.id}`, { payeeId: null, note: null, tagIds: [] })
+      .expect(200);
+    expect(cleared.body).toMatchObject({ payeeId: null, note: null, tagIds: [] });
+    const actions = await h.database.db
+      .select({ action: auditEvents.action, metadata: auditEvents.metadata })
+      .from(auditEvents)
+      .where(eq(auditEvents.targetId, tx.id));
+    expect(actions.map((a) => a.action)).toEqual([
+      'transaction.created',
+      'transaction.updated',
+      'transaction.updated',
+    ]);
+  });
+
+  it('corrects amount, date, account or category by reversal + linked replacement', async () => {
+    const s = await setup();
+    const tag = (
+      await as(s.user)
+        .get(`${base(s.user)}/tags`)
+        .expect(200)
+    ).body.tags[0];
+    const original = await create(s, expenseBody(s, { tagIds: [tag.id] }));
+    const res = await as(s.user)
+      .patch(`${base(s.user)}/transactions/${original.id}`, {
+        amount: '30000',
+        date: '2025-03-12',
+        categoryId: s.otherExpense.id,
+      })
+      .expect(200);
+    const current = res.body;
+    expect(current.id).not.toBe(original.id);
+    expect(current).toMatchObject({
+      amount: '30000',
+      date: '2025-03-12',
+      categoryId: s.otherExpense.id,
+      description: 'Weekly groceries',
+      tagIds: [tag.id],
+      edited: true,
+    });
+    expect(current.history).toEqual([
+      expect.objectContaining({ id: original.id, amount: '25050', date: '2025-03-10' }),
+    ]);
+
+    // The original is reversed (not deleted) by an entry on its own date.
+    const [orig] = await h.database.db
+      .select()
+      .from(journalEntries)
+      .where(eq(journalEntries.id, original.id));
+    expect(orig!.status).toBe('reversed');
+    const [reversal] = await h.database.db
+      .select()
+      .from(journalEntries)
+      .where(eq(journalEntries.reversesEntryId, original.id));
+    expect(reversal).toMatchObject({ kind: 'reversal', entryDate: '2025-03-10' });
+    expect(await balanceOf(s, s.cash.id)).toBe('70000');
+
+    // Only the current version is listed; the old id is gone from reads and refuses edits.
+    const list = (
+      await as(s.user)
+        .get(`${base(s.user)}/transactions`)
+        .expect(200)
+    ).body;
+    expect(list.transactions.map((t: { id: string }) => t.id)).toEqual([current.id]);
+    await as(s.user)
+      .get(`${base(s.user)}/transactions/${original.id}`)
+      .expect(404);
+    const stale = await as(s.user)
+      .patch(`${base(s.user)}/transactions/${original.id}`, { amount: '1' })
+      .expect(409);
+    expect(stale.body.code).toBe('transaction_replaced');
+
+    // A second edit keeps the whole chain, newest first.
+    const second = (
+      await as(s.user)
+        .patch(`${base(s.user)}/transactions/${current.id}`, { amount: '31000' })
+        .expect(200)
+    ).body;
+    expect(second.history.map((v: { id: string }) => v.id)).toEqual([current.id, original.id]);
+    const [event] = await h.database.db
+      .select({ action: auditEvents.action, metadata: auditEvents.metadata })
+      .from(auditEvents)
+      .where(eq(auditEvents.targetId, second.id));
+    expect(event).toEqual({
+      action: 'transaction.edited',
+      metadata: { replaces: current.id, fields: ['amount'] },
+    });
+  });
+
+  it('can switch income ↔ expense when the category matches the new kind', async () => {
+    const s = await setup();
+    const tx = await create(s, expenseBody(s));
+    await as(s.user)
+      .patch(`${base(s.user)}/transactions/${tx.id}`, { kind: 'income' })
+      .expect(400);
+    const res = await as(s.user)
+      .patch(`${base(s.user)}/transactions/${tx.id}`, { kind: 'income', categoryId: s.income.id })
+      .expect(200);
+    expect(res.body).toMatchObject({ kind: 'income', categoryId: s.income.id });
+    expect(await balanceOf(s, s.cash.id)).toBe('125050');
+  });
+
+  it('lets an edit keep an archived account or category it already used, but not switch to one', async () => {
+    const s = await setup();
+    const tx = await create(s, expenseBody(s, { categoryId: s.otherExpense.id }));
+    const u = s.user;
+    await as(u).patch(`${base(u)}/categories/${s.otherExpense.id}`, { archived: true }, null);
+    await as(u)
+      .patch(`${base(u)}/accounts/${s.cash.id}`, { archived: true }, null)
+      .expect(200);
+
+    const edited = await as(u)
+      .patch(`${base(u)}/transactions/${tx.id}`, { amount: '26000' })
+      .expect(200);
+    expect(edited.body).toMatchObject({ amount: '26000', categoryId: s.otherExpense.id });
+
+    const other = await create(s, expenseBody(s, { accountId: s.card.id }));
+    const refused = await as(u)
+      .patch(`${base(u)}/transactions/${other.id}`, { categoryId: s.otherExpense.id })
+      .expect(422);
+    expect(refused.body.code).toBe('category_archived');
+    await as(u)
+      .patch(`${base(u)}/transactions/${other.id}`, { accountId: s.cash.id })
+      .expect(422);
+    await as(u)
+      .patch(`${base(u)}/transactions/${edited.body.id}`, { date: tomorrow() })
+      .expect(400);
+  });
+
+  it('replays an edit retried with the same key instead of correcting twice', async () => {
+    const s = await setup();
+    const tx = await create(s, expenseBody(s));
+    const key = randomUUID();
+    const first = await as(s.user)
+      .patch(`${base(s.user)}/transactions/${tx.id}`, { amount: '100' }, key)
+      .expect(200);
+    const again = await as(s.user)
+      .patch(`${base(s.user)}/transactions/${tx.id}`, { amount: '100' }, key)
+      .expect(200);
+    expect(again.body.id).toBe(first.body.id);
+    expect(await balanceOf(s, s.cash.id)).toBe('99900');
+  });
+});
+
+describe('authorization and isolation', () => {
+  it('lets a viewer read transactions but not record or edit them', async () => {
+    const s = await setup();
+    const tx = await create(s, expenseBody(s));
+    const viewer = await signIn(h);
+    const { rows } = await h.database.db.execute<{ id: string }>(
+      sql`select id from users where email = ${viewer.email}`,
+    );
+    await h.database.db
+      .insert(workspaceMembers)
+      .values({ workspaceId: s.user.workspaceId, userId: rows[0]!.id, role: 'viewer' });
+    const v = as(viewer);
+    await v.get(`${base(s.user)}/transactions`).expect(200);
+    await v.get(`${base(s.user)}/transactions/${tx.id}`).expect(200);
+    await v.post(`${base(s.user)}/transactions`, expenseBody(s)).expect(403);
+    await v.patch(`${base(s.user)}/transactions/${tx.id}`, { description: 'x' }).expect(403);
+  });
+
+  it('never leaks transactions or lets another workspace use its accounts, categories, payees or tags', async () => {
+    const a = await setup();
+    const b = await setup();
+    const payee = (
+      await as(a.user)
+        .post(`${base(a.user)}/payees`, { name: 'Secret' }, null)
+        .expect(201)
+    ).body;
+    const tagA = (
+      await as(a.user)
+        .get(`${base(a.user)}/tags`)
+        .expect(200)
+    ).body.tags[0];
+    const tx = await create(a, expenseBody(a, { description: 'Secret purchase' }));
+    const asB = as(b.user);
+
+    // Through A's workspace id: B is not a member.
+    await asB.get(`${base(a.user)}/transactions`).expect(404);
+    await asB.get(`${base(a.user)}/transactions/${tx.id}`).expect(404);
+    await asB.post(`${base(a.user)}/transactions`, expenseBody(a)).expect(404);
+    await asB.patch(`${base(a.user)}/transactions/${tx.id}`, { description: 'x' }).expect(404);
+
+    // Through B's own workspace with A's ids.
+    await asB.get(`${base(b.user)}/transactions/${tx.id}`).expect(404);
+    await asB.patch(`${base(b.user)}/transactions/${tx.id}`, { amount: '1' }).expect(404);
+    for (const extra of [
+      { accountId: a.cash.id },
+      { categoryId: a.expense.id },
+      { payeeId: payee.id },
+      { tagIds: [tagA.id] },
+    ]) {
+      await create(b, expenseBody(b, extra), 404);
+    }
+    const own = await create(b, expenseBody(b));
+    await asB
+      .patch(`${base(b.user)}/transactions/${own.id}`, { categoryId: a.expense.id })
+      .expect(404);
+    await asB.patch(`${base(b.user)}/transactions/${own.id}`, { payeeId: payee.id }).expect(404);
+
+    const bList = (await asB.get(`${base(b.user)}/transactions`).expect(200)).body.transactions;
+    expect(bList.map((t: { id: string }) => t.id)).toEqual([own.id]);
+    expect(await balanceOf(a, a.cash.id)).toBe('74950');
+  });
+
+  it('rejects writes without a trusted Origin (CSRF)', async () => {
+    const s = await setup();
+    await h.http
+      .post(`${base(s.user)}/transactions`)
+      .set('Cookie', s.user.cookie)
+      .set('Idempotency-Key', randomUUID())
+      .send(expenseBody(s))
+      .expect(403);
+  });
+});

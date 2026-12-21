@@ -9,6 +9,9 @@ import type {
   Category,
   Payee,
   Tag,
+  TransactionDetail,
+  TransactionKind,
+  TransactionPage,
   WorkspaceDetail,
   WorkspaceFeature,
 } from '@ajkerhisab/contracts';
@@ -30,6 +33,10 @@ export const keys = {
   categories: (id: string) => ['workspace', id, 'finance', 'categories'] as const,
   payees: (id: string) => ['workspace', id, 'finance', 'payees'] as const,
   tags: (id: string) => ['workspace', id, 'finance', 'tags'] as const,
+  transactions: (id: string, filter?: TransactionFilter) =>
+    ['workspace', id, 'finance', 'transactions', ...(filter ? [filter] : [])] as const,
+  transaction: (id: string, transactionId: string) =>
+    ['workspace', id, 'finance', 'transaction', transactionId] as const,
   sessions: ['me', 'sessions'] as const,
   methods: ['me', 'sign-in-methods'] as const,
 };
@@ -109,6 +116,41 @@ export function useTags(workspaceId: string) {
   return useQuery({
     queryKey: keys.tags(workspaceId),
     queryFn: () => api<{ tags: Tag[] }>(`/workspaces/${workspaceId}/tags`).then((r) => r.tags),
+  });
+}
+
+export interface TransactionFilter {
+  /** YYYY-MM; omit for all dates. */
+  month?: string;
+  kind?: TransactionKind;
+}
+
+export function useTransactions(workspaceId: string, filter: TransactionFilter) {
+  return useInfiniteQuery({
+    queryKey: keys.transactions(workspaceId, filter),
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams();
+      if (filter.month) params.set('month', filter.month);
+      if (filter.kind) params.set('kind', filter.kind);
+      if (pageParam) params.set('cursor', pageParam);
+      const query = params.toString();
+      return api<TransactionPage>(
+        `/workspaces/${workspaceId}/transactions${query ? `?${query}` : ''}`,
+      );
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+export function useTransaction(workspaceId: string, transactionId: string | null) {
+  return useQuery({
+    queryKey: keys.transaction(workspaceId, transactionId ?? ''),
+    queryFn: () =>
+      api<TransactionDetail>(`/workspaces/${workspaceId}/transactions/${transactionId}`),
+    enabled: Boolean(transactionId),
+    retry: (count, error) =>
+      !(error instanceof ApiRequestError && error.status === 404) && count < 2,
   });
 }
 

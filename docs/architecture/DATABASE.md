@@ -155,7 +155,7 @@ Recurring occurrences, bill-generated next occurrences, import rows and AI draft
 
 - Posted entries are never edited in place. "Edit" in the UI = reverse + post a replacement, linked by `replaces_entry_id`, all in one DB transaction, with an audit event. The reversal uses the original's date, so period totals stay correct.
 - **Display (decided 2026-12-20):** the transaction list shows only the current version with an _Edited_ badge; the full chain (original → reversal → replacement) opens from the transaction details. Reports always include every entry, so reversed pairs net to zero.
-- Non-financial metadata (description, note, payee, tags) may be edited in place, with an audit event that has a before/after diff.
+- Non-financial metadata (description, note, payee, tags) may be edited in place, with an audit event. **Implemented (P3-06):** the audit event lists the changed field names only (`transaction.updated` / `transaction.edited`), never the old or new values, so descriptions, notes and amounts stay out of the audit log; the earlier values of a corrected entry remain readable in the journal itself.
 
 ## 5. Planning tables
 

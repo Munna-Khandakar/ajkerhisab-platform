@@ -95,6 +95,18 @@ The first list or create in a workspace seeds the defaults (17 categories, 5 tag
 | POST   | `/tags`                   | `finance.write` | `name`, optional `color` (`#rrggbb`)                                                                                                                                                                                                                                          |
 | PATCH  | `/tags/:tagId`            | `finance.write` | `name`, `color`, `archived`                                                                                                                                                                                                                                                   |
 
+### Personal Finance: income and expense (Phase 3)
+
+Transactions (`personal-finance`, FR-TX-001/006/007/009/010). Amounts are positive integer strings in poisha, at most
+`100000000000` (৳1,000,000,000.00); the `kind` decides the direction. Every POST/PATCH requires an `Idempotency-Key`.
+
+| Method | Path                           | Permission      | Notes                                                                                                                                                                                                                                                                                           |
+| ------ | ------------------------------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/transactions`                | `finance.read`  | Current versions, newest first. `?month=YYYY-MM`, `?kind=income\|expense`, `?cursor`, `?limit` (≤ 100, default 50) → `{ transactions, nextCursor }`                                                                                                                                             |
+| POST   | `/transactions`                | `finance.write` | `kind`, `amount`, `date` (today or earlier in Asia/Dhaka → else 400 `future_date`), `accountId`, `categoryId` (same kind → else 400 `category_kind_mismatch`), `description`, optional `payeeId`, `tagIds` (≤ 10), `note`. Archived references → 422 `*_archived`                               |
+| GET    | `/transactions/:transactionId` | `finance.read`  | Current version plus `history` (earlier versions, newest first). A replaced version answers 404                                                                                                                                                                                                 |
+| PATCH  | `/transactions/:transactionId` | `finance.write` | Description, note, payee and tags change in place. Changing kind, amount, date, account or category posts a reversal plus a linked replacement and returns it (new `id`, `edited: true`). Editing a replaced version → 409 `transaction_replaced`. Archived references already used may be kept |
+
 Internal ledger accounts (Opening Balance Equity, income and expense categories) are never
 returned here and answer 404. Business-rule errors carry a stable `code` (e.g. `future_date`,
 `account_archived`, `unbalanced`).
