@@ -89,6 +89,21 @@ describe('development scenarios', () => {
     const summary = (await get(s.cookie, `/v1/workspaces/${ws}/summary`)).body;
     expect(summary.balances.liquid).toBe(accounts.summary.liquid);
 
+    // Budgets: six this month (editable) and six in each earlier month (view-only); the
+    // overall budget's spending is the month's expenses.
+    expect(salaried.budgets).toBe(36);
+    const budgets = (await get(s.cookie, `/v1/workspaces/${ws}/budgets`)).body;
+    expect(budgets.editable).toBe(true);
+    expect(budgets.budgets).toHaveLength(6);
+    expect(budgets.previousMonthCount).toBe(6);
+    expect(budgets.budgets[0]).toMatchObject({ categoryId: null, spent: summary.expenses });
+    const month = summary.month as string;
+    const [y, m] = month.split('-').map(Number) as [number, number];
+    const previous = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+    const past = (await get(s.cookie, `/v1/workspaces/${ws}/budgets?month=${previous}`)).body;
+    expect(past.editable).toBe(false);
+    expect(past.budgets).toHaveLength(6);
+
     // A second run leaves both alone.
     const again = await seedScenarios(h.app, { tag });
     expect(again.map((r) => r.status)).toEqual(['exists', 'exists']);

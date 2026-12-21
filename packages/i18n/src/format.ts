@@ -34,6 +34,16 @@ export function formatDate(date: Date, locale: Locale, options: FormatDateOption
   );
 }
 
+/** A calendar month (YYYY-MM) for display: "December 2026", "ডিসেম্বর ২০২৬". */
+export function formatMonth(month: string, locale: Locale): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, 15)));
+}
+
 /**
  * The calendar date (YYYY-MM-DD) of an instant in Asia/Dhaka.
  * Use this, not `toISOString().slice(0, 10)`, which returns the UTC date.

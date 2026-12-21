@@ -74,7 +74,7 @@ export const navigation: NavGroup[] = [
   {
     label: 'nav.planning',
     items: [
-      { ...b('/budgets', 'nav.budgets'), icon: 'pie' },
+      { ...r('/budgets', 'nav.budgets'), icon: 'pie' },
       { ...b('/goals', 'nav.goals'), icon: 'target' },
       { ...b('/bills', 'nav.bills'), icon: 'calendar' },
       {

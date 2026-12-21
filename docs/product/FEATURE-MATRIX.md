@@ -74,7 +74,7 @@
 | Organization   | Categories and subcategories                                  | Tested (17 defaults; one level; archive with subcategories)     |
 |                | Payees                                                        | Tested (payee/payer/both, archive and restore)                  |
 |                | Tags                                                          | Tested (5 defaults, colour, archive and restore)                |
-| Budgets        | Monthly and category budgets, progress, history               | Not started                                                     |
+| Budgets        | Monthly and category budgets, progress, history               | Tested (overall + category, subcategories included, copy)       |
 | Savings goals  | Goals, allocations, estimates, lifecycle                      | Not started                                                     |
 | Bills          | Bills and subscriptions, partial payments, reminders          | Not started                                                     |
 | Recurring      | Templates, anchored recurrence, safe generation               | Not started                                                     |

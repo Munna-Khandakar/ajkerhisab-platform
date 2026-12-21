@@ -276,6 +276,23 @@ waits for the language save before navigating.
 | `pnpm test:integration`               | ✅ 74 (db 17, API 57), on `ajkerhisab_test`                                       |
 | `pnpm test:e2e`                       | ✅ web 21 (+1 desktop-only skip) incl. accounts journey in en and bn; marketing 8 |
 
+## Phase 4: Financial planning 🚧 (started 2026-12-21)
+
+Decisions: a main category's budget includes its subcategories; budgets for past months are
+view-only (this month up to 12 months ahead can change).
+
+| ID    | Item    | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| P4-01 | Budgets | ✅ Migration `0011_budgets` (adds `budgets`). `GET/POST /budgets`, `PATCH/DELETE /budgets/:id`, `POST /budgets/copy`: one overall and one per expense category per month; spending computed on read from expense journal lines (net of refunds and reversals), so the overall budget equals the summary's expenses; floored % and an over flag; copy keeps existing budgets and skips archived categories; audited without amounts; no Idempotency-Key (plans move no money). Web: Budgets page (month navigation, set/edit/remove, copy last month, past months view-only, empty/loading/error states), dashboard "Monthly budgets" panel and checklist item. Dev seed: six budgets per month for the salaried scenario |
+
+### Verification (2026-12-21, after P4-01)
+
+| Check                                 | Result                         |
+| ------------------------------------- | ------------------------------ |
+| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks |
+| `pnpm test`                           | PENDING                        |
+| `pnpm test:integration`               | PENDING                        |
+
 ## Marketing landing increment (2026-12-20)
 
 Implemented the approved marketing design with the requested refinements. This is a public

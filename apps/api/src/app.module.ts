@@ -6,6 +6,7 @@ import type { AppEnv } from './config/env.js';
 import { AccountsModule } from './modules/accounts/accounts.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { BudgetsModule } from './modules/budgets/budgets.module.js';
 import { OriginGuard } from './modules/auth/origin.guard.js';
 import { SessionGuard } from './modules/auth/session.guard.js';
 import { DatabaseModule } from './modules/database/database.module.js';
@@ -48,6 +49,7 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
     OrganizeModule,
     TransactionsModule,
     SummaryModule,
+    BudgetsModule,
     OnboardingModule,
   ],
   providers: [

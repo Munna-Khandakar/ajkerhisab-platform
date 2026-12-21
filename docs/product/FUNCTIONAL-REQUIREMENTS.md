@@ -185,11 +185,11 @@ The last three are prototype-only. Production replaces them with a guest demo st
 
 ### 3.8 Budgets — `#budgets`
 
-| ID         | Requirement                              | Acceptance criteria                                                                |
-| ---------- | ---------------------------------------- | ---------------------------------------------------------------------------------- |
-| FR-BUD-001 | Monthly overall and per-category budgets | One per category per month                                                         |
-| FR-BUD-002 | Progress                                 | Spent (from expense lines net of refunds), remaining, % and overspending indicator |
-| FR-BUD-003 | History                                  | Past months viewable. Copy last month's budgets.                                   |
+| ID         | Requirement                              | Acceptance criteria                                                                                                                                                         |
+| ---------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-BUD-001 | Monthly overall and per-category budgets | One per category per month. Implemented (P4-01): one overall and one per expense category per month; this month up to 12 months ahead can change, past months are view-only |
+| FR-BUD-002 | Progress                                 | Spent (from expense lines net of refunds), remaining, % and overspending indicator. Implemented: a main category includes its subcategories; % rounds down                  |
+| FR-BUD-003 | History                                  | Past months viewable. Copy last month's budgets. Implemented: copy keeps existing budgets and skips archived categories                                                     |
 
 ### 3.9 Savings goals — `#goals`
 

@@ -1,9 +1,18 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import type { AccountType, Objective, TransactionKind } from '@ajkerhisab/contracts';
-import { categories, eq, tags, users, type Database, type DatabaseHandle } from '@ajkerhisab/db';
+import {
+  budgets,
+  categories,
+  eq,
+  tags,
+  users,
+  type Database,
+  type DatabaseHandle,
+} from '@ajkerhisab/db';
 import type { Locale } from '@ajkerhisab/i18n';
 import { todayInDhaka } from '../common/dates.js';
 import { AccountsService } from '../modules/accounts/accounts.service.js';
+import { BudgetsService } from '../modules/budgets/budgets.service.js';
 import { DATABASE } from '../modules/database/database.module.js';
 import { OnboardingService } from '../modules/onboarding/onboarding.service.js';
 import { PayeesService } from '../modules/organize/payees.service.js';
@@ -27,6 +36,7 @@ export interface ScenarioResult {
   status: 'created' | 'exists';
   accounts: number;
   transactions: number;
+  budgets: number;
 }
 
 export const scenarios = [
@@ -56,6 +66,7 @@ export async function seedScenarios(
     accounts: app.get(AccountsService, { strict: false }),
     payees: app.get(PayeesService, { strict: false }),
     transactions: app.get(TransactionsService, { strict: false }),
+    budgets: app.get(BudgetsService, { strict: false }),
   };
   const email = (base: string) => (options.tag ? base.replace('@', `+${options.tag}@`) : base);
   return [
@@ -70,6 +81,7 @@ interface Ctx {
   accounts: AccountsService;
   payees: PayeesService;
   transactions: TransactionsService;
+  budgets: BudgetsService;
 }
 
 /** Create the user, or report that a scenario already ran for this email. */
@@ -94,14 +106,14 @@ async function onboard(
 async function newUser(ctx: Ctx, email: string): Promise<ScenarioResult> {
   const key = scenarios[0].key;
   const userId = await createUser(ctx.db, email, 'নুসরাত জাহান', 'bn');
-  if (!userId) return { key, email, status: 'exists', accounts: 0, transactions: 0 };
+  if (!userId) return { key, email, status: 'exists', accounts: 0, transactions: 0, budgets: 0 };
   await onboard(ctx, userId, {
     name: 'নুসরাত জাহান',
     locale: 'bn',
     workspaceName: 'আমার হিসাব',
     objectives: ['track', 'save'],
   });
-  return { key, email, status: 'created', accounts: 0, transactions: 0 };
+  return { key, email, status: 'created', accounts: 0, transactions: 0, budgets: 0 };
 }
 
 type AccountKey = 'cash' | 'bank' | 'bkash' | 'nagad' | 'card' | 'savings';
@@ -404,7 +416,7 @@ const shiftMonth = (month: string, by: number) => {
 async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult> {
   const key = scenarios[1].key;
   const userId = await createUser(ctx.db, email, 'Rahim Uddin', 'en');
-  if (!userId) return { key, email, status: 'exists', accounts: 0, transactions: 0 };
+  if (!userId) return { key, email, status: 'exists', accounts: 0, transactions: 0, budgets: 0 };
   const workspace = await onboard(ctx, userId, {
     name: 'Rahim Uddin',
     locale: 'en',
@@ -523,5 +535,55 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
     return transactions;
   });
 
-  return { key, email, status: 'created', accounts: ACCOUNTS.length, transactions: counted };
+  // Budgets: this month through the service, the five months before as plain rows (past months
+  // are view-only in the app; budgets are plans and never touch the ledger).
+  const categoryOf = (k: string | null) => {
+    if (!k) return null;
+    const v = categoryIds.get(k);
+    if (!v) throw new Error(`Seed: missing category ${k}`);
+    return v;
+  };
+  for (const b of BUDGETS) {
+    await ctx.budgets.create(
+      ws,
+      userId,
+      {
+        month: today.slice(0, 7),
+        categoryId: categoryOf(b.category),
+        limit: taka(b.limit).toString(),
+      },
+      REQUEST_ID,
+    );
+  }
+  const pastMonths = Array.from({ length: 5 }, (_, i) => shiftMonth(firstMonth, i));
+  await ctx.db.insert(budgets).values(
+    pastMonths.flatMap((month) =>
+      BUDGETS.map((b) => ({
+        workspaceId: ws,
+        month: `${month}-01`,
+        categoryId: categoryOf(b.category),
+        limitAmount: taka(b.limit),
+        createdByUserId: userId,
+      })),
+    ),
+  );
+
+  return {
+    key,
+    email,
+    status: 'created',
+    accounts: ACCOUNTS.length,
+    transactions: counted,
+    budgets: BUDGETS.length * 6,
+  };
 }
+
+/** Monthly limits in whole taka; null is the overall budget. */
+const BUDGETS: { category: string | null; limit: number }[] = [
+  { category: null, limit: 60_000 },
+  { category: 'groceries', limit: 5_000 },
+  { category: 'dining', limit: 2_000 },
+  { category: 'transport', limit: 3_000 },
+  { category: 'shopping', limit: 6_000 },
+  { category: 'utilities', limit: 5_000 },
+];

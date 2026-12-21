@@ -6,10 +6,11 @@ import type {
   AccountEntryPage,
   AccountGroup,
   AccountList,
-  ReconciliationList,
+  BudgetList,
   Category,
   FinancialSummary,
   Payee,
+  ReconciliationList,
   Tag,
   TransactionDetail,
   TransactionKind,
@@ -39,6 +40,9 @@ export const keys = {
   payees: (id: string) => ['workspace', id, 'finance', 'payees'] as const,
   tags: (id: string) => ['workspace', id, 'finance', 'tags'] as const,
   summary: (id: string, month: string) => ['workspace', id, 'finance', 'summary', month] as const,
+  /** Under `finance`: spending changes with every transaction. */
+  allBudgets: (id: string) => ['workspace', id, 'finance', 'budgets'] as const,
+  budgets: (id: string, month: string) => ['workspace', id, 'finance', 'budgets', month] as const,
   transactions: (id: string, filter?: TransactionFilter) =>
     ['workspace', id, 'finance', 'transactions', ...(filter ? [filter] : [])] as const,
   transaction: (id: string, transactionId: string) =>
@@ -203,6 +207,14 @@ export function useSummary(workspaceId: string, month: string) {
   return useQuery({
     queryKey: keys.summary(workspaceId, month),
     queryFn: () => api<FinancialSummary>(`/workspaces/${workspaceId}/summary?month=${month}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useBudgets(workspaceId: string, month: string) {
+  return useQuery({
+    queryKey: keys.budgets(workspaceId, month),
+    queryFn: () => api<BudgetList>(`/workspaces/${workspaceId}/budgets?month=${month}`),
     placeholderData: keepPreviousData,
   });
 }

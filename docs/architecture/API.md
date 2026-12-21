@@ -152,6 +152,26 @@ Income and expense from a CSV file into one account (`personal-finance`, `financ
    409 `import_already_committed`, 409 `import_expired` (previews last 24 hours and are deleted after that). Audited as
    `transactions.imported` with counts only.
 
+### Personal Finance: budgets (Phase 4)
+
+All under `/v1/workspaces/:workspaceId/budgets`, gated by `personal-finance` (FR-BUD-*). A budget
+is a plan: it never posts to or reserves anything in the ledger, so writes take no
+Idempotency-Key (the unique month + category makes a repeated create a 409, and copying keeps
+what exists). `spent` is computed on every read from journal lines on expense accounts in the
+month: expenses net of refunds and reversals. A main category includes its subcategories; the
+overall budget equals the summary's `expenses`. `percentUsed` = floor(spent × 100 ÷ limit), at
+least 0. Budgets for the current month up to 12 months ahead can change; past months are
+view-only (422 `month_in_past`, beyond that `month_too_far`). Changes are audited (month and
+category only, never amounts).
+
+| Method | Path         | Permission      | Description                                                                                                                                                                                       |
+| ------ | ------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/`          | `finance.read`  | `?month=YYYY-MM` (default: this month). Overall first, then by category; `editable`; `previousMonthCount` (to offer copying)                                                                      |
+| POST   | `/`          | `finance.write` | `{ month, categoryId \| null, limit }`; limit as for a transaction amount. Active expense category only (400 `category_not_expense`, 422 `category_archived`); duplicate → 409 `duplicate_budget` |
+| PATCH  | `/:budgetId` | `finance.write` | `{ limit }` only; to move a budget, remove it and set a new one                                                                                                                                   |
+| DELETE | `/:budgetId` | `finance.write` | Removes the plan; no transaction changes                                                                                                                                                          |
+| POST   | `/copy`      | `finance.write` | `{ month }`: copies the previous month's budgets into it, keeping existing ones and skipping archived categories → `{ copied, kept }`                                                             |
+
 ### Personal Finance: summary (Phase 3)
 
 `GET /summary?month=YYYY-MM` (`finance.read`, `personal-finance`; month defaults to the current month in Asia/Dhaka,

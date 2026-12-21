@@ -38,7 +38,7 @@ try {
     const about = scenarios.find((s) => s.key === r.key)?.description ?? '';
     console.warn(
       r.status === 'created'
-        ? `✔ ${r.key}: ${r.email} — ${about} (${r.accounts} accounts, ${r.transactions} transactions)`
+        ? `✔ ${r.key}: ${r.email} — ${about} (${r.accounts} accounts, ${r.transactions} transactions, ${r.budgets} budgets)`
         : `• ${r.key}: ${r.email} already exists, left as it is (pnpm dev:reset starts over)`,
     );
   }

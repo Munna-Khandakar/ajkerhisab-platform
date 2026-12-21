@@ -3,6 +3,7 @@ import {
   banglaMessages,
   englishMessages,
   formatInteger,
+  formatMonth,
   groupSouthAsian,
   isLocale,
   isMessageKey,
@@ -44,6 +45,13 @@ describe('dates', () => {
     // 2026-06-30T20:00Z is already 1 July 02:00 in Dhaka (UTC+6) — a new income year.
     expect(toDhakaDateString(new Date('2026-06-30T20:00:00Z'))).toBe('2026-07-01');
     expect(toDhakaDateString(new Date('2026-06-30T17:59:59Z'))).toBe('2026-06-30');
+  });
+
+  it('names a calendar month in either language', () => {
+    expect(formatMonth('2026-12', 'en')).toBe('December 2026');
+    expect(formatMonth('2027-01', 'en')).toBe('January 2027');
+    expect(formatMonth('2026-12', 'bn')).toMatch(/^ডিসেম্বর/);
+    expect(formatMonth('2026-12', 'bn')).toContain('২০২৬');
   });
 });
 
