@@ -85,6 +85,20 @@
       "when": 1797874823507,
       "tag": "0011_budgets",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797876029693,
+      "tag": "0012_savings_goals",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797876049734,
+      "tag": "0013_goal_allocation_guards",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,7 @@ import { todayInDhaka } from '../common/dates.js';
 import { AccountsService } from '../modules/accounts/accounts.service.js';
 import { BudgetsService } from '../modules/budgets/budgets.service.js';
 import { DATABASE } from '../modules/database/database.module.js';
+import { GoalsService } from '../modules/goals/goals.service.js';
 import { OnboardingService } from '../modules/onboarding/onboarding.service.js';
 import { PayeesService } from '../modules/organize/payees.service.js';
 import {
@@ -37,6 +38,7 @@ export interface ScenarioResult {
   accounts: number;
   transactions: number;
   budgets: number;
+  goals: number;
 }
 
 export const scenarios = [
@@ -67,6 +69,7 @@ export async function seedScenarios(
     payees: app.get(PayeesService, { strict: false }),
     transactions: app.get(TransactionsService, { strict: false }),
     budgets: app.get(BudgetsService, { strict: false }),
+    goals: app.get(GoalsService, { strict: false }),
   };
   const email = (base: string) => (options.tag ? base.replace('@', `+${options.tag}@`) : base);
   return [
@@ -82,6 +85,7 @@ interface Ctx {
   payees: PayeesService;
   transactions: TransactionsService;
   budgets: BudgetsService;
+  goals: GoalsService;
 }
 
 /** Create the user, or report that a scenario already ran for this email. */
@@ -106,14 +110,15 @@ async function onboard(
 async function newUser(ctx: Ctx, email: string): Promise<ScenarioResult> {
   const key = scenarios[0].key;
   const userId = await createUser(ctx.db, email, 'নুসরাত জাহান', 'bn');
-  if (!userId) return { key, email, status: 'exists', accounts: 0, transactions: 0, budgets: 0 };
+  if (!userId)
+    return { key, email, status: 'exists', accounts: 0, transactions: 0, budgets: 0, goals: 0 };
   await onboard(ctx, userId, {
     name: 'নুসরাত জাহান',
     locale: 'bn',
     workspaceName: 'আমার হিসাব',
     objectives: ['track', 'save'],
   });
-  return { key, email, status: 'created', accounts: 0, transactions: 0, budgets: 0 };
+  return { key, email, status: 'created', accounts: 0, transactions: 0, budgets: 0, goals: 0 };
 }
 
 type AccountKey = 'cash' | 'bank' | 'bkash' | 'nagad' | 'card' | 'savings';
@@ -416,7 +421,8 @@ const shiftMonth = (month: string, by: number) => {
 async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult> {
   const key = scenarios[1].key;
   const userId = await createUser(ctx.db, email, 'Rahim Uddin', 'en');
-  if (!userId) return { key, email, status: 'exists', accounts: 0, transactions: 0, budgets: 0 };
+  if (!userId)
+    return { key, email, status: 'exists', accounts: 0, transactions: 0, budgets: 0, goals: 0 };
   const workspace = await onboard(ctx, userId, {
     name: 'Rahim Uddin',
     locale: 'en',
@@ -451,8 +457,8 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
   const firstMonth = shiftMonth(today.slice(0, 7), -5);
   const rand = generator(20_261_221);
 
+  const accountIds = new Map<AccountKey, string>();
   const counted = await ctx.db.transaction(async (tx) => {
-    const accountIds = new Map<AccountKey, string>();
     for (const a of ACCOUNTS) {
       const account = await ctx.accounts.create(
         tx,
@@ -568,6 +574,85 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
     ),
   );
 
+  // Savings goals (virtual allocations, no ledger entries): an emergency fund that mirrors the
+  // DPS account (its opening balance plus each monthly deposit), and a laptop fund with a
+  // monthly amount and one withdrawal.
+  const goals = await ctx.db.transaction(async (tx) => {
+    const thisMonth = today.slice(0, 7);
+    const past = (i: number, day: number) => {
+      const date = `${shiftMonth(firstMonth, i)}-${String(day).padStart(2, '0')}`;
+      return date <= today ? date : null;
+    };
+    const emergency = await ctx.goals.create(
+      tx,
+      ws,
+      userId,
+      {
+        name: 'Emergency fund',
+        target: taka(300_000).toString(),
+        targetDate: `${shiftMonth(thisMonth, 12)}-01`,
+        linkedAccountId: accountIds.get('savings') ?? null,
+      },
+      REQUEST_ID,
+    );
+    const laptop = await ctx.goals.create(
+      tx,
+      ws,
+      userId,
+      {
+        name: 'New laptop',
+        target: taka(120_000).toString(),
+        targetDate: `${shiftMonth(thisMonth, 5)}-01`,
+      },
+      REQUEST_ID,
+    );
+    const allocations: {
+      goalId: string;
+      type: 'add' | 'withdraw';
+      amount: number;
+      date: string | null;
+      note?: string;
+    }[] = [
+      {
+        goalId: emergency.id,
+        type: 'add',
+        amount: 50_000,
+        date: `${firstMonth}-01`,
+        note: 'Already in DPS',
+      },
+    ];
+    for (let i = 0; i < 6; i++) {
+      allocations.push({ goalId: emergency.id, type: 'add', amount: 5_000, date: past(i, 5) });
+      allocations.push({ goalId: laptop.id, type: 'add', amount: 8_000, date: past(i, 2) });
+      if (i === 3) {
+        allocations.push({
+          goalId: laptop.id,
+          type: 'withdraw',
+          amount: 3_000,
+          date: past(i, 20),
+          note: 'Phone repair',
+        });
+      }
+    }
+    for (const a of allocations) {
+      if (!a.date) continue;
+      await ctx.goals.allocate(
+        tx,
+        ws,
+        userId,
+        a.goalId,
+        {
+          type: a.type,
+          amount: taka(a.amount).toString(),
+          date: a.date,
+          ...(a.note ? { note: a.note } : {}),
+        },
+        REQUEST_ID,
+      );
+    }
+    return 2;
+  });
+
   return {
     key,
     email,
@@ -575,6 +660,7 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
     accounts: ACCOUNTS.length,
     transactions: counted,
     budgets: BUDGETS.length * 6,
+    goals,
   };
 }
 

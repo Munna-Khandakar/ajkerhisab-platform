@@ -41,25 +41,25 @@ Used by the web app: `POST /sign-in/magic-link`, `GET /magic-link/verify`, `POST
 
 ### Signed in (Phase 2)
 
-| Method | Path                                        | Permission         | Description                                                                                                                       |
-| ------ | ------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/v1/me`                                    | session            | Profile and workspaces (`meResponseSchema`), `Cache-Control: no-store`                                                            |
-| PATCH  | `/v1/me`                                    | session            | Name, locale, theme (`updateProfileSchema`); audited                                                                              |
-| GET    | `/v1/me/sessions`                           | session            | Active sessions without tokens or IPs (`sessionListSchema`)                                                                       |
-| DELETE | `/v1/me/sessions`                           | session            | Sign out every other session                                                                                                      |
-| DELETE | `/v1/me/sessions/:sessionId`                | session            | Sign out one session (another user's id → 404)                                                                                    |
-| GET    | `/v1/me/sign-in-methods`                    | session            | Linked providers (e.g. Google)                                                                                                    |
-| GET    | `/v1/me/export`                             | session            | JSON download of everything stored about the user, including each workspace's complete ledger (exact minor-unit strings); audited |
-| DELETE | `/v1/me`                                    | session (≤15 min)  | Delete the account; body `{ confirmEmail }`                                                                                       |
-| POST   | `/v1/onboarding`                            | session            | Profile + preferences + personal workspace + chosen accounts with opening balances, atomic and idempotent                         |
-| GET    | `/v1/workspaces`                            | session            | Workspaces the caller belongs to                                                                                                  |
-| GET    | `/v1/workspaces/:workspaceId`               | `workspace.read`   | Detail, settings and the caller's permissions                                                                                     |
-| PATCH  | `/v1/workspaces/:workspaceId`               | `workspace.update` | Name, dashboard widgets, checklist dismissal; audited                                                                             |
-| GET    | `/v1/workspaces/:workspaceId/features`      | `features.read`    | Catalog with each feature's effective status for this workspace                                                                   |
-| PUT    | `/v1/workspaces/:workspaceId/features/:key` | `features.manage`  | `{ enabled }` for `available` features only (409 otherwise); audited                                                              |
-| GET    | `/v1/workspaces/:workspaceId/activity`      | `audit.read`       | Workspace audit events plus the caller's own account events; cursor paging                                                        |
-| PUT    | `/v1/features/:key/interest`                | session            | "Notify me" for a Coming Soon feature (400 otherwise); idempotent                                                                 |
-| DELETE | `/v1/features/:key/interest`                | session            | Withdraw interest                                                                                                                 |
+| Method | Path                                        | Permission         | Description                                                                                                                                                                                                        |
+| ------ | ------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GET    | `/v1/me`                                    | session            | Profile and workspaces (`meResponseSchema`), `Cache-Control: no-store`                                                                                                                                             |
+| PATCH  | `/v1/me`                                    | session            | Name, locale, theme (`updateProfileSchema`); audited                                                                                                                                                               |
+| GET    | `/v1/me/sessions`                           | session            | Active sessions without tokens or IPs (`sessionListSchema`)                                                                                                                                                        |
+| DELETE | `/v1/me/sessions`                           | session            | Sign out every other session                                                                                                                                                                                       |
+| DELETE | `/v1/me/sessions/:sessionId`                | session            | Sign out one session (another user's id → 404)                                                                                                                                                                     |
+| GET    | `/v1/me/sign-in-methods`                    | session            | Linked providers (e.g. Google)                                                                                                                                                                                     |
+| GET    | `/v1/me/export`                             | session            | JSON download of everything stored about the user, including each workspace's complete ledger and planning data (budgets, goals with their allocation history, reconciliations; exact minor-unit strings); audited |
+| DELETE | `/v1/me`                                    | session (≤15 min)  | Delete the account; body `{ confirmEmail }`                                                                                                                                                                        |
+| POST   | `/v1/onboarding`                            | session            | Profile + preferences + personal workspace + chosen accounts with opening balances, atomic and idempotent                                                                                                          |
+| GET    | `/v1/workspaces`                            | session            | Workspaces the caller belongs to                                                                                                                                                                                   |
+| GET    | `/v1/workspaces/:workspaceId`               | `workspace.read`   | Detail, settings and the caller's permissions                                                                                                                                                                      |
+| PATCH  | `/v1/workspaces/:workspaceId`               | `workspace.update` | Name, dashboard widgets, checklist dismissal; audited                                                                                                                                                              |
+| GET    | `/v1/workspaces/:workspaceId/features`      | `features.read`    | Catalog with each feature's effective status for this workspace                                                                                                                                                    |
+| PUT    | `/v1/workspaces/:workspaceId/features/:key` | `features.manage`  | `{ enabled }` for `available` features only (409 otherwise); audited                                                                                                                                               |
+| GET    | `/v1/workspaces/:workspaceId/activity`      | `audit.read`       | Workspace audit events plus the caller's own account events; cursor paging                                                                                                                                         |
+| PUT    | `/v1/features/:key/interest`                | session            | "Notify me" for a Coming Soon feature (400 otherwise); idempotent                                                                                                                                                  |
+| DELETE | `/v1/features/:key/interest`                | session            | Withdraw interest                                                                                                                                                                                                  |
 
 ### Personal Finance: accounts (Phase 3)
 
@@ -171,6 +171,37 @@ category only, never amounts).
 | PATCH  | `/:budgetId` | `finance.write` | `{ limit }` only; to move a budget, remove it and set a new one                                                                                                                                   |
 | DELETE | `/:budgetId` | `finance.write` | Removes the plan; no transaction changes                                                                                                                                                          |
 | POST   | `/copy`      | `finance.write` | `{ month }`: copies the previous month's budgets into it, keeping existing ones and skipping archived categories → `{ copied, kept }`                                                             |
+
+### Personal Finance: savings goals (Phase 4)
+
+All under `/v1/workspaces/:workspaceId/goals`, gated by `personal-finance` (FR-GOAL-*). Allocations
+are **virtual**: they record money the user sets aside and never post to the ledger, so balances,
+income and expenses don't change. Allocation history is append-only (a database trigger refuses
+updates and deletes outside account erasure); a mistake is corrected with an opposite allocation.
+Creating a goal and recording an allocation take an Idempotency-Key, so a retry never counts
+savings twice. Changes are audited without amounts.
+
+A goal's figures are computed on every read: `saved` (sum of allocations, never below 0),
+`remaining`, `percent` = floor(saved × 100 ÷ target) (can pass 100), `reached`, `monthlyPace` =
+floor(net allocations over the last 90 days ÷ 3), `estimatedMonth` = this month + ceil(remaining ÷
+pace) months, `neededPerMonth` = ceil(remaining ÷ months to the target date's month, this month
+included), `overdue`, and `linkedAccountShortfall`: how much the active goals kept in the same
+account exceed its balance (a warning, never a block). The goal shows "reached" by itself; only
+the user marks it completed. Completed and archived goals take no allocations (422
+`goal_not_active`) until reopened or restored.
+
+| Method | Path                   | Permission      | Description                                                                                                                                                                                                          |
+| ------ | ---------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/`                    | `finance.read`  | `?includeArchived=true\|false` (default false) → `{ goals, archivedCount }`; active first (by target date), then completed, then archived                                                                            |
+| POST   | `/`                    | `finance.write` | Idempotency-Key. `{ name, target, targetDate?, linkedAccountId?, initialAmount? }`; the initial amount becomes the first allocation, dated today. Target date not in the past (400 `target_date_past`)               |
+| GET    | `/:goalId`             | `finance.read`  | One goal with its figures                                                                                                                                                                                            |
+| PATCH  | `/:goalId`             | `finance.write` | `{ name?, target?, targetDate?, linkedAccountId?, status? }`. Status moves: active → completed or archived, completed → active (reopen) or archived, archived → active (restore); others 422 `invalid_status_change` |
+| GET    | `/:goalId/allocations` | `finance.read`  | Newest first, each with `savedAfter`                                                                                                                                                                                 |
+| POST   | `/:goalId/allocations` | `finance.write` | Idempotency-Key. `{ type: add\|withdraw, amount, date, note? }` → the updated goal. Date today or earlier (400 `future_date`); a withdrawal never exceeds what is saved (422 `insufficient_savings`)                 |
+
+A linked account must be one of the workspace's active cash, bank, wallet or savings accounts (404
+`account_not_found`, 400 `account_not_asset`, 422 `account_archived`). Allocations to one goal are
+serialized with a row lock, so concurrent withdrawals can't take it below zero.
 
 ### Personal Finance: summary (Phase 3)
 

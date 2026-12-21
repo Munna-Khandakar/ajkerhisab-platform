@@ -8,7 +8,9 @@ import type {
   AccountList,
   BudgetList,
   Category,
+  AllocationList,
   FinancialSummary,
+  GoalList,
   Payee,
   ReconciliationList,
   Tag,
@@ -41,6 +43,12 @@ export const keys = {
   tags: (id: string) => ['workspace', id, 'finance', 'tags'] as const,
   summary: (id: string, month: string) => ['workspace', id, 'finance', 'summary', month] as const,
   /** Under `finance`: spending changes with every transaction. */
+  /** Under `finance`: a linked account's balance feeds the shortfall warning. */
+  goals: (id: string) => ['workspace', id, 'finance', 'goals'] as const,
+  goalList: (id: string, includeArchived: boolean) =>
+    ['workspace', id, 'finance', 'goals', { includeArchived }] as const,
+  goalAllocations: (id: string, goalId: string) =>
+    ['workspace', id, 'finance', 'goals', goalId, 'allocations'] as const,
   allBudgets: (id: string) => ['workspace', id, 'finance', 'budgets'] as const,
   budgets: (id: string, month: string) => ['workspace', id, 'finance', 'budgets', month] as const,
   transactions: (id: string, filter?: TransactionFilter) =>
@@ -216,6 +224,23 @@ export function useBudgets(workspaceId: string, month: string) {
     queryKey: keys.budgets(workspaceId, month),
     queryFn: () => api<BudgetList>(`/workspaces/${workspaceId}/budgets?month=${month}`),
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useGoals(workspaceId: string, includeArchived = false) {
+  return useQuery({
+    queryKey: keys.goalList(workspaceId, includeArchived),
+    queryFn: () =>
+      api<GoalList>(`/workspaces/${workspaceId}/goals?includeArchived=${includeArchived}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useGoalAllocations(workspaceId: string, goalId: string | null) {
+  return useQuery({
+    queryKey: keys.goalAllocations(workspaceId, goalId ?? 'none'),
+    queryFn: () => api<AllocationList>(`/workspaces/${workspaceId}/goals/${goalId}/allocations`),
+    enabled: goalId !== null,
   });
 }
 

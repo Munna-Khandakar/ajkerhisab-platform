@@ -11,6 +11,7 @@ import {
   keys,
   useAccounts,
   useBudgets,
+  useGoals,
   useSummary,
   useTransactions,
   useWorkspaceDetail,
@@ -18,6 +19,7 @@ import {
 import { AccountIcon, Money, todayDhaka, useFormatDay } from '../accounts/shared';
 import { useSession } from '../app-providers';
 import { BudgetProgress, useBudgetLabel } from '../budgets/shared';
+import { GoalProgress } from '../goals/shared';
 import { useT } from '../i18n-provider';
 import { KpiGrid } from '../kpis';
 import { MonthNav } from '../month-nav';
@@ -34,6 +36,7 @@ export function Dashboard() {
   const [month, setMonth] = useState(thisMonth);
   const summary = useSummary(workspace.id, month);
   const currentBudgets = useBudgets(workspace.id, thisMonth);
+  const goals = useGoals(workspace.id);
   const qc = useQueryClient();
   const dismiss = useMutation({
     mutationFn: () =>
@@ -65,6 +68,11 @@ export function Dashboard() {
         (currentBudgets.data?.budgets.length ?? 0) > 0 ||
         (currentBudgets.data?.previousMonthCount ?? 0) > 0,
       href: '/budgets',
+    },
+    {
+      key: 'dashboard.checklist.goal',
+      done: (goals.data?.goals.length ?? 0) + (goals.data?.archivedCount ?? 0) > 0,
+      href: '/goals',
     },
   ] as const;
   const done = checklist.filter((c) => c.done).length;
@@ -178,6 +186,7 @@ export function Dashboard() {
           <div className="grid content-start gap-4">
             <AccountsPanel accounts={accounts} />
             {hasAccounts ? <BudgetsPanel month={month} /> : null}
+            {hasAccounts ? <GoalsPanel /> : null}
             <Card className="grid gap-2">
               <CardTitle>{tr('dashboard.goals')}</CardTitle>
               <div className="flex flex-wrap gap-1.5">
@@ -245,6 +254,45 @@ function BudgetsPanel({ month }: { month: string }) {
           {shown.map((b) => (
             <li key={b.id}>
               <BudgetProgress budget={b} label={label(b.categoryId)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** Progress on the first few active goals (virtual allocations, not extra money). */
+function GoalsPanel() {
+  const tr = useT();
+  const { workspace } = useSession();
+  const goals = useGoals(workspace.id);
+  const shown = (goals.data?.goals ?? []).filter((g) => g.status === 'active').slice(0, 3);
+  return (
+    <Card className="grid gap-3" aria-labelledby="dash-goals">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <CardTitle id="dash-goals">{tr('dashboard.savings.title')}</CardTitle>
+          <CardDescription>{tr('dashboard.savings.subtitle')}</CardDescription>
+        </div>
+        <Link
+          href="/goals"
+          className="shrink-0 text-sm font-semibold underline-offset-4 hover:underline"
+        >
+          {tr('dashboard.savings.more')}
+        </Link>
+      </div>
+      {goals.isError ? (
+        <ErrorState error={goals.error} onRetry={() => void goals.refetch()} />
+      ) : !goals.data ? (
+        <Skeleton className="h-16" />
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{tr('dashboard.savings.empty')}</p>
+      ) : (
+        <ul className="grid gap-4">
+          {shown.map((g) => (
+            <li key={g.id}>
+              <GoalProgress goal={g} compact />
             </li>
           ))}
         </ul>

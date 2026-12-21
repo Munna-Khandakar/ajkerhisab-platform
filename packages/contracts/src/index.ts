@@ -13,3 +13,4 @@ export * from './transactions.js';
 export * from './summary.js';
 export * from './imports.js';
 export * from './budgets.js';
+export * from './goals.js';

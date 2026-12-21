@@ -1,13 +1,7 @@
 import { BUDGET_MONTHS_AHEAD } from '@ajkerhisab/contracts';
+import { shiftMonth } from '../../common/dates.js';
 
 /** Pure budget arithmetic: bigint minor units, calendar months, no floating point. */
-
-/** Shift a YYYY-MM month by whole months. */
-export function shiftMonth(month: string, by: number): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  const index = y * 12 + (m - 1) + by;
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
-}
 
 /** Budgets can change from the current month to `BUDGET_MONTHS_AHEAD` months ahead. */
 export function editableMonthError(

@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Budget, BudgetList, Category } from '@ajkerhisab/contracts';
 import { auditEvents, budgets, eq, journalEntries, sql, workspaceMembers } from '@ajkerhisab/db';
-import { todayInDhaka } from '../src/common/dates.js';
-import { shiftMonth } from '../src/modules/budgets/budget-math.js';
+import { shiftMonth, todayInDhaka } from '../src/common/dates.js';
 import { boot, onboardedUser, ORIGIN, shutdown, signIn, type Harness } from './helpers.js';
 
 /** Monthly budgets (FR-BUD-*) over real HTTP: spending from the ledger, editable months, copy. */

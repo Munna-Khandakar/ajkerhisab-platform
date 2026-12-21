@@ -23,16 +23,11 @@ import {
   type Database,
   type DatabaseHandle,
 } from '@ajkerhisab/db';
-import { monthRange, todayInDhaka } from '../../common/dates.js';
+import { monthRange, shiftMonth, todayInDhaka } from '../../common/dates.js';
 import { pgErrorCode, UNIQUE_VIOLATION } from '../../common/pg-errors.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DATABASE } from '../database/database.module.js';
-import {
-  budgetFigures,
-  editableMonthError,
-  shiftMonth,
-  spendingByCategory,
-} from './budget-math.js';
+import { budgetFigures, editableMonthError, spendingByCategory } from './budget-math.js';
 
 type BudgetRow = typeof budgets.$inferSelect;
 type BudgetCore = Pick<BudgetRow, 'id' | 'categoryId' | 'limitAmount'>;

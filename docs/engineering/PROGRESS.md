@@ -279,19 +279,31 @@ waits for the language save before navigating.
 ## Phase 4: Financial planning 🚧 (started 2026-12-21)
 
 Decisions: a main category's budget includes its subcategories; budgets for past months are
-view-only (this month up to 12 months ahead can change).
+view-only (this month up to 12 months ahead can change). A savings goal shows "Target reached"
+by itself, but only the user marks it completed (then it takes no more savings until reopened).
 
-| ID    | Item    | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| P4-01 | Budgets | ✅ Migration `0011_budgets` (adds `budgets`). `GET/POST /budgets`, `PATCH/DELETE /budgets/:id`, `POST /budgets/copy`: one overall and one per expense category per month; spending computed on read from expense journal lines (net of refunds and reversals), so the overall budget equals the summary's expenses; floored % and an over flag; copy keeps existing budgets and skips archived categories; audited without amounts; no Idempotency-Key (plans move no money). Web: Budgets page (month navigation, set/edit/remove, copy last month, past months view-only, empty/loading/error states), dashboard "Monthly budgets" panel and checklist item. Dev seed: six budgets per month for the salaried scenario |
+| ID    | Item          | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P4-01 | Budgets       | ✅ Migration `0011_budgets` (adds `budgets`). `GET/POST /budgets`, `PATCH/DELETE /budgets/:id`, `POST /budgets/copy`: one overall and one per expense category per month; spending computed on read from expense journal lines (net of refunds and reversals), so the overall budget equals the summary's expenses; floored % and an over flag; copy keeps existing budgets and skips archived categories; audited without amounts; no Idempotency-Key (plans move no money). Web: Budgets page (month navigation, set/edit/remove, copy last month, past months view-only, empty/loading/error states), dashboard "Monthly budgets" panel and checklist item. Dev seed: six budgets per month for the salaried scenario                                                                                                                                                                                            |
+| P4-02 | Savings goals | ✅ Migrations `0012_savings_goals` (adds `goals`, `goal_allocations`) and `0013_goal_allocation_guards` (allocations are append-only outside account erasure). `GET/POST /goals`, `GET/PATCH /goals/:id`, `GET/POST /goals/:id/allocations`: virtual allocations that never touch the ledger; Idempotency-Key on create and allocate; withdrawals never exceed what is saved (row lock); pace from the last 90 days, estimated month, amount needed per month, overdue; linked-account shortfall warning; lifecycle active ↔ completed, archive and restore; audited without amounts. The personal data export now includes budgets, goals with their history, and reconciliations. Web: Savings goals page (cards, add, withdraw, history, edit, complete, reopen, archive, restore, show archived; empty/loading/error states), dashboard panel and checklist item. Dev seed: two goals for the salaried scenario |
 
 ### Verification (2026-12-21, after P4-01)
 
 | Check                                 | Result                         |
 | ------------------------------------- | ------------------------------ |
 | `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks |
-| `pnpm test`                           | PENDING                        |
-| `pnpm test:integration`               | PENDING                        |
+| `pnpm test`                           | ✅ 334 unit tests              |
+| `pnpm test:integration`               | ✅ 170 (db 17, API 153)        |
+
+### Verification (2026-12-22, after P4-02)
+
+| Check                                 | Result                                       |
+| ------------------------------------- | -------------------------------------------- |
+| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks               |
+| `pnpm test`                           | ✅ 339 unit tests                            |
+| `pnpm test:integration`               | ✅ 183 (db 20, API 163)                      |
+| web `build`                           | ✅                                           |
+| `pnpm test:e2e`                       | New `goals.spec.ts` runs in CI (not locally) |
 
 ## Marketing landing increment (2026-12-20)
 

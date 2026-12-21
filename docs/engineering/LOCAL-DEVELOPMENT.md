@@ -41,10 +41,10 @@ Open http://localhost:3001 and use **Continue with email**. The sign-in link is 
 `pnpm db:seed` (or answering yes in `pnpm dev:setup`) adds two synthetic users. Sign in as
 either with **Continue with email**; the link arrives in Mailpit.
 
-| Email                   | Scenario                                                                                                                                                                                                               |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `new.user@example.test` | Onboarded in Bangla, default categories and tags, no accounts: the empty states                                                                                                                                        |
-| `salaried@example.test` | English. Six accounts (cash, bank, bKash, Nagad, credit card, DPS savings) and six months of history up to today: salary, rent, bills, transfers, card payments, a split, a refund, a reversal; budgets for each month |
+| Email                   | Scenario                                                                                                                                                                                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new.user@example.test` | Onboarded in Bangla, default categories and tags, no accounts: the empty states                                                                                                                                                           |
+| `salaried@example.test` | English. Six accounts (cash, bank, bKash, Nagad, credit card, DPS savings) and six months of history up to today: salary, rent, bills, transfers, card payments, a split, a refund, a reversal; budgets for each month; two savings goals |
 
 The data is synthetic and the same on every run, dated relative to today. Seeding goes through
 the API's own services (`apps/api/src/dev/scenarios.ts`), so every ledger rule applies. A

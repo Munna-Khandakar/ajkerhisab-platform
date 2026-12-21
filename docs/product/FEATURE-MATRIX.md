@@ -75,7 +75,7 @@
 |                | Payees                                                        | Tested (payee/payer/both, archive and restore)                  |
 |                | Tags                                                          | Tested (5 defaults, colour, archive and restore)                |
 | Budgets        | Monthly and category budgets, progress, history               | Tested (overall + category, subcategories included, copy)       |
-| Savings goals  | Goals, allocations, estimates, lifecycle                      | Not started                                                     |
+| Savings goals  | Goals, allocations, estimates, lifecycle                      | Tested (virtual, append-only history, pace, linked warning)     |
 | Bills          | Bills and subscriptions, partial payments, reminders          | Not started                                                     |
 | Recurring      | Templates, anchored recurrence, safe generation               | Not started                                                     |
 | Debt & lending | Borrowed and lent, repayments, interest, settlement           | Not started                                                     |

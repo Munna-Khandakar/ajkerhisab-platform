@@ -193,12 +193,12 @@ The last three are prototype-only. Production replaces them with a guest demo st
 
 ### 3.9 Savings goals — `#goals`
 
-| ID          | Requirement   | Acceptance criteria                                                         |
-| ----------- | ------------- | --------------------------------------------------------------------------- |
-| FR-GOAL-001 | Goal          | Name, target, target date, optional linked account                          |
-| FR-GOAL-002 | Contributions | Virtual allocations. Don't change liquid balance or expenses. History kept. |
-| FR-GOAL-003 | Estimates     | Progress %, estimated completion from the contribution pace                 |
-| FR-GOAL-004 | Lifecycle     | Active → completed → archived                                               |
+| ID          | Requirement   | Acceptance criteria                                                                                                                                                                                               |
+| ----------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-GOAL-001 | Goal          | Name, target, target date, optional linked account. Implemented (P4-02): the linked account is an active cash, bank, wallet or savings account; goals kept in it beyond its balance show a warning, never a block |
+| FR-GOAL-002 | Contributions | Virtual allocations. Don't change liquid balance or expenses. History kept. Implemented: append-only (a trigger refuses edits and deletes); withdrawals never exceed what is saved                                |
+| FR-GOAL-003 | Estimates     | Progress %, estimated completion from the contribution pace. Implemented: pace = last 90 days ÷ 3 (rounded down); % rounds down; also the amount needed per month to meet the target date                         |
+| FR-GOAL-004 | Lifecycle     | Active → completed → archived. Implemented: "Target reached" shows by itself, the user marks it completed; completed goals can be reopened, archived goals restored                                               |
 
 ### 3.10 Bills and recurring — `#bills`, `#transactions/recurring`
 

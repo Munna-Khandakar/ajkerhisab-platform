@@ -2,15 +2,19 @@ import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } fro
 import type { MeResponse, SignInMethod, UpdateProfile, UserProfile } from '@ajkerhisab/contracts';
 import {
   accountGroups,
+  accountReconciliations,
   accounts,
   and,
   asc,
   auditEvents,
+  budgets,
   categories,
   count,
   entryTags,
   eq,
   featureInterests,
+  goalAllocations,
+  goals,
   inArray,
   journalEntries,
   journalLines,
@@ -137,6 +141,13 @@ export class UsersService {
         ),
       ),
     );
+    const plans = new Map(
+      await Promise.all(
+        memberships.map(
+          async (m) => [m.workspace.id, await this.exportPlanning(m.workspace.id)] as const,
+        ),
+      ),
+    );
     await this.audit.record({
       action: 'user.data_exported',
       actorUserId: userId,
@@ -161,6 +172,7 @@ export class UsersService {
         settings: m.workspace.settings,
         createdAt: m.workspace.createdAt,
         ledger: ledgers.get(m.workspace.id),
+        planning: plans.get(m.workspace.id),
       })),
       featureInterests: interests,
       activity,
@@ -300,6 +312,73 @@ export class UsersService {
       categories: categoryRows,
       payees: payeeRows,
       tags: tagRows,
+    };
+  }
+
+  /**
+   * Planning data, which never touches the ledger: budgets, savings goals with their full
+   * allocation history, and reconciliation checkpoints. Amounts are minor-unit strings.
+   */
+  private async exportPlanning(workspaceId: string) {
+    const db = this.database.db;
+    const [budgetRows, goalRows, allocationRows, checkpointRows] = await Promise.all([
+      db
+        .select({
+          id: budgets.id,
+          month: budgets.month,
+          categoryId: budgets.categoryId,
+          limit: sql<string>`${budgets.limitAmount}::text`,
+          currency: budgets.currency,
+        })
+        .from(budgets)
+        .where(eq(budgets.workspaceId, workspaceId))
+        .orderBy(asc(budgets.month), asc(budgets.id)),
+      db
+        .select({
+          id: goals.id,
+          name: goals.name,
+          target: sql<string>`${goals.targetAmount}::text`,
+          currency: goals.currency,
+          targetDate: goals.targetDate,
+          linkedAccountId: goals.linkedAccountId,
+          status: goals.status,
+          completedAt: goals.completedAt,
+          createdAt: goals.createdAt,
+        })
+        .from(goals)
+        .where(eq(goals.workspaceId, workspaceId))
+        .orderBy(asc(goals.createdAt), asc(goals.id)),
+      db
+        .select({
+          goalId: goalAllocations.goalId,
+          amount: sql<string>`${goalAllocations.amount}::text`,
+          date: goalAllocations.allocationDate,
+          note: goalAllocations.note,
+          createdAt: goalAllocations.createdAt,
+        })
+        .from(goalAllocations)
+        .where(eq(goalAllocations.workspaceId, workspaceId))
+        .orderBy(asc(goalAllocations.allocationDate), asc(goalAllocations.createdAt)),
+      db
+        .select({
+          accountId: accountReconciliations.accountId,
+          statementDate: accountReconciliations.statementDate,
+          statementBalance: sql<string>`${accountReconciliations.statementBalance}::text`,
+          createdAt: accountReconciliations.createdAt,
+        })
+        .from(accountReconciliations)
+        .where(eq(accountReconciliations.workspaceId, workspaceId))
+        .orderBy(asc(accountReconciliations.statementDate)),
+    ]);
+    return {
+      budgets: budgetRows,
+      goals: goalRows.map((g) => ({
+        ...g,
+        allocations: allocationRows
+          .filter((a) => a.goalId === g.id)
+          .map(({ goalId: _goalId, ...a }) => a),
+      })),
+      reconciliations: checkpointRows,
     };
   }
 

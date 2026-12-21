@@ -11,6 +11,7 @@ import { OriginGuard } from './modules/auth/origin.guard.js';
 import { SessionGuard } from './modules/auth/session.guard.js';
 import { DatabaseModule } from './modules/database/database.module.js';
 import { FeaturesModule } from './modules/features/features.module.js';
+import { GoalsModule } from './modules/goals/goals.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
@@ -50,6 +51,7 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
     TransactionsModule,
     SummaryModule,
     BudgetsModule,
+    GoalsModule,
     OnboardingModule,
   ],
   providers: [

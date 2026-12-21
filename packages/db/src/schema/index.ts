@@ -7,3 +7,4 @@ export * from './organize.js';
 export * from './imports.js';
 export * from './reconciliations.js';
 export * from './budgets.js';
+export * from './goals.js';

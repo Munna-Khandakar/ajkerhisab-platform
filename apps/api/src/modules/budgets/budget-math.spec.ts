@@ -1,9 +1,5 @@
-import {
-  budgetFigures,
-  editableMonthError,
-  shiftMonth,
-  spendingByCategory,
-} from './budget-math.js';
+import { shiftMonth } from '../../common/dates.js';
+import { budgetFigures, editableMonthError, spendingByCategory } from './budget-math.js';
 
 describe('budget math', () => {
   it('shifts months across year boundaries', () => {

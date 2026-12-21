@@ -104,6 +104,23 @@ describe('development scenarios', () => {
     expect(past.editable).toBe(false);
     expect(past.budgets).toHaveLength(6);
 
+    // Savings goals: the emergency fund mirrors the DPS account exactly, so no shortfall.
+    expect(salaried.goals).toBe(2);
+    const goals = (await get(s.cookie, `/v1/workspaces/${ws}/goals`)).body;
+    expect(goals.goals.map((g: { name: string }) => g.name).sort()).toEqual([
+      'Emergency fund',
+      'New laptop',
+    ]);
+    const dps = accounts.accounts.find((a: { type: string }) => a.type === 'savings');
+    const emergency = goals.goals.find((g: { name: string }) => g.name === 'Emergency fund');
+    expect(emergency).toMatchObject({
+      linkedAccountId: dps.id,
+      saved: dps.balance,
+      linkedAccountShortfall: null,
+      status: 'active',
+    });
+    expect(BigInt(emergency.monthlyPace)).toBeGreaterThan(0n);
+
     // A second run leaves both alone.
     const again = await seedScenarios(h.app, { tag });
     expect(again.map((r) => r.status)).toEqual(['exists', 'exists']);
