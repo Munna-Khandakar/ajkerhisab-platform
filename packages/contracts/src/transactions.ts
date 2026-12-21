@@ -6,7 +6,9 @@ import { isoDateSchema, moneyMinorSchema, uuidSchema } from './common.js';
  * - income: Dr account · Cr income category; expense: Dr expense category · Cr account;
  * - transfer and card payment: Dr destination account · Cr source account. They move money
  *   between the user's own accounts and are never income or expense.
- * Refunds and splits are separate items.
+ * - a split expense: one Dr line per expense category (2–10) · Cr account. The lines add up
+ *   exactly to the total (FR-TX-004).
+ * Refunds are a separate item.
  */
 
 export const incomeExpenseKinds = ['income', 'expense'] as const;
@@ -42,6 +44,31 @@ const tagIdsSchema = z
   .max(10, 'Choose at most 10 tags')
   .refine((ids) => new Set(ids).size === ids.length, 'Each tag can be chosen once');
 
+/** Lines in a split expense (FR-TX-004; V1 UI limit decided 2026-12-20). */
+export const MIN_SPLIT_LINES = 2;
+export const MAX_SPLIT_LINES = 10;
+
+export const splitLineSchema = z.strictObject({
+  /** An expense category (main or sub). */
+  categoryId: uuidSchema,
+  amount: transactionAmountSchema,
+});
+export type SplitLine = z.infer<typeof splitLineSchema>;
+
+/** 2–10 lines, each with a different category. */
+export const splitLinesSchema = z
+  .array(splitLineSchema)
+  .min(MIN_SPLIT_LINES, `Use at least ${MIN_SPLIT_LINES} categories`)
+  .max(MAX_SPLIT_LINES, `Use at most ${MAX_SPLIT_LINES} categories`)
+  .refine(
+    (lines) => new Set(lines.map((l) => l.categoryId)).size === lines.length,
+    'Each category can be used once',
+  );
+
+/** Exact sum of split amounts, in minor units. */
+export const splitTotal = (lines: readonly { amount: string }[]) =>
+  lines.reduce((sum, l) => sum + BigInt(l.amount), 0n);
+
 const common = {
   amount: transactionAmountSchema,
   /** Calendar date in Asia/Dhaka; today or earlier. */
@@ -51,15 +78,43 @@ const common = {
   note: noteSchema.optional(),
 };
 
-export const createIncomeExpenseSchema = z.strictObject({
-  kind: z.enum(incomeExpenseKinds),
-  /** One of the user's accounts (cash, bank, wallet, card…). */
-  accountId: uuidSchema,
-  /** A category (main or sub) of the same kind. */
-  categoryId: uuidSchema,
-  payeeId: uuidSchema.nullable().optional(),
-  ...common,
-});
+/**
+ * Income or expense. Give a category, or (expense only) `splits` instead: 2–10 lines with
+ * different expense categories that add up exactly to `amount`.
+ */
+export const createIncomeExpenseSchema = z
+  .strictObject({
+    kind: z.enum(incomeExpenseKinds),
+    /** One of the user's accounts (cash, bank, wallet, card…). */
+    accountId: uuidSchema,
+    /** A category (main or sub) of the same kind. Omit when giving `splits`. */
+    categoryId: uuidSchema.optional(),
+    /** Expense only: the breakdown by category, instead of `categoryId`. */
+    splits: splitLinesSchema.optional(),
+    payeeId: uuidSchema.nullable().optional(),
+    ...common,
+  })
+  .superRefine((v, ctx) => {
+    if (v.splits) {
+      if (v.kind !== 'expense') {
+        ctx.addIssue({ code: 'custom', path: ['splits'], message: 'Only expenses can be split' });
+      } else if (v.categoryId) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['categoryId'],
+          message: 'Give a category or splits, not both',
+        });
+      } else if (splitTotal(v.splits) !== BigInt(v.amount)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['splits'],
+          message: 'The split amounts must add up to the total',
+        });
+      }
+    } else if (!v.categoryId) {
+      ctx.addIssue({ code: 'custom', path: ['categoryId'], message: 'Choose a category' });
+    }
+  });
 
 /**
  * Transfer: between two different asset accounts (cash, bank, wallets, savings, other assets).
@@ -86,6 +141,9 @@ export type CreateTransaction = z.input<typeof createTransactionSchema>;
  * original and posts a linked replacement (a new id, shown as Edited). Description, note, payee
  * and tags change in place on the current version. Kind changes stay within income ↔ expense
  * or transfer ↔ card payment; the server checks that the fields fit the kind.
+ * `splits` replaces an expense's breakdown (or splits a single-category expense); `categoryId`
+ * turns a split expense back into a single category. When the amount of a split expense
+ * changes, send the new `splits` too: they must add up to the new total.
  */
 export const updateTransactionSchema = z
   .strictObject({
@@ -95,12 +153,17 @@ export const updateTransactionSchema = z
     accountId: uuidSchema.optional(),
     toAccountId: uuidSchema.optional(),
     categoryId: uuidSchema.optional(),
+    splits: splitLinesSchema.optional(),
     description: transactionDescriptionSchema.optional(),
     payeeId: uuidSchema.nullable().optional(),
     tagIds: tagIdsSchema.optional(),
     note: noteSchema.nullable().optional(),
   })
-  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update')
+  .refine((v) => !(v.categoryId && v.splits), {
+    path: ['categoryId'],
+    message: 'Give a category or splits, not both',
+  });
 export type UpdateTransaction = z.infer<typeof updateTransactionSchema>;
 
 export const transactionSchema = z.object({
@@ -113,8 +176,10 @@ export const transactionSchema = z.object({
   accountId: uuidSchema,
   /** Destination of a transfer or card payment; null for income/expense. */
   toAccountId: uuidSchema.nullable(),
-  /** Null for transfers and card payments. */
+  /** Null for transfers, card payments and split expenses. */
   categoryId: uuidSchema.nullable(),
+  /** A split expense's lines, in order; empty when not split. */
+  splits: z.array(z.object({ categoryId: uuidSchema, amount: moneyMinorSchema })),
   description: z.string(),
   note: z.string().nullable(),
   payeeId: uuidSchema.nullable(),
@@ -135,6 +200,7 @@ export const transactionVersionSchema = transactionSchema.pick({
   accountId: true,
   toAccountId: true,
   categoryId: true,
+  splits: true,
   createdAt: true,
 });
 export type TransactionVersion = z.infer<typeof transactionVersionSchema>;

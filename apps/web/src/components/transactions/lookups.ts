@@ -23,6 +23,13 @@ export function useLookups() {
   const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
   const categoryMap = byId(categoryList);
   const accountMap = byId(accountList);
+  /** "Groceries" or, for a subcategory, "Groceries › Fish". */
+  const categoryLabel = (id: string | null): string => {
+    const c = id ? categoryMap.get(id) : undefined;
+    if (!c) return '—';
+    const parent = c.parentId ? categoryMap.get(c.parentId) : undefined;
+    return parent ? `${parent.name} › ${c.name}` : c.name;
+  };
 
   return {
     isPending: queries.some((q) => q.isPending),
@@ -37,12 +44,11 @@ export function useLookups() {
     category: categoryMap,
     payee: byId(payeeList),
     tag: byId(tagList),
-    /** "Groceries" or, for a subcategory, "Groceries › Fish". */
-    categoryLabel(id: string | null): string {
-      const c = id ? categoryMap.get(id) : undefined;
-      if (!c) return '—';
-      const parent = c.parentId ? categoryMap.get(c.parentId) : undefined;
-      return parent ? `${parent.name} › ${c.name}` : c.name;
+    categoryLabel,
+    /** The category, or for a split expense its categories: "Groceries, Dining". */
+    categoriesLabel(t: { categoryId: string | null; splits: { categoryId: string }[] }): string {
+      if (!t.splits.length) return categoryLabel(t.categoryId);
+      return t.splits.map((l) => categoryLabel(l.categoryId)).join(', ');
     },
     /** "Cash → bKash" for a transfer or card payment. */
     route(fromId: string, toId: string | null): string {

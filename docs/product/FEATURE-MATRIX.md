@@ -65,7 +65,7 @@
 | Transactions   | Income and expense                                            | Tested (create, list by month, details, edit as correction)    |
 |                | Transfers                                                     | Tested (between asset accounts; edit as correction)            |
 |                | Card payments                                                 | Tested (capped at what the card owes)                          |
-|                | Splits                                                        | Not started                                                    |
+|                | Splits                                                        | Tested (expenses, 2–10 categories, must add up exactly)        |
 |                | Refunds                                                       | Not started                                                    |
 |                | Reversals                                                     | Not started                                                    |
 |                | Search and filters                                            | Not started                                                    |

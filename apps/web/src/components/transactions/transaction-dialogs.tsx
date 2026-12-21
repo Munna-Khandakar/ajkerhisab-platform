@@ -28,13 +28,14 @@ import { useLookups } from './lookups';
 import { TransactionForm } from './transaction-form';
 
 type View =
-  | { mode: 'create'; kind: TransactionKind }
+  | { mode: 'create'; kind: TransactionKind; split: boolean }
   | { mode: 'detail'; id: string }
   | { mode: 'edit'; transaction: TransactionDetail }
   | null;
 
 interface TransactionDialogs {
-  openCreate: (kind?: TransactionKind) => void;
+  /** `split` opens an expense with the category breakdown shown. */
+  openCreate: (kind?: TransactionKind, options?: { split?: boolean }) => void;
   openDetail: (id: string) => void;
 }
 
@@ -51,7 +52,8 @@ export function TransactionDialogsProvider({ children }: { children: ReactNode }
   const [view, setView] = useState<View>(null);
   const api = useMemo<TransactionDialogs>(
     () => ({
-      openCreate: (kind = 'expense') => setView({ mode: 'create', kind }),
+      openCreate: (kind = 'expense', options) =>
+        setView({ mode: 'create', kind, split: options?.split ?? false }),
       openDetail: (id) => setView({ mode: 'detail', id }),
     }),
     [],
@@ -62,7 +64,12 @@ export function TransactionDialogsProvider({ children }: { children: ReactNode }
       <Dialog open={view !== null} onOpenChange={(open) => (open ? null : setView(null))}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           {view?.mode === 'create' ? (
-            <TransactionForm key="create" defaultKind={view.kind} onDone={() => setView(null)} />
+            <TransactionForm
+              key="create"
+              defaultKind={view.kind}
+              defaultSplit={view.split}
+              onDone={() => setView(null)}
+            />
           ) : view?.mode === 'edit' ? (
             <TransactionForm
               key={`edit-${view.transaction.id}`}
@@ -145,7 +152,21 @@ function TransactionDetailView({
         ]
       : [
           [tr('transactions.detail.account'), account?.name ?? '—'],
-          [tr('transactions.detail.category'), lookups.categoryLabel(t.categoryId)],
+          [
+            tr('transactions.detail.category'),
+            t.splits.length ? (
+              <ul key="s" className="grid gap-1">
+                {t.splits.map((l) => (
+                  <li key={l.categoryId} className="flex justify-between gap-3">
+                    <span>{lookups.categoryLabel(l.categoryId)}</span>
+                    <Money minor={l.amount} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              lookups.categoryLabel(t.categoryId)
+            ),
+          ],
           [tr('transactions.detail.payee'), payee?.name ?? '—'],
         ]) as [string, ReactNode][]),
     [
@@ -195,7 +216,11 @@ function TransactionDetailView({
                   amount: formatBdt(v.amount, locale),
                   category: isMovementKind(v.kind)
                     ? lookups.route(v.accountId, v.toAccountId)
-                    : lookups.categoryLabel(v.categoryId),
+                    : v.splits.length
+                      ? tr('transactions.detail.splitVersion', {
+                          categories: lookups.categoriesLabel(v),
+                        })
+                      : lookups.categoryLabel(v.categoryId),
                 })}
               </li>
             ))}

@@ -2,18 +2,22 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useRef } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Plus, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import {
   incomeExpenseKinds,
   isLiabilityType,
   isMovementKind,
+  MAX_SPLIT_LINES,
+  MIN_SPLIT_LINES,
   movementKinds,
   transactionKinds,
   type Account,
   type Category,
   type TransactionDetail,
   type TransactionKind,
+  splitTotal,
   type UpdateTransaction,
 } from '@ajkerhisab/contracts';
 import {
@@ -46,6 +50,9 @@ interface FormValues {
   accountId: string;
   toAccountId: string;
   categoryId: string;
+  /** Expense only: break the total down by category instead of one category. */
+  split: boolean;
+  splits: { categoryId: string; amount: string }[];
   description: string;
   payeeId: string;
   tagIds: string[];
@@ -62,14 +69,59 @@ const FIELD_CODES: Record<string, { field: keyof FormValues; message: MessageKey
   not_a_card: { field: 'toAccountId', message: 'transactions.form.cardRequired' },
   source_not_asset: { field: 'accountId', message: 'transactions.form.accountRequired' },
   exceeds_card_balance: { field: 'amount', message: 'transactions.form.exceedsOwed' },
+  category_required: { field: 'categoryId', message: 'transactions.form.categoryRequired' },
 };
+/** Server codes about a split's breakdown, shown under it. */
+const SPLIT_CODES: Record<string, MessageKey> = {
+  split_total_mismatch: 'transactions.form.splitMismatch',
+  split_duplicate_category: 'transactions.form.splitDuplicate',
+  split_line_count: 'transactions.form.splitCount',
+};
+
+type CheckedLines = { categoryId: string; amount: string }[];
+
+const emptyLines = () =>
+  Array.from({ length: MIN_SPLIT_LINES }, () => ({ categoryId: '', amount: '' }));
+
+/**
+ * Check a breakdown before sending it: every line complete, each category once, 2–10 lines,
+ * adding up exactly to the total. Returns the lines in minor units, or what is wrong.
+ */
+function checkSplits(
+  lines: FormValues['splits'],
+  total: string,
+): { lines: { categoryId: string; amount: string }[] } | { error: MessageKey } {
+  if (lines.length < MIN_SPLIT_LINES || lines.length > MAX_SPLIT_LINES) {
+    return { error: 'transactions.form.splitCount' };
+  }
+  const parsed = lines.map((l) => ({
+    categoryId: l.categoryId,
+    amount: parseTransactionAmount(l.amount),
+  }));
+  if (parsed.some((l) => !l.categoryId || l.amount === null)) {
+    return { error: 'transactions.form.splitLineRequired' };
+  }
+  if (new Set(parsed.map((l) => l.categoryId)).size !== parsed.length) {
+    return { error: 'transactions.form.splitDuplicate' };
+  }
+  const ok = parsed as { categoryId: string; amount: string }[];
+  if (splitTotal(ok) !== BigInt(total)) return { error: 'transactions.form.splitMismatch' };
+  return { lines: ok };
+}
 
 /** Accounts money can move between: anything that isn't a liability. */
 const isAssetAccount = (a: Account) => !isLiabilityType(a.type);
 
 /** Main categories followed by their subcategories, for one kind. */
-function categoryOptions(all: Category[], kind: TransactionKind, keep?: string | null) {
-  const usable = all.filter((c) => c.kind === kind && (!c.archived || c.id === keep));
+function categoryOptions(
+  all: Category[],
+  kind: TransactionKind,
+  keep?: string | null,
+  keepAlso: string[] = [],
+) {
+  const usable = all.filter(
+    (c) => c.kind === kind && (!c.archived || c.id === keep || keepAlso.includes(c.id)),
+  );
   const mains = usable.filter((c) => !c.parentId || !usable.some((p) => p.id === c.parentId));
   return mains.flatMap((m) => [
     { category: m, sub: false },
@@ -78,17 +130,20 @@ function categoryOptions(all: Category[], kind: TransactionKind, keep?: string |
 }
 
 /**
- * Record or edit an income/expense. Every submission sends an Idempotency-Key: a retry of the
+ * Record or edit a transaction; an expense can be split across categories. Every submission sends an Idempotency-Key: a retry of the
  * same submission (e.g. after a dropped connection) can never post twice.
  */
 export function TransactionForm({
   transaction,
   defaultKind = 'expense',
+  defaultSplit = false,
   onDone,
 }: {
   /** Present when editing. */
   transaction?: TransactionDetail;
   defaultKind?: TransactionKind;
+  /** Open an expense in split mode. */
+  defaultSplit?: boolean;
   onDone: (saved: TransactionDetail) => void;
 }) {
   const tr = useT();
@@ -116,18 +171,26 @@ export function TransactionForm({
     );
   }
   return (
-    <Form transaction={transaction} defaultKind={defaultKind} lookups={lookups} onDone={onDone} />
+    <Form
+      transaction={transaction}
+      defaultKind={defaultKind}
+      defaultSplit={defaultSplit}
+      lookups={lookups}
+      onDone={onDone}
+    />
   );
 }
 
 function Form({
   transaction,
   defaultKind,
+  defaultSplit,
   lookups,
   onDone,
 }: {
   transaction?: TransactionDetail;
   defaultKind: TransactionKind;
+  defaultSplit: boolean;
   lookups: Lookups;
   onDone: (saved: TransactionDetail) => void;
 }) {
@@ -137,6 +200,8 @@ function Form({
   const today = todayDhaka();
   const lastAttempt = useRef<{ body: string; key: string } | null>(null);
   const activeAccounts = lookups.accounts.filter((a) => !a.archived);
+  /** What is wrong with the breakdown, from the form's own check or the server. */
+  const [splitError, setSplitError] = useState<MessageKey | null>(null);
 
   const form = useForm<FormValues>({
     defaultValues: transaction
@@ -147,6 +212,13 @@ function Form({
           accountId: transaction.accountId,
           toAccountId: transaction.toAccountId ?? '',
           categoryId: transaction.categoryId ?? '',
+          split: transaction.splits.length > 0,
+          splits: transaction.splits.length
+            ? transaction.splits.map((l) => ({
+                categoryId: l.categoryId,
+                amount: amountInputValue(l.amount),
+              }))
+            : emptyLines(),
           description: transaction.description,
           payeeId: transaction.payeeId ?? '',
           tagIds: transaction.tagIds,
@@ -159,6 +231,8 @@ function Form({
           accountId: activeAccounts.length === 1 ? activeAccounts[0]!.id : '',
           toAccountId: '',
           categoryId: '',
+          split: defaultSplit && defaultKind === 'expense',
+          splits: emptyLines(),
           description: '',
           payeeId: '',
           tagIds: [],
@@ -166,15 +240,17 @@ function Form({
         },
   });
   const locale = useLocale();
-  const [kind, tagIds, fromId, toId] = useWatch({
+  const [kind, tagIds, fromId, toId, split, lines, total] = useWatch({
     control: form.control,
-    name: ['kind', 'tagIds', 'accountId', 'toAccountId'],
+    name: ['kind', 'tagIds', 'accountId', 'toAccountId', 'split', 'splits', 'amount'],
   });
+  const splitLines = useFieldArray({ control: form.control, name: 'splits' });
   const movement = isMovementKind(kind);
+  const splitting = kind === 'expense' && split;
   const errors = form.formState.errors;
 
   const save = useMutation({
-    mutationFn: async (v: FormValues) => {
+    mutationFn: async ({ v, splits }: { v: FormValues; splits: CheckedLines | null }) => {
       const isMovement = isMovementKind(v.kind);
       const values = {
         kind: v.kind,
@@ -194,7 +270,7 @@ function Form({
       const { toAccountId, categoryId, payeeId, ...shared } = values;
       let body: Record<string, unknown> = {
         ...shared,
-        ...(isMovement ? { toAccountId } : { categoryId, payeeId }),
+        ...(isMovement ? { toAccountId } : splits ? { splits, payeeId } : { categoryId, payeeId }),
         note: values.note || undefined,
       };
       if (transaction) {
@@ -206,7 +282,22 @@ function Form({
         if (values.accountId !== transaction.accountId) changed.accountId = values.accountId;
         if (isMovement && toAccountId !== transaction.toAccountId)
           changed.toAccountId = toAccountId;
-        if (!isMovement && categoryId !== transaction.categoryId) changed.categoryId = categoryId;
+        if (splits) {
+          // A new amount needs the breakdown too: the server checks they add up.
+          const same =
+            splits.length === transaction.splits.length &&
+            splits.every(
+              (l, i) =>
+                l.categoryId === transaction.splits[i]!.categoryId &&
+                l.amount === transaction.splits[i]!.amount,
+            );
+          if (!same || changed.amount) changed.splits = splits;
+        } else if (
+          !isMovement &&
+          (categoryId !== transaction.categoryId || transaction.splits.length > 0)
+        ) {
+          changed.categoryId = categoryId;
+        }
         if (values.description !== transaction.description)
           changed.description = values.description;
         if (!isMovement && payeeId !== transaction.payeeId) changed.payeeId = payeeId;
@@ -238,6 +329,8 @@ function Form({
       if (!(error instanceof ApiRequestError) || !error.code) return;
       const target = FIELD_CODES[error.code];
       if (target) form.setError(target.field, { message: tr(target.message) });
+      const splitMessage = SPLIT_CODES[error.code];
+      if (splitMessage) setSplitError(splitMessage);
     },
   });
 
@@ -250,13 +343,23 @@ function Form({
       form.setError('date', { message: tr('transactions.form.futureDate') });
       return;
     }
-    save.mutate(v);
+    let splits: CheckedLines | null = null;
+    if (v.kind === 'expense' && v.split) {
+      const checked = checkSplits(v.splits, parseTransactionAmount(v.amount)!);
+      if ('error' in checked) {
+        setSplitError(checked.error);
+        return;
+      }
+      splits = checked.lines;
+    }
+    setSplitError(null);
+    save.mutate({ v, splits });
   });
 
   const code = save.error instanceof ApiRequestError ? save.error.code : undefined;
   const serverError = !save.error
     ? null
-    : code && code in FIELD_CODES
+    : code && (code in FIELD_CODES || code in SPLIT_CODES)
       ? null
       : code === 'transaction_replaced'
         ? tr('transactions.form.replaced')
@@ -284,6 +387,19 @@ function Form({
       : incomeExpenseKinds
     : transactionKinds;
   const categories = categoryOptions(lookups.categories, kind, transaction?.categoryId);
+  const splitCategories = categoryOptions(
+    lookups.categories,
+    'expense',
+    null,
+    transaction?.splits.map((l) => l.categoryId),
+  );
+  // Live check of the breakdown against the total, exact in minor units.
+  const totalMinor = parseTransactionAmount(total ?? '');
+  const assigned = (lines ?? []).reduce((sum, l) => {
+    const minor = parseTransactionAmount(l.amount);
+    return minor === null ? sum : sum + BigInt(minor);
+  }, 0n);
+  const remaining = totalMinor === null ? null : BigInt(totalMinor) - assigned;
   const payees = lookups.payees.filter(
     (p) =>
       (!p.archived || p.id === transaction?.payeeId) &&
@@ -330,6 +446,8 @@ function Form({
                     const next = form.getValues('kind');
                     const current = lookups.category.get(form.getValues('categoryId'));
                     if (current && current.kind !== next) form.setValue('categoryId', '');
+                    if (next !== 'expense') form.setValue('split', false);
+                    setSplitError(null);
                     const from = lookups.account.get(form.getValues('accountId'));
                     if (isMovementKind(next) && from && !isAssetAccount(from)) {
                       form.setValue('accountId', '');
@@ -426,30 +544,148 @@ function Form({
             ) : null}
             <FieldError>{errors.toAccountId?.message}</FieldError>
           </Label>
-        ) : (
-          <Label>
-            {tr('transactions.form.category')}
-            <Select
-              aria-invalid={Boolean(errors.categoryId)}
-              {...form.register('categoryId', {
-                validate: (v) =>
-                  isMovementKind(form.getValues('kind')) ||
-                  v.length > 0 ||
-                  tr('transactions.form.categoryRequired'),
-              })}
-            >
-              <option value="">{tr('transactions.form.choose')}</option>
-              {categories.map(({ category, sub }) => (
-                <option key={category.id} value={category.id}>
-                  {sub ? '\u00a0\u00a0↳ ' : ''}
-                  {archivedLabel(category.name, category.archived)}
-                </option>
-              ))}
-            </Select>
-            <FieldError>{errors.categoryId?.message}</FieldError>
-          </Label>
+        ) : splitting ? null : (
+          <div className="grid content-start gap-1">
+            <Label>
+              {tr('transactions.form.category')}
+              <Select
+                aria-invalid={Boolean(errors.categoryId)}
+                {...form.register('categoryId', {
+                  validate: (v) =>
+                    isMovementKind(form.getValues('kind')) ||
+                    (form.getValues('kind') === 'expense' && form.getValues('split')) ||
+                    v.length > 0 ||
+                    tr('transactions.form.categoryRequired'),
+                })}
+              >
+                <option value="">{tr('transactions.form.choose')}</option>
+                {categories.map(({ category, sub }) => (
+                  <option key={category.id} value={category.id}>
+                    {sub ? '\u00a0\u00a0↳ ' : ''}
+                    {archivedLabel(category.name, category.archived)}
+                  </option>
+                ))}
+              </Select>
+              <FieldError>{errors.categoryId?.message}</FieldError>
+            </Label>
+            {kind === 'expense' ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="justify-self-start"
+                onClick={() => {
+                  // Start the breakdown from the chosen category, if any.
+                  const chosen = form.getValues('categoryId');
+                  const first = form.getValues('splits')[0];
+                  if (chosen && first && !first.categoryId) {
+                    form.setValue('splits.0.categoryId', chosen);
+                  }
+                  form.clearErrors('categoryId');
+                  form.setValue('split', true);
+                }}
+              >
+                {tr('transactions.form.split')}
+              </Button>
+            ) : null}
+          </div>
         )}
       </div>
+      {splitting ? (
+        <fieldset className="grid gap-3 rounded-md border border-control-border p-3">
+          <legend className="px-1 text-sm font-semibold">
+            {tr('transactions.form.breakdown')}
+          </legend>
+          <p className="text-xs text-muted-foreground">{tr('transactions.form.splitHint')}</p>
+          <ol className="grid gap-2">
+            {splitLines.fields.map((field, i) => (
+              <li key={field.id} className="grid grid-cols-[1fr_8rem_auto] items-end gap-2">
+                <Label>
+                  <span className="sr-only sm:not-sr-only sm:text-xs sm:text-muted-foreground">
+                    {tr('transactions.form.splitCategory', { n: i + 1 })}
+                  </span>
+                  <Select {...form.register(`splits.${i}.categoryId`)}>
+                    <option value="">{tr('transactions.form.choose')}</option>
+                    {splitCategories.map(({ category, sub }) => (
+                      <option key={category.id} value={category.id}>
+                        {sub ? '\u00a0\u00a0↳ ' : ''}
+                        {archivedLabel(category.name, category.archived)}
+                      </option>
+                    ))}
+                  </Select>
+                </Label>
+                <Label>
+                  <span className="sr-only sm:not-sr-only sm:text-xs sm:text-muted-foreground">
+                    {tr('transactions.form.splitAmount', { n: i + 1 })}
+                  </span>
+                  <Input
+                    inputMode="decimal"
+                    autoComplete="off"
+                    {...form.register(`splits.${i}.amount`)}
+                  />
+                </Label>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={tr('transactions.form.removeSplit', { n: i + 1 })}
+                  disabled={splitLines.fields.length <= MIN_SPLIT_LINES}
+                  onClick={() => splitLines.remove(i)}
+                >
+                  <X />
+                </Button>
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              size="sm"
+              disabled={splitLines.fields.length >= MAX_SPLIT_LINES}
+              onClick={() => splitLines.append({ categoryId: '', amount: '' })}
+            >
+              <Plus />
+              {tr('transactions.form.addSplit')}
+            </Button>
+            {remaining !== null ? (
+              <span
+                aria-live="polite"
+                className={cn(
+                  'text-xs font-semibold',
+                  remaining === 0n
+                    ? 'text-success'
+                    : remaining < 0n
+                      ? 'text-destructive'
+                      : 'text-muted-foreground',
+                )}
+              >
+                {remaining === 0n
+                  ? tr('transactions.form.splitBalanced')
+                  : tr(
+                      remaining > 0n
+                        ? 'transactions.form.splitLeft'
+                        : 'transactions.form.splitOver',
+                      {
+                        amount: formatBdt(
+                          (remaining < 0n ? -remaining : remaining).toString(),
+                          locale,
+                        ),
+                      },
+                    )}
+              </span>
+            ) : null}
+          </div>
+          <FieldError>{splitError ? tr(splitError) : null}</FieldError>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="justify-self-start"
+            onClick={() => {
+              form.setValue('split', false);
+              setSplitError(null);
+            }}
+          >
+            {tr('transactions.form.unsplit')}
+          </Button>
+        </fieldset>
+      ) : null}
       {movement ? (
         <p className="text-xs text-muted-foreground">{tr('transactions.form.movementNote')}</p>
       ) : null}

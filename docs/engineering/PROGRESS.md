@@ -143,10 +143,21 @@ version with history in details, splits up to 10 lines.
 | P3-05 | Categories, payees, tags      | ✅ Migrations 0006 (tables) and 0007 (category integrity trigger). Each category owns an income/expense ledger account, archived with it so archived categories refuse new postings. Kind fixed at creation; one level of subcategories; archiving a main category archives its subcategories. 17 default categories and 5 default tags seeded once in the user's language (onboarding, or first use for older workspaces). API + web Categories, Payees and Tags pages; data export includes them                                                                 |
 | P3-06 | Income and expense            | ✅ Migration 0008 (`journal_entries.payee_id`, `entry_tags`). Create, list (by month and kind, keyset paging), details with version history, edit. Changing type, amount, date, account or category = reversal + linked replacement (shown as Edited); description, note, payee and tags change in place. Dates today or earlier (Asia/Dhaka). Edits may keep archived references already in use, never switch to new archived ones. Global Add transaction dialog; dashboard checklist step is live                                                               |     |
 | P3-07 | Transfers and card payments   | ✅ Same `/transactions` resource (kinds `transfer`, `card_payment`), no migration. Transfer: two different asset accounts (cash, bank, wallets, savings, other assets). Card payment: asset account → credit card, at most what the card owes (card row locked; an edited payment's own amount still counts). No category or payee; never income or expense; fees are separate expenses. Edits stay within income ↔ expense or transfer ↔ card payment. Web: kind toggle with From/To accounts, Transfers and Account transfers pages, Transfer button on Accounts |
+| P3-08 | Splits                        | ✅ No migration: a split expense is one entry with one debit per expense category (2–10, each category once) and a single account credit; the lines must add up exactly to the total (checked in the contract, the service and the form). Expenses only. `splits` on create/edit replaces `categoryId`; editing the breakdown is a correction; a new amount needs a new breakdown. Web: Split expense button, breakdown editor with a live "left to assign" check, split lines in details and history                                                              |
 
 **Fixed in increment 1:** the API integration tests had been running against the
 _development_ database (`apps/api/.env` had no `TEST_DATABASE_URL`). They now require a
 database whose name ends in `_test` and apply migrations themselves.
+
+### Verification (2026-12-21, after P3-08)
+
+| Check                                 | Result                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------- |
+| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks                                               |
+| `pnpm test`                           | ✅ 243 unit tests (contracts 61 incl. 5 new split tests)                     |
+| `pnpm build`                          | ✅ 9/9                                                                       |
+| `pnpm test:integration`               | ✅ 119 (db 17, API 102 incl. 6 new split tests with cross-workspace leakage) |
+| `pnpm test:e2e` (web)                 | ✅ 31 + 1 desktop-only skip, passing 3× in a row (`--repeat-each=3`)         |
 
 ### Verification (2026-12-21, after P3-07)
 

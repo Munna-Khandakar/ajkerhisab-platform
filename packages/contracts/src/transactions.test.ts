@@ -98,3 +98,70 @@ describe('updateTransactionSchema and list query', () => {
     expect(transactionListQuerySchema.safeParse({ kind: 'transfer,refund' }).success).toBe(false);
   });
 });
+
+describe('split expenses', () => {
+  const cat = (n: number) => `6a1f7b1c-2d3e-4f50-8a9b-0c1d2e3f4a${String(n).padStart(2, '0')}`;
+  const { categoryId: _category, ...noCategory } = valid;
+  const split = {
+    ...noCategory,
+    amount: '100000',
+    splits: [
+      { categoryId: cat(1), amount: '75000' },
+      { categoryId: cat(2), amount: '25000' },
+    ],
+  };
+
+  it('accepts 2–10 lines with different categories that add up to the total', () => {
+    expect(createTransactionSchema.safeParse(split).success).toBe(true);
+    const ten = Array.from({ length: 10 }, (_, i) => ({ categoryId: cat(i), amount: '10000' }));
+    expect(createTransactionSchema.safeParse({ ...split, splits: ten }).success).toBe(true);
+  });
+
+  it('rejects a breakdown that does not add up exactly', () => {
+    const result = createTransactionSchema.safeParse({
+      ...split,
+      splits: [split.splits[0], { ...split.splits[1], amount: '24999' }],
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['splits']);
+  });
+
+  it('rejects too few or too many lines, repeated categories and zero amounts', () => {
+    const one = [{ categoryId: cat(1), amount: '100000' }];
+    expect(createTransactionSchema.safeParse({ ...split, splits: one }).success).toBe(false);
+    const eleven = Array.from({ length: 11 }, (_, i) => ({ categoryId: cat(i), amount: '1' }));
+    expect(
+      createTransactionSchema.safeParse({ ...split, amount: '11', splits: eleven }).success,
+    ).toBe(false);
+    const same = [split.splits[0], { ...split.splits[1], categoryId: cat(1) }];
+    expect(createTransactionSchema.safeParse({ ...split, splits: same }).success).toBe(false);
+    const zero = [
+      { ...split.splits[0], amount: '100000' },
+      { ...split.splits[1], amount: '0' },
+    ];
+    expect(createTransactionSchema.safeParse({ ...split, splits: zero }).success).toBe(false);
+  });
+
+  it('needs a category or splits, never both, and splits only expenses', () => {
+    expect(createTransactionSchema.safeParse(noCategory).success).toBe(false);
+    expect(
+      createTransactionSchema.safeParse({ ...split, categoryId: valid.categoryId }).success,
+    ).toBe(false);
+    expect(createTransactionSchema.safeParse({ ...split, kind: 'income' }).success).toBe(false);
+    expect(
+      createTransactionSchema.safeParse({
+        ...split,
+        kind: 'transfer',
+        toAccountId: cat(9),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('lets an edit replace the breakdown or go back to one category, not both at once', () => {
+    expect(updateTransactionSchema.safeParse({ splits: split.splits }).success).toBe(true);
+    expect(updateTransactionSchema.safeParse({ categoryId: cat(1) }).success).toBe(true);
+    expect(
+      updateTransactionSchema.safeParse({ categoryId: cat(1), splits: split.splits }).success,
+    ).toBe(false);
+  });
+});

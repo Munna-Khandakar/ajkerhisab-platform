@@ -788,3 +788,261 @@ describe('transfers and card payments', () => {
     expect(await balanceOf(a, a.cash.id)).toBe('100000');
   });
 });
+
+describe('split expenses', () => {
+  /** A setup with a third expense category, for three-way splits. */
+  const splitSetup = async () => {
+    const s = await setup();
+    const cats: Category[] = (
+      await as(s.user)
+        .get(`${base(s.user)}/categories`)
+        .expect(200)
+    ).body.categories;
+    const third = cats.filter((c) => c.kind === 'expense')[2]!;
+    return { ...s, third };
+  };
+  type SplitSetup = Awaited<ReturnType<typeof splitSetup>>;
+
+  const splitBody = (s: SplitSetup, extra: Record<string, unknown> = {}) => {
+    const { categoryId: _category, ...rest } = expenseBody(s);
+    return {
+      ...rest,
+      amount: '100000',
+      description: 'Split bazar',
+      splits: [
+        { categoryId: s.expense.id, amount: '75000' },
+        { categoryId: s.otherExpense.id, amount: '25000' },
+      ],
+      ...extra,
+    };
+  };
+
+  const categoryLines = async (s: SplitSetup, entryId: string) =>
+    (await linesOf(entryId)).filter((l) => l.accountId !== s.cash.id && l.accountId !== s.card.id);
+
+  it('posts one entry with a debit per category and a single account credit', async () => {
+    const s = await splitSetup();
+    const tx = await create(s, splitBody(s));
+    expect(tx).toMatchObject({
+      kind: 'expense',
+      amount: '100000',
+      accountId: s.cash.id,
+      categoryId: null,
+      splits: [
+        { categoryId: s.expense.id, amount: '75000' },
+        { categoryId: s.otherExpense.id, amount: '25000' },
+      ],
+    });
+    const lines = await linesOf(tx.id);
+    expect(lines).toHaveLength(3);
+    expect(lines.map((l) => l.amount)).toEqual([75000n, 25000n, -100000n]);
+    expect(lines[2]!.accountId).toBe(s.cash.id);
+    expect(await balanceOf(s, s.cash.id)).toBe('0');
+
+    // An unsplit transaction reports no splits; the list shows the same breakdown.
+    const single = await create(s, expenseBody(s));
+    expect(single.splits).toEqual([]);
+    const list = (
+      await as(s.user)
+        .get(`${base(s.user)}/transactions`)
+        .expect(200)
+    ).body.transactions;
+    expect(list.find((t: { id: string }) => t.id === tx.id).splits).toHaveLength(2);
+
+    const [audit] = await h.database.db
+      .select({ metadata: auditEvents.metadata })
+      .from(auditEvents)
+      .where(eq(auditEvents.targetId, tx.id));
+    expect(audit!.metadata).toEqual({ kind: 'expense', source: 'manual', splitLines: 2 });
+  });
+
+  it('refuses a breakdown that does not add up, repeats a category or uses the wrong kind', async () => {
+    const s = await splitSetup();
+    const [first, second] = splitBody(s).splits;
+    const off = await create(
+      s,
+      splitBody(s, { splits: [first, { ...second, amount: '24999' }] }),
+      400,
+    );
+    expect(off.issues[0].path).toBe('splits');
+    await create(
+      s,
+      splitBody(s, { splits: [first, { ...second, categoryId: s.expense.id }] }),
+      400,
+    );
+    await create(s, splitBody(s, { splits: [first] }), 400);
+    await create(s, splitBody(s, { categoryId: s.expense.id }), 400);
+    await create(s, splitBody(s, { kind: 'income' }), 400);
+
+    const wrongKind = await create(
+      s,
+      splitBody(s, { splits: [first, { ...second, categoryId: s.income.id }] }),
+      400,
+    );
+    expect(wrongKind).toMatchObject({
+      code: 'category_kind_mismatch',
+      issues: [{ path: 'splits.1.categoryId' }],
+    });
+    await as(s.user).patch(`${base(s.user)}/categories/${s.third.id}`, { archived: true }, null);
+    const archived = await create(
+      s,
+      splitBody(s, { splits: [first, { ...second, categoryId: s.third.id }] }),
+      422,
+    );
+    expect(archived.code).toBe('category_archived');
+    // Nothing was posted by any refused request.
+    expect(await balanceOf(s, s.cash.id)).toBe('100000');
+  });
+
+  it('edits the breakdown as a correction and keeps descriptive edits in place', async () => {
+    const s = await splitSetup();
+    const tx = await create(s, splitBody(s));
+    const u = s.user;
+
+    const renamed = await as(u)
+      .patch(`${base(u)}/transactions/${tx.id}`, { description: 'Bazar' })
+      .expect(200);
+    expect(renamed.body).toMatchObject({ id: tx.id, edited: false });
+    expect(renamed.body.splits).toHaveLength(2);
+
+    // A new amount with the old breakdown no longer adds up.
+    const mismatch = await as(u)
+      .patch(`${base(u)}/transactions/${tx.id}`, { amount: '120000' })
+      .expect(400);
+    expect(mismatch.body.code).toBe('split_total_mismatch');
+
+    const threeWay = [
+      { categoryId: s.expense.id, amount: '60000' },
+      { categoryId: s.otherExpense.id, amount: '40000' },
+      { categoryId: s.third.id, amount: '20000' },
+    ];
+    const edited = await as(u)
+      .patch(`${base(u)}/transactions/${tx.id}`, { amount: '120000', splits: threeWay })
+      .expect(200);
+    expect(edited.body).toMatchObject({ edited: true, amount: '120000', splits: threeWay });
+    expect(edited.body.history[0]).toMatchObject({
+      id: tx.id,
+      amount: '100000',
+      categoryId: null,
+      splits: splitBody(s).splits,
+    });
+    expect((await categoryLines(s, edited.body.id)).map((l) => l.amount)).toEqual([
+      60000n,
+      40000n,
+      20000n,
+    ]);
+    expect(await balanceOf(s, s.cash.id)).toBe('-20000');
+
+    // Back to one category, then split again.
+    const single = await as(u)
+      .patch(`${base(u)}/transactions/${edited.body.id}`, { categoryId: s.third.id })
+      .expect(200);
+    expect(single.body).toMatchObject({ categoryId: s.third.id, splits: [], amount: '120000' });
+    const resplit = await as(u)
+      .patch(`${base(u)}/transactions/${single.body.id}`, {
+        amount: '100000',
+        splits: splitBody(s).splits,
+      })
+      .expect(200);
+    expect(resplit.body.splits).toHaveLength(2);
+    expect(resplit.body.history).toHaveLength(3);
+
+    // Income has no splits: switching needs a category, and splits stay refused.
+    const toIncome = await as(u)
+      .patch(`${base(u)}/transactions/${resplit.body.id}`, { kind: 'income' })
+      .expect(400);
+    expect(toIncome.body.code).toBe('category_required');
+    const incomeSplit = await as(u)
+      .patch(`${base(u)}/transactions/${resplit.body.id}`, {
+        kind: 'income',
+        splits: splitBody(s).splits,
+      })
+      .expect(400);
+    expect(incomeSplit.body.code).toBe('splits_expense_only');
+    const income = await as(u)
+      .patch(`${base(u)}/transactions/${resplit.body.id}`, {
+        kind: 'income',
+        categoryId: s.income.id,
+      })
+      .expect(200);
+    expect(income.body).toMatchObject({ kind: 'income', splits: [], categoryId: s.income.id });
+    expect(await balanceOf(s, s.cash.id)).toBe('200000');
+  });
+
+  it('lets an edit keep an archived split category it already used, but not add one', async () => {
+    const s = await splitSetup();
+    const tx = await create(s, splitBody(s));
+    const u = s.user;
+    await as(u).patch(`${base(u)}/categories/${s.otherExpense.id}`, { archived: true }, null);
+    await as(u).patch(`${base(u)}/categories/${s.third.id}`, { archived: true }, null);
+
+    const kept = await as(u)
+      .patch(`${base(u)}/transactions/${tx.id}`, {
+        splits: [
+          { categoryId: s.expense.id, amount: '50000' },
+          { categoryId: s.otherExpense.id, amount: '50000' },
+        ],
+      })
+      .expect(200);
+    expect(kept.body.splits[1]).toMatchObject({ categoryId: s.otherExpense.id, amount: '50000' });
+
+    const added = await as(u)
+      .patch(`${base(u)}/transactions/${kept.body.id}`, {
+        splits: [
+          { categoryId: s.expense.id, amount: '50000' },
+          { categoryId: s.third.id, amount: '50000' },
+        ],
+      })
+      .expect(422);
+    expect(added.body).toMatchObject({
+      code: 'category_archived',
+      issues: [{ path: 'splits.1.categoryId' }],
+    });
+  });
+
+  it('refuses splits on transfers', async () => {
+    const s = await splitSetup();
+    const savings = (
+      await as(s.user)
+        .post(`${base(s.user)}/accounts`, { name: 'Savings', type: 'savings' })
+        .expect(201)
+    ).body;
+    const transfer = await create(s, {
+      kind: 'transfer',
+      amount: '1000',
+      date: '2025-03-10',
+      accountId: s.cash.id,
+      toAccountId: savings.id,
+      description: 'Move',
+    });
+    const refused = await as(s.user)
+      .patch(`${base(s.user)}/transactions/${transfer.id}`, { splits: splitBody(s).splits })
+      .expect(400);
+    expect(refused.body).toMatchObject({ code: 'field_not_allowed', issues: [{ path: 'splits' }] });
+  });
+
+  it('never splits into another workspace’s categories', async () => {
+    const a = await splitSetup();
+    const b = await splitSetup();
+    const [first, second] = splitBody(a).splits;
+    const refused = await create(
+      a,
+      splitBody(a, { splits: [first, { ...second, categoryId: b.otherExpense.id }] }),
+      404,
+    );
+    expect(refused).toMatchObject({
+      code: 'category_not_found',
+      issues: [{ path: 'splits.1.categoryId' }],
+    });
+    const tx = await create(a, splitBody(a));
+    await as(b.user)
+      .patch(`${base(a.user)}/transactions/${tx.id}`, { splits: splitBody(b).splits })
+      .expect(404);
+    const edit = await as(a.user)
+      .patch(`${base(a.user)}/transactions/${tx.id}`, {
+        splits: [first, { ...second, categoryId: b.third.id }],
+      })
+      .expect(404);
+    expect(edit.body.code).toBe('category_not_found');
+  });
+});

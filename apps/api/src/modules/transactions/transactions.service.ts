@@ -10,8 +10,11 @@ import {
   accountTypes,
   isLiabilityType,
   isMovementKind,
+  MAX_SPLIT_LINES,
+  MIN_SPLIT_LINES,
   transactionKinds,
   type AccountType,
+  type SplitLine,
   type TransactionDetail,
   type TransactionKind,
   type TransactionListQuery,
@@ -47,8 +50,10 @@ export interface NewTransaction {
   amount: bigint;
   date: string;
   accountId: string;
-  /** Income/expense only. */
+  /** Income/expense only, unless `splits` is given. */
   categoryId?: string | null;
+  /** Expense only: 2–10 lines that add up to `amount`, instead of `categoryId`. */
+  splits?: SplitLine[];
   /** Transfers and card payments only. */
   toAccountId?: string | null;
   description: string;
@@ -64,6 +69,8 @@ interface Shape {
   date: string;
   accountId: string;
   categoryId: string | null;
+  /** A split expense's lines; empty otherwise. */
+  splits: { categoryId: string; amount: bigint }[];
   toAccountId: string | null;
   description: string;
   note: string | null;
@@ -75,7 +82,8 @@ interface Shape {
 interface Kept {
   accountId?: string;
   toAccountId?: string | null;
-  categoryId?: string | null;
+  /** Every category the version uses: its category, or each split line's. */
+  categoryIds?: string[];
   payeeId?: string | null;
   tagIds?: string[];
 }
@@ -95,7 +103,9 @@ type Row = {
   account_id: string;
   to_account_id: string | null;
   amount: string;
-  category_id: string | null;
+  /** Category lines in line order: one for income/expense, 2–10 for a split, none otherwise. */
+  category_ids: string[] | null;
+  category_amounts: string[] | null;
   tag_ids: string[];
 };
 
@@ -106,6 +116,7 @@ const FINANCIAL_FIELDS = [
   'accountId',
   'toAccountId',
   'categoryId',
+  'splits',
 ] as const;
 
 const fail = (
@@ -124,27 +135,50 @@ const fail = (
 const notFound = () =>
   new NotFoundException({ message: 'Transaction not found.', code: 'transaction_not_found' });
 
+/** A ledger account on the other side of the account line, with its share of the amount. */
+interface Counterpart {
+  ledgerId: string;
+  amount: bigint;
+}
+
 /**
- * Income: Dr account · Cr category. Expense: Dr category · Cr account. Transfer and card
- * payment: Dr destination · Cr source (for a card, the debit reduces what is owed).
+ * Income: Dr account · Cr category. Expense: Dr category (one line per split) · Cr account.
+ * Transfer and card payment: Dr destination · Cr source (for a card, the debit reduces what is
+ * owed). Counterpart amounts add up to the total, so the entry balances.
  */
 function linesFor(
   kind: TransactionKind,
   amount: bigint,
   account: string,
-  counterpart: string,
+  counterparts: Counterpart[],
 ): LineInput[] {
   if (kind === 'income') {
     return [
       { accountId: account, amount },
-      { accountId: counterpart, amount: -amount },
+      ...counterparts.map((c) => ({ accountId: c.ledgerId, amount: -c.amount })),
     ];
   }
   return [
-    { accountId: counterpart, amount },
+    ...counterparts.map((c) => ({ accountId: c.ledgerId, amount: c.amount })),
     { accountId: account, amount: -amount },
   ];
 }
+
+/** Category and splits of a stored row: one category line, or a split of several. */
+function categoryOf(r: Pick<Row, 'category_ids' | 'category_amounts'>) {
+  const ids = r.category_ids ?? [];
+  const amounts = r.category_amounts ?? [];
+  return ids.length > 1
+    ? {
+        categoryId: null,
+        splits: ids.map((categoryId, i) => ({ categoryId, amount: amounts[i]! })),
+      }
+    : { categoryId: ids[0] ?? null, splits: [] };
+}
+
+const sameSplits = (a: Shape['splits'], b: TransactionDetail['splits']) =>
+  a.length === b.length &&
+  a.every((l, i) => l.categoryId === b[i]!.categoryId && l.amount === BigInt(b[i]!.amount));
 
 const isTransactionKind = (kind: string): kind is TransactionKind =>
   (transactionKinds as readonly string[]).includes(kind);
@@ -158,7 +192,7 @@ const toDto = (r: Row): Transaction => ({
   amount: r.amount,
   accountId: r.account_id,
   toAccountId: r.to_account_id,
-  categoryId: r.category_id,
+  ...categoryOf(r),
   description: r.description ?? '',
   note: r.note,
   payeeId: r.payee_id,
@@ -271,7 +305,7 @@ export class TransactionsService {
                 amount: v.amount,
                 accountId: v.account_id,
                 toAccountId: v.to_account_id,
-                categoryId: v.category_id,
+                ...categoryOf(v),
                 createdAt: toIso(v.created_at),
               },
             ]
@@ -289,7 +323,11 @@ export class TransactionsService {
   ): Promise<TransactionDetail> {
     const shape: Shape = {
       ...input,
-      categoryId: input.categoryId ?? null,
+      categoryId: input.splits?.length ? null : (input.categoryId ?? null),
+      splits: (input.splits ?? []).map((l) => ({
+        categoryId: l.categoryId,
+        amount: BigInt(l.amount),
+      })),
       toAccountId: input.toAccountId ?? null,
       note: input.note || null,
       payeeId: input.payeeId ?? null,
@@ -303,7 +341,7 @@ export class TransactionsService {
       entryDate: shape.date,
       kind: shape.kind,
       currency: 'BDT',
-      lines: linesFor(shape.kind, shape.amount, refs.accountLedgerId, refs.counterpartLedgerId),
+      lines: linesFor(shape.kind, shape.amount, refs.accountLedgerId, refs.counterparts),
       description: shape.description,
       note: shape.note,
       payeeId: shape.payeeId,
@@ -317,7 +355,11 @@ export class TransactionsService {
         targetType: 'transaction',
         targetId: entry.id,
         // Kind and source only: amounts and descriptions stay out of the audit trail.
-        metadata: { kind: shape.kind, source: 'manual' },
+        metadata: {
+          kind: shape.kind,
+          source: 'manual',
+          ...(shape.splits.length ? { splitLines: shape.splits.length } : {}),
+        },
         requestId,
       },
       tx,
@@ -326,7 +368,7 @@ export class TransactionsService {
   }
 
   /**
-   * Edit the current version. A financial change (kind, amount, date, account, category)
+   * Edit the current version. A financial change (kind, amount, date, accounts, category, splits)
    * reverses it and posts a linked replacement with a new id; anything else changes in place.
    */
   async update(
@@ -368,9 +410,11 @@ export class TransactionsService {
     const misplaced = movement
       ? input.categoryId !== undefined
         ? 'categoryId'
-        : input.payeeId
-          ? 'payeeId'
-          : null
+        : input.splits !== undefined
+          ? 'splits'
+          : input.payeeId
+            ? 'payeeId'
+            : null
       : input.toAccountId !== undefined
         ? 'toAccountId'
         : null;
@@ -379,33 +423,48 @@ export class TransactionsService {
         'invalid',
         'field_not_allowed',
         movement
-          ? 'Transfers and card payments have no category or payee.'
+          ? 'Transfers and card payments have no category, splits or payee.'
           : 'Only transfers and card payments have a destination account.',
         misplaced,
       );
     }
+    // A new category ends a split; new splits replace the category or the old breakdown.
+    // Income has no splits: switching a split expense to income needs a category.
+    const splits =
+      movement || input.categoryId !== undefined || (kind === 'income' && !input.splits)
+        ? []
+        : input.splits
+          ? input.splits.map((l) => ({ categoryId: l.categoryId, amount: BigInt(l.amount) }))
+          : current.splits.map((l) => ({ categoryId: l.categoryId, amount: BigInt(l.amount) }));
     const next: Shape = {
       kind,
       amount: input.amount !== undefined ? BigInt(input.amount) : BigInt(current.amount),
       date: input.date ?? current.date,
       accountId: input.accountId ?? current.accountId,
       toAccountId: movement ? (input.toAccountId ?? current.toAccountId) : null,
-      categoryId: movement ? null : (input.categoryId ?? current.categoryId),
+      categoryId: movement || splits.length ? null : (input.categoryId ?? current.categoryId),
+      splits,
       description: input.description ?? current.description,
       note: input.note !== undefined ? input.note || null : current.note,
       payeeId: input.payeeId !== undefined ? input.payeeId : current.payeeId,
       tagIds: input.tagIds ?? current.tagIds,
     };
     const financial = FINANCIAL_FIELDS.filter((f) =>
-      f === 'amount' ? next.amount !== BigInt(current.amount) : next[f] !== current[f],
+      f === 'amount'
+        ? next.amount !== BigInt(current.amount)
+        : f === 'splits'
+          ? !sameSplits(next.splits, current.splits)
+          : next[f] !== current[f],
     );
     const fields = (Object.keys(input) as (keyof UpdateTransaction)[]).filter((f) =>
-      f === 'amount' ? financial.includes('amount') : true,
+      f === 'amount' || f === 'splits' ? financial.includes(f) : true,
     );
     const kept: Kept = {
       accountId: current.accountId,
       toAccountId: current.toAccountId,
-      categoryId: current.categoryId,
+      categoryIds: current.categoryId
+        ? [current.categoryId]
+        : current.splits.map((l) => l.categoryId),
       payeeId: current.payeeId,
       tagIds: current.tagIds,
     };
@@ -419,7 +478,7 @@ export class TransactionsService {
         entryDate: next.date,
         kind: next.kind,
         currency: 'BDT',
-        lines: linesFor(next.kind, next.amount, refs.accountLedgerId, refs.counterpartLedgerId),
+        lines: linesFor(next.kind, next.amount, refs.accountLedgerId, refs.counterparts),
         description: next.description,
         note: next.note,
         payeeId: next.payeeId,
@@ -488,7 +547,7 @@ export class TransactionsService {
     replacing?: TransactionDetail,
   ) {
     const account = await this.account(tx, workspaceId, shape.accountId, 'accountId', kept);
-    let counterpartLedgerId: string;
+    let counterparts: Counterpart[];
     const keptLedgerIds = kept.accountId === account.id ? [account.id] : [];
 
     if (isMovementKind(shape.kind)) {
@@ -521,31 +580,36 @@ export class TransactionsService {
         await this.assertWithinOwed(tx, workspaceId, to.id, shape.amount, replacing);
       }
       if (kept.toAccountId === to.id) keptLedgerIds.push(to.id);
-      counterpartLedgerId = to.id;
-    } else {
-      const [category] = await tx
-        .select({
-          kind: categories.kind,
-          ledgerAccountId: categories.ledgerAccountId,
-          archivedAt: categories.archivedAt,
-        })
-        .from(categories)
-        .where(and(eq(categories.workspaceId, workspaceId), eq(categories.id, shape.categoryId!)));
-      if (!category)
-        throw fail('not_found', 'category_not_found', 'Category not found.', 'categoryId');
-      if (category.kind !== shape.kind) {
-        throw fail(
-          'invalid',
-          'category_kind_mismatch',
-          `Choose an ${shape.kind} category.`,
-          'categoryId',
+      counterparts = [{ ledgerId: to.id, amount: shape.amount }];
+    } else if (shape.splits.length) {
+      this.assertSplits(shape);
+      counterparts = [];
+      for (const [i, line] of shape.splits.entries()) {
+        const ledgerId = await this.category(
+          tx,
+          workspaceId,
+          line.categoryId,
+          shape.kind,
+          `splits.${i}.categoryId`,
+          kept,
+          keptLedgerIds,
         );
+        counterparts.push({ ledgerId, amount: line.amount });
       }
-      if (category.archivedAt && kept.categoryId !== shape.categoryId) {
-        throw fail('archived', 'category_archived', 'This category is archived.', 'categoryId');
+    } else {
+      if (!shape.categoryId) {
+        throw fail('invalid', 'category_required', 'Choose a category.', 'categoryId');
       }
-      if (kept.categoryId === shape.categoryId) keptLedgerIds.push(category.ledgerAccountId);
-      counterpartLedgerId = category.ledgerAccountId;
+      const ledgerId = await this.category(
+        tx,
+        workspaceId,
+        shape.categoryId,
+        shape.kind,
+        'categoryId',
+        kept,
+        keptLedgerIds,
+      );
+      counterparts = [{ ledgerId, amount: shape.amount }];
     }
 
     if (shape.payeeId) {
@@ -572,7 +636,74 @@ export class TransactionsService {
       }
     }
 
-    return { accountLedgerId: account.id, counterpartLedgerId, keptLedgerIds };
+    return { accountLedgerId: account.id, counterparts, keptLedgerIds };
+  }
+
+  /**
+   * A split is an expense with 2–10 lines, each a different category, adding up exactly to the
+   * total (FR-TX-004). The contract checks a request on its own; this checks the version an
+   * edit would produce, e.g. a new amount with the old breakdown.
+   */
+  private assertSplits(shape: Shape) {
+    if (shape.kind !== 'expense') {
+      throw fail('invalid', 'splits_expense_only', 'Only expenses can be split.', 'splits');
+    }
+    const n = shape.splits.length;
+    if (n < MIN_SPLIT_LINES || n > MAX_SPLIT_LINES) {
+      throw fail(
+        'invalid',
+        'split_line_count',
+        `Use ${MIN_SPLIT_LINES} to ${MAX_SPLIT_LINES} categories.`,
+        'splits',
+      );
+    }
+    if (new Set(shape.splits.map((l) => l.categoryId)).size !== n) {
+      throw fail(
+        'invalid',
+        'split_duplicate_category',
+        'Each category can be used once.',
+        'splits',
+      );
+    }
+    const total = shape.splits.reduce((sum, l) => sum + l.amount, 0n);
+    if (shape.splits.some((l) => l.amount <= 0n) || total !== shape.amount) {
+      throw fail(
+        'invalid',
+        'split_total_mismatch',
+        'The split amounts must add up to the total.',
+        'splits',
+      );
+    }
+  }
+
+  /** A category of the workspace that fits the kind: active, or kept from the current version. */
+  private async category(
+    tx: Database,
+    workspaceId: string,
+    id: string,
+    kind: TransactionKind,
+    path: string,
+    kept: Kept,
+    keptLedgerIds: string[],
+  ) {
+    const [category] = await tx
+      .select({
+        kind: categories.kind,
+        ledgerAccountId: categories.ledgerAccountId,
+        archivedAt: categories.archivedAt,
+      })
+      .from(categories)
+      .where(and(eq(categories.workspaceId, workspaceId), eq(categories.id, id)));
+    if (!category) throw fail('not_found', 'category_not_found', 'Category not found.', path);
+    if (category.kind !== kind) {
+      throw fail('invalid', 'category_kind_mismatch', `Choose an ${kind} category.`, path);
+    }
+    const isKept = kept.categoryIds?.includes(id) ?? false;
+    if (category.archivedAt && !isKept) {
+      throw fail('archived', 'category_archived', 'This category is archived.', path);
+    }
+    if (isKept) keptLedgerIds.push(category.ledgerAccountId);
+    return category.ledgerAccountId;
   }
 
   /** One of the user's own accounts (never an internal ledger account), active or kept. */
@@ -645,7 +776,7 @@ export class TransactionsService {
 
   /**
    * Entries as domain rows. Income/expense: the account line (asset or liability) gives the
-   * account and the amount; the category line gives the category. Transfers and card payments:
+   * account and the amount; the category lines give the category, or the split breakdown. Transfers and card payments:
    * the credited account line is the source, the debited one the destination.
    */
   private async rows(db: Database, workspaceId: string, where: SQL, limit: number): Promise<Row[]> {
@@ -655,7 +786,8 @@ export class TransactionsService {
              e.created_at, e.created_at::text as created_at_text,
              acct.ledger_account_id as account_id, dest.ledger_account_id as to_account_id,
              abs(acct.amount)::text as amount,
-             cat.id as category_id, coalesce(tg.ids, '{}') as tag_ids
+             cat.ids as category_ids, cat.amounts as category_amounts,
+             coalesce(tg.ids, '{}') as tag_ids
         from journal_entries e
         join lateral (
           select l.ledger_account_id, l.amount
@@ -676,11 +808,11 @@ export class TransactionsService {
            order by l.line_no limit 1
         ) dest on true
         left join lateral (
-          select c.id
+          select array_agg(c.id::text order by l.line_no) as ids,
+                 array_agg(abs(l.amount)::text order by l.line_no) as amounts
             from journal_lines l
             join categories c on c.workspace_id = l.workspace_id and c.ledger_account_id = l.ledger_account_id
            where l.workspace_id = e.workspace_id and l.entry_id = e.id
-           order by l.line_no limit 1
         ) cat on true
         left join lateral (
           select array_agg(et.tag_id::text order by et.tag_id) as ids

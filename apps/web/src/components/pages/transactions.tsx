@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeftRight, ChevronLeft, ChevronRight, CreditCard, Plus } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, ChevronRight, CreditCard, Plus, Split } from 'lucide-react';
 import { useState } from 'react';
 import { isMovementKind, type Transaction, type TransactionKind } from '@ajkerhisab/contracts';
 import type { MessageKey } from '@ajkerhisab/i18n';
@@ -31,6 +31,8 @@ const VIEWS: Record<
     subtitle: MessageKey;
     create: TransactionKind;
     add: MessageKey;
+    /** Offer "Split expense" next to the add button. */
+    split?: boolean;
   }
 > = {
   all: {
@@ -38,6 +40,7 @@ const VIEWS: Record<
     subtitle: 'transactions.subtitle',
     create: 'expense',
     add: 'transactions.add',
+    split: true,
   },
   income: {
     kinds: ['income'],
@@ -52,6 +55,7 @@ const VIEWS: Record<
     subtitle: 'transactions.subtitle',
     create: 'expense',
     add: 'transactions.add',
+    split: true,
   },
   transfer: {
     kinds: ['transfer'],
@@ -71,7 +75,7 @@ const VIEWS: Record<
 };
 
 export function TransactionsPage({ view = 'all' }: { view?: TransactionsView }) {
-  const { kinds, title, subtitle, create, add: addLabel } = VIEWS[view];
+  const { kinds, title, subtitle, create, add: addLabel, split } = VIEWS[view];
   const tr = useT();
   const { workspace } = useSession();
   const canWrite = useCanWriteFinance();
@@ -84,10 +88,18 @@ export function TransactionsPage({ view = 'all' }: { view?: TransactionsView }) 
   const rows = list.data?.pages.flatMap((p) => p.transactions) ?? [];
 
   const add = canWrite ? (
-    <Button variant="primary" onClick={() => dialogs.openCreate(create)}>
-      <Plus />
-      {tr(addLabel)}
-    </Button>
+    <div className="flex flex-wrap gap-2">
+      {split ? (
+        <Button onClick={() => dialogs.openCreate('expense', { split: true })}>
+          <Split />
+          {tr('transactions.splitExpense')}
+        </Button>
+      ) : null}
+      <Button variant="primary" onClick={() => dialogs.openCreate(create)}>
+        <Plus />
+        {tr(addLabel)}
+      </Button>
+    </div>
   ) : null;
 
   return (
@@ -203,15 +215,17 @@ function TransactionRow({
         aria-label={tr('transactions.details', { name: t.description })}
         className="flex w-full items-center gap-3 rounded-md px-1 py-2.5 text-start outline-offset-2 hover:bg-muted/60 focus-visible:outline-3 focus-visible:outline-ring"
       >
-        {movement ? (
+        {movement || t.splits.length ? (
           <span
             aria-hidden
             className="grid size-9 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"
           >
             {t.kind === 'card_payment' ? (
               <CreditCard className="size-4" />
-            ) : (
+            ) : movement ? (
               <ArrowLeftRight className="size-4" />
+            ) : (
+              <Split className="size-4" />
             )}
           </span>
         ) : (
@@ -225,7 +239,11 @@ function TransactionRow({
           <span className="truncate text-xs text-muted-foreground">
             {movement
               ? `${tr(`transactions.kind.${t.kind}`)} · ${lookups.route(t.accountId, t.toAccountId)}`
-              : `${lookups.categoryLabel(t.categoryId)} · ${account?.name ?? '—'}`}{' '}
+              : `${
+                  t.splits.length
+                    ? tr('transactions.split', { count: t.splits.length })
+                    : lookups.categoryLabel(t.categoryId)
+                } · ${account?.name ?? '—'}`}{' '}
             · {formatDay(t.date)}
           </span>
         </span>

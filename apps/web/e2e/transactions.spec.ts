@@ -165,3 +165,79 @@ test('transfers and card payments move money without touching income or expense'
   await expect(kpi('Liquid balance')).toContainText('৳5,500.00');
   await expect(kpi('Liabilities')).toContainText('৳0.00');
 });
+
+test('a split expense breaks one payment down by category and must add up', async ({ page }) => {
+  await signInWithEmail(page, uniqueEmail('tx-split'));
+  await completeOnboarding(page, 'Rahim Uddin', {
+    opening: { 'Opening balance · Cash': '10,000' },
+  });
+
+  await page.goto('/transactions/expense');
+  await page.getByRole('button', { name: 'Split expense' }).last().click();
+  let dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('radio', { name: 'Expense' })).toBeChecked();
+  await expect(dialog.getByRole('group', { name: 'Breakdown' })).toBeVisible();
+  await dialog.getByLabel('Amount (BDT)').fill('1000');
+  await dialog.getByRole('combobox', { name: 'Account' }).selectOption({ label: 'Cash' });
+  await dialog.getByLabel('Description').fill('Eid bazar');
+  await dialog
+    .getByRole('combobox', { name: 'Category 1', exact: true })
+    .selectOption({ label: 'Groceries' });
+  await dialog.getByLabel('Amount 1', { exact: true }).fill('750');
+  await dialog
+    .getByRole('combobox', { name: 'Category 2', exact: true })
+    .selectOption({ label: 'Dining out' });
+  await dialog.getByLabel('Amount 2', { exact: true }).fill('200');
+  await expect(dialog.getByText('৳50.00 left to assign')).toBeVisible();
+  // Nothing is sent until the lines add up exactly.
+  await dialog.getByRole('button', { name: 'Record transaction' }).click();
+  await expect(dialog.getByText('The split amounts must add up to the total.')).toBeVisible();
+  await dialog.getByLabel('Amount 2', { exact: true }).fill('২৫০');
+  await expect(dialog.getByText('Adds up to the total')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Record transaction' }).click();
+  await expect(dialog).toBeHidden();
+
+  const row = page.getByRole('button', { name: 'Details: Eid bazar' });
+  await expect(row).toContainText('Split · 2 categories · Cash');
+  await expect(row).toContainText('−৳1,000.00');
+
+  // Details list each category; editing the breakdown records a correction.
+  await row.click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Groceries' })).toContainText(
+    '৳750.00',
+  );
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Dining out' })).toContainText(
+    '৳250.00',
+  );
+  await dialog.getByRole('button', { name: 'Edit' }).click();
+  await dialog.getByRole('button', { name: 'Add category' }).click();
+  await dialog
+    .getByRole('combobox', { name: 'Category 3', exact: true })
+    .selectOption({ label: 'Shopping' });
+  await dialog.getByLabel('Amount 3', { exact: true }).fill('100');
+  await dialog.getByLabel('Amount 1', { exact: true }).fill('650');
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByText('Edited')).toBeVisible();
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Shopping' })).toContainText(
+    '৳100.00',
+  );
+  await expect(dialog.getByText(/Split: Groceries, Dining out/)).toBeVisible();
+
+  // Back to a single category.
+  await dialog.getByRole('button', { name: 'Edit' }).click();
+  await dialog.getByRole('button', { name: 'Use one category' }).click();
+  await dialog.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Groceries' });
+  await dialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(dialog.getByText('Edited')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('button', { name: 'Details: Eid bazar' })).toContainText(
+    'Groceries · Cash',
+  );
+
+  // One payment left Cash, whatever the breakdown.
+  await page.goto('/accounts');
+  const kpi = (label: string) =>
+    page.locator('dl > div, dl > *').filter({ hasText: label }).first();
+  await expect(kpi('Liquid balance')).toContainText('৳9,000.00');
+});
