@@ -10,6 +10,7 @@ import { AccountFormDialog } from '../accounts/account-form-dialog';
 import { AccountIcon, ManualTrackingNote, Money, useCanWriteFinance } from '../accounts/shared';
 import { useSession } from '../app-providers';
 import { useT } from '../i18n-provider';
+import { KpiGrid } from '../kpis';
 import { ErrorState, LoadingCards, PageHeader } from '../states';
 import { useTransactionDialogs } from '../transactions/transaction-dialogs';
 
@@ -99,17 +100,14 @@ function Kpis({ summary }: { summary: AccountSummary }) {
     ['accounts.kpi.netWorth', 'accounts.kpi.netWorthHint', summary.netWorth],
   ] as const;
   return (
-    <dl className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {items.map(([label, hint, value], i) => (
-        <Card key={label} className={cn('grid gap-1', i === 0 && 'bg-forest text-lime')}>
-          <dt className="text-xs font-bold tracking-wide uppercase opacity-80">{tr(label)}</dt>
-          <dd className="text-2xl font-extrabold tracking-tight">
-            <Money minor={value} />
-          </dd>
-          <dd className="text-xs opacity-75">{tr(hint)}</dd>
-        </Card>
-      ))}
-    </dl>
+    <KpiGrid
+      className="mb-6"
+      items={items.map(([label, hint, value]) => ({
+        label: tr(label),
+        hint: tr(hint),
+        value: <Money minor={value} />,
+      }))}
+    />
   );
 }
 

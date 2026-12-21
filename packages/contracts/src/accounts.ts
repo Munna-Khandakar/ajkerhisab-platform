@@ -21,7 +21,7 @@ export const accountTypeSchema = z.enum(accountTypes);
 export type AccountType = z.infer<typeof accountTypeSchema>;
 
 export const liabilityAccountTypes: readonly AccountType[] = ['credit_card', 'other_liability'];
-/** Counted in "Liquid balance": cash, bank and mobile wallets. */
+/** Counted in "Liquid balance": cash, bank, mobile wallets and savings accounts. */
 export const liquidAccountTypes: readonly AccountType[] = [
   'cash',
   'bank',

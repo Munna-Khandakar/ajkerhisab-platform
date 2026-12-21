@@ -91,6 +91,10 @@ test('the add-transaction dialog asks for an account first when there is none', 
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/Add an account first/)).toBeVisible();
   await expect(dialog.getByRole('link', { name: 'Add an account' })).toBeVisible();
+  // The dashboard offers guided actions instead of a row of ৳0 figures.
+  await page.goto('/dashboard');
+  await expect(page.getByText('No financial records yet')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Summary for the month' })).toHaveCount(0);
 });
 
 test('transfers and card payments move money without touching income or expense', async ({
@@ -399,4 +403,50 @@ test('search and filter transactions by text, category, tag and date range', asy
   await expect(movementFilters.getByRole('combobox', { name: 'Account' })).toBeVisible();
   await expect(movementFilters.getByRole('combobox', { name: 'Category' })).toHaveCount(0);
   await expect(movementFilters.getByRole('combobox', { name: 'Payee or payer' })).toHaveCount(0);
+});
+
+test('the dashboard sums the month from the ledger: balance, income, expenses, cash flow', async ({
+  page,
+}) => {
+  await signInWithEmail(page, uniqueEmail('tx-summary'));
+  await completeOnboarding(page, 'Rahim Uddin', {
+    add: ['Credit card'],
+    opening: { 'Opening balance · Cash': '10,000' },
+  });
+
+  const record = async (kind: string, amount: string, description: string, account: string) => {
+    await page.getByRole('button', { name: 'Add transaction' }).last().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText(kind, { exact: true }).click();
+    await dialog.getByLabel('Amount (BDT)').fill(amount);
+    await dialog.getByLabel('Description').fill(description);
+    await dialog.getByRole('combobox', { name: 'Account' }).selectOption({ label: account });
+    await dialog
+      .getByRole('combobox', { name: 'Category' })
+      .selectOption({ label: kind === 'Income' ? 'Salary' : 'Groceries' });
+    await dialog.getByRole('button', { name: 'Record transaction' }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await page.goto('/transactions');
+  await record('Income', '5000', 'Salary', 'Cash');
+  await record('Expense', '1500', 'Bazar', 'Cash');
+  // On the card: an expense, but no cash has left yet.
+  await record('Expense', '700', 'Online order', 'Credit card');
+
+  await page.goto('/dashboard');
+  const summary = page.getByRole('region', { name: 'Summary for the month' });
+  const kpi = (label: string) => summary.locator('dl > *').filter({ hasText: label }).first();
+  await expect(kpi('Liquid balance')).toContainText('৳13,500.00');
+  await expect(kpi('Income')).toContainText('৳5,000.00');
+  await expect(kpi('Expenses')).toContainText('৳2,200.00');
+  await expect(kpi('Net cash flow')).toContainText('+৳3,500.00');
+
+  // Last month: before the accounts were opened.
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(kpi('Income')).toContainText('৳0.00');
+  await expect(kpi('Liquid balance')).toContainText('৳0.00');
+  await expect(kpi('Liquid balance')).toContainText('On ');
+  await page.getByRole('button', { name: 'This month' }).click();
+  await expect(kpi('Expenses')).toContainText('৳2,200.00');
+  await expect(kpi('Liquid balance')).toContainText('Cash, bank, mobile wallets and savings');
 });

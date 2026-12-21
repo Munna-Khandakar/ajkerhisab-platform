@@ -3,13 +3,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Circle, Hourglass, X } from 'lucide-react';
 import Link from 'next/link';
-import type { WorkspaceDetail } from '@ajkerhisab/contracts';
-import { Badge, Button, Card, CardDescription, CardTitle } from '@ajkerhisab/ui';
+import { useState } from 'react';
+import type { FinancialSummary, WorkspaceDetail } from '@ajkerhisab/contracts';
+import { Badge, Button, Card, CardDescription, CardTitle, cn, Skeleton } from '@ajkerhisab/ui';
 import { api } from '@/lib/client-api';
-import { keys, useAccounts, useTransactions, useWorkspaceDetail } from '@/lib/queries';
-import { AccountIcon, Money } from '../accounts/shared';
+import { keys, useAccounts, useSummary, useTransactions, useWorkspaceDetail } from '@/lib/queries';
+import { AccountIcon, Money, todayDhaka, useFormatDay } from '../accounts/shared';
 import { useSession } from '../app-providers';
 import { useT } from '../i18n-provider';
+import { KpiGrid } from '../kpis';
+import { MonthNav } from '../month-nav';
 import { ErrorState, LoadingCards, PageHeader } from '../states';
 
 export function Dashboard() {
@@ -18,6 +21,10 @@ export function Dashboard() {
   const detail = useWorkspaceDetail(workspace.id);
   const accounts = useAccounts(workspace.id);
   const transactions = useTransactions(workspace.id, {});
+  const today = todayDhaka();
+  const thisMonth = today.slice(0, 7);
+  const [month, setMonth] = useState(thisMonth);
+  const summary = useSummary(workspace.id, month);
   const qc = useQueryClient();
   const dismiss = useMutation({
     mutationFn: () =>
@@ -45,13 +52,47 @@ export function Dashboard() {
     },
   ] as const;
   const done = checklist.filter((c) => c.done).length;
+  /** No accounts yet: guided actions only, no row of ৳0 figures (FR-DASH-005). */
+  const hasAccounts = (accounts.data?.accounts.length ?? 0) > 0;
+  const monthControls = hasAccounts ? (
+    <div
+      className="flex flex-wrap items-center gap-2"
+      role="group"
+      aria-label={tr('transactions.month')}
+    >
+      <MonthNav month={month} max={thisMonth} onChange={(m) => setMonth(m ?? thisMonth)} />
+      <Button
+        variant={month === thisMonth ? 'secondary' : 'ghost'}
+        aria-pressed={month === thisMonth}
+        onClick={() => setMonth(thisMonth)}
+      >
+        {tr('transactions.thisMonth')}
+      </Button>
+    </div>
+  ) : null;
 
   return (
     <>
       <PageHeader
         title={tr('dashboard.greeting', { name: firstName })}
         subtitle={tr('dashboard.subtitle')}
+        actions={monthControls}
       />
+      {hasAccounts ? (
+        summary.isPending ? (
+          <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-28" />
+            ))}
+          </div>
+        ) : summary.isError ? (
+          <div className="mb-6">
+            <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
+          </div>
+        ) : (
+          <SummaryKpis summary={summary.data} today={today} loading={summary.isPlaceholderData} />
+        )
+      ) : null}
       {detail.isPending ? (
         <LoadingCards count={2} />
       ) : detail.isError ? (
@@ -136,13 +177,76 @@ export function Dashboard() {
               <CardDescription>{tr('nav.workspaceMeta')}</CardDescription>
             </Card>
           </div>
-          <Card className="grid gap-2 lg:col-span-2">
-            <CardTitle>{tr('dashboard.empty.title')}</CardTitle>
-            <CardDescription className="max-w-2xl">{tr('dashboard.empty.body')}</CardDescription>
-          </Card>
+          {accounts.isSuccess && !hasAccounts ? (
+            <Card className="grid justify-items-start gap-3 lg:col-span-2">
+              <CardTitle>{tr('dashboard.empty.title')}</CardTitle>
+              <CardDescription className="max-w-2xl">{tr('dashboard.empty.body')}</CardDescription>
+              <Link
+                href="/accounts"
+                className="text-sm font-semibold underline-offset-4 hover:underline"
+              >
+                {tr('dashboard.checklist.account')}
+              </Link>
+            </Card>
+          ) : null}
         </div>
       )}
     </>
+  );
+}
+
+/** Liquid balance, income, expenses and net cash flow for the chosen month (FR-DASH-001). */
+function SummaryKpis({
+  summary,
+  today,
+  loading,
+}: {
+  summary: FinancialSummary;
+  today: string;
+  loading: boolean;
+}) {
+  const tr = useT();
+  const formatDay = useFormatDay();
+  const flow = BigInt(summary.netCashFlow);
+  return (
+    <section
+      aria-label={tr('dashboard.summary')}
+      aria-busy={loading}
+      className={cn('mb-6 transition-opacity', loading && 'opacity-60')}
+    >
+      <KpiGrid
+        items={[
+          {
+            label: tr('accounts.kpi.liquid'),
+            value: <Money minor={summary.balances.liquid} />,
+            hint:
+              summary.asOf === today
+                ? tr('accounts.kpi.liquidHint')
+                : tr('dashboard.kpi.balanceOn', { date: formatDay(summary.asOf) }),
+          },
+          {
+            label: tr('dashboard.kpi.income'),
+            value: <Money minor={summary.income} className="text-success" />,
+            hint: tr('dashboard.kpi.incomeHint'),
+          },
+          {
+            label: tr('dashboard.kpi.expenses'),
+            value: <Money minor={summary.expenses} />,
+            hint: tr('dashboard.kpi.expensesHint'),
+          },
+          {
+            label: tr('dashboard.kpi.netCashFlow'),
+            value: (
+              <span className={cn(flow > 0n && 'text-success', flow < 0n && 'text-danger')}>
+                {flow > 0n ? '+' : ''}
+                <Money minor={summary.netCashFlow} />
+              </span>
+            ),
+            hint: tr('dashboard.kpi.netCashFlowHint'),
+          },
+        ]}
+      />
+    </section>
   );
 }
 
@@ -167,28 +271,20 @@ function AccountsPanel({ accounts }: { accounts: ReturnType<typeof useAccounts> 
       ) : active.length === 0 ? (
         <p className="text-sm text-muted-foreground">{tr('accounts.empty.body')}</p>
       ) : (
-        <>
-          <div>
-            <p className="text-xs font-bold text-muted-foreground uppercase">
-              {tr('accounts.kpi.liquid')}
-            </p>
-            <Money minor={accounts.data.summary.liquid} className="text-2xl font-extrabold" />
-          </div>
-          <ul className="grid gap-2">
-            {active.slice(0, 5).map((a) => (
-              <li key={a.id} className="flex items-center gap-2 text-sm">
-                <AccountIcon type={a.type} className="size-8" />
-                <Link
-                  href={`/accounts/${a.id}`}
-                  className="min-w-0 flex-1 truncate font-semibold hover:underline"
-                >
-                  {a.name}
-                </Link>
-                <Money minor={a.balance} className="font-semibold" />
-              </li>
-            ))}
-          </ul>
-        </>
+        <ul className="grid gap-2">
+          {active.slice(0, 5).map((a) => (
+            <li key={a.id} className="flex items-center gap-2 text-sm">
+              <AccountIcon type={a.type} className="size-8" />
+              <Link
+                href={`/accounts/${a.id}`}
+                className="min-w-0 flex-1 truncate font-semibold hover:underline"
+              >
+                {a.name}
+              </Link>
+              <Money minor={a.balance} className="font-semibold" />
+            </li>
+          ))}
+        </ul>
       )}
     </Card>
   );

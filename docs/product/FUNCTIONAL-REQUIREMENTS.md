@@ -136,14 +136,14 @@ The last three are prototype-only. Production replaces them with a guest demo st
 
 ### 3.4 Dashboard — `#dashboard`
 
-| ID          | Requirement               | Acceptance criteria                                                                                                                                                |
-| ----------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| FR-DASH-001 | KPIs                      | Liquid balance (cash + bank + wallets; excludes card liabilities and savings allocations), monthly income, expenses, net cash flow. All from the ledger.           |
-| FR-DASH-002 | Widgets                   | trend (income vs expenses, 6 months), spending breakdown, recent transactions, monthly budgets, accounts, upcoming bills, savings goals, spending pace, top payees |
-| FR-DASH-003 | Customize dashboard       | Choose and order widgets. The choice persists per user per workspace.                                                                                              |
-| FR-DASH-004 | Getting-started checklist | Steps reflect real completion, and the checklist can be dismissed                                                                                                  |
-| FR-DASH-005 | Empty state               | New workspace shows no NaN or ৳0 noise, just guided actions                                                                                                        |
-| FR-DASH-006 | Insights                  | Rule-based (deterministic) insights only, e.g. spending pace vs budget                                                                                             |
+| ID          | Requirement               | Acceptance criteria                                                                                                                                                                                                                                                                       |
+| ----------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-DASH-001 | KPIs                      | Liquid balance (cash + bank + wallets; excludes card liabilities and savings allocations), monthly income, expenses, net cash flow. All from the ledger. Implemented (P3-11): `GET /summary`; net cash flow is the change in liquid accounts (prototype); balances as of the month's end. |
+| FR-DASH-002 | Widgets                   | trend (income vs expenses, 6 months), spending breakdown, recent transactions, monthly budgets, accounts, upcoming bills, savings goals, spending pace, top payees                                                                                                                        |
+| FR-DASH-003 | Customize dashboard       | Choose and order widgets. The choice persists per user per workspace.                                                                                                                                                                                                                     |
+| FR-DASH-004 | Getting-started checklist | Steps reflect real completion, and the checklist can be dismissed                                                                                                                                                                                                                         |
+| FR-DASH-005 | Empty state               | New workspace shows no NaN or ৳0 noise, just guided actions                                                                                                                                                                                                                               |
+| FR-DASH-006 | Insights                  | Rule-based (deterministic) insights only, e.g. spending pace vs budget                                                                                                                                                                                                                    |
 
 ### 3.5 Accounts — `#accounts`, `#accounts/transfers`, `#groups`
 

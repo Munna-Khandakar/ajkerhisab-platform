@@ -7,6 +7,7 @@ import type {
   AccountGroup,
   AccountList,
   Category,
+  FinancialSummary,
   Payee,
   Tag,
   TransactionDetail,
@@ -33,6 +34,7 @@ export const keys = {
   categories: (id: string) => ['workspace', id, 'finance', 'categories'] as const,
   payees: (id: string) => ['workspace', id, 'finance', 'payees'] as const,
   tags: (id: string) => ['workspace', id, 'finance', 'tags'] as const,
+  summary: (id: string, month: string) => ['workspace', id, 'finance', 'summary', month] as const,
   transactions: (id: string, filter?: TransactionFilter) =>
     ['workspace', id, 'finance', 'transactions', ...(filter ? [filter] : [])] as const,
   transaction: (id: string, transactionId: string) =>
@@ -175,6 +177,15 @@ export function useTransaction(workspaceId: string, transactionId: string | null
     enabled: Boolean(transactionId),
     retry: (count, error) =>
       !(error instanceof ApiRequestError && error.status === 404) && count < 2,
+  });
+}
+
+/** Monthly income, expenses, net cash flow and balances (from the ledger). */
+export function useSummary(workspaceId: string, month: string) {
+  return useQuery({
+    queryKey: keys.summary(workspaceId, month),
+    queryFn: () => api<FinancialSummary>(`/workspaces/${workspaceId}/summary?month=${month}`),
+    placeholderData: keepPreviousData,
   });
 }
 

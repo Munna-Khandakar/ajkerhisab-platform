@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  ArrowLeftRight,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  Plus,
-  Split,
-  Undo2,
-} from 'lucide-react';
+import { ArrowLeftRight, CreditCard, Plus, Split, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { isMovementKind, type Transaction, type TransactionKind } from '@ajkerhisab/contracts';
 import type { MessageKey } from '@ajkerhisab/i18n';
@@ -18,17 +10,11 @@ import { Money, todayDhaka, useCanWriteFinance, useFormatDay } from '../accounts
 import { useSession } from '../app-providers';
 import { useT } from '../i18n-provider';
 import { Swatch } from '../organize/shared';
+import { MonthNav } from '../month-nav';
 import { ErrorState, LoadingCards, PageHeader } from '../states';
 import { useLookups, type Lookups } from '../transactions/lookups';
 import { TransactionFilters, useTransactionFilters } from '../transactions/transaction-filters';
 import { useTransactionDialogs } from '../transactions/transaction-dialogs';
-
-/** Shift a YYYY-MM month by whole months (calendar arithmetic, no time zones involved). */
-function shiftMonth(month: string, by: number): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  const index = y * 12 + (m - 1) + by;
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
-}
 
 /** Last day of a YYYY-MM month, as YYYY-MM-DD. */
 function monthEnd(month: string): string {
@@ -183,33 +169,7 @@ export function TransactionsPage({ view = 'all' }: { view?: TransactionsView }) 
             />
           </>
         ) : (
-          <>
-            <Button
-              size="icon"
-              variant="secondary"
-              aria-label={tr('transactions.prevMonth')}
-              onClick={() => setMonth(shiftMonth(month ?? thisMonth, -1))}
-            >
-              <ChevronLeft />
-            </Button>
-            <Input
-              type="month"
-              aria-label={tr('transactions.month')}
-              className="w-auto"
-              value={month ?? ''}
-              max={thisMonth}
-              onChange={(e) => setMonth(e.target.value || null)}
-            />
-            <Button
-              size="icon"
-              variant="secondary"
-              aria-label={tr('transactions.nextMonth')}
-              disabled={month !== null && month >= thisMonth}
-              onClick={() => setMonth(shiftMonth(month ?? thisMonth, 1))}
-            >
-              <ChevronRight />
-            </Button>
-          </>
+          <MonthNav month={month} max={thisMonth} onChange={setMonth} />
         )}
         <Button
           variant={month === thisMonth ? 'secondary' : 'ghost'}

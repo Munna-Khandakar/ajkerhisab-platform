@@ -40,7 +40,7 @@ import {
   type DatabaseHandle,
   type SQL,
 } from '@ajkerhisab/db';
-import { todayInDhaka } from '../../common/dates.js';
+import { monthRange, todayInDhaka } from '../../common/dates.js';
 import { decodeEntryCursor, encodeEntryCursor } from '../../common/entry-cursor.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DATABASE } from '../database/database.module.js';
@@ -271,11 +271,8 @@ export class TransactionsService {
       );
     }
     if (query.month) {
-      const [y, m] = query.month.split('-').map(Number) as [number, number];
-      const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
-      filters.push(
-        sql`e.entry_date >= ${`${query.month}-01`}::date and e.entry_date < ${next}::date`,
-      );
+      const { start, next } = monthRange(query.month);
+      filters.push(sql`e.entry_date >= ${start}::date and e.entry_date < ${next}::date`);
     }
     if (query.from) filters.push(sql`e.entry_date >= ${query.from}::date`);
     if (query.to) filters.push(sql`e.entry_date <= ${query.to}::date`);
