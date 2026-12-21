@@ -2,6 +2,7 @@
   "name": "@ajkerhisab/i18n",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "English and Bangla translations, digits, and Asia/Dhaka date and number formatting.",
   "sideEffects": false,

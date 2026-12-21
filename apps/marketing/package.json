@@ -2,6 +2,7 @@
   "name": "@ajkerhisab/marketing",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "AjkerHisab public website (Astro, static output) — www.ajkerhisab.com.",
   "scripts": {

@@ -2,7 +2,7 @@
   "name": "@ajkerhisab/api",
   "version": "0.1.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "AjkerHisab authoritative backend (NestJS modular monolith): REST, OpenAPI and, later, MCP.",
   "scripts": {

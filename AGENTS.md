@@ -29,7 +29,8 @@ Docs: `docs/product` (PRD, requirements, feature matrix), `docs/architecture`,
 - Packages (`@ajkerhisab/*`) compile to `dist`. Dependency direction is in ADR-0003. No cycles.
   `db` is server-only (used by `api` only). `ui` must not import `next/*` or `astro:*`.
   `calculators` stays pure.
-- Do not modify or depend on the legacy POS/restaurant/inventory repositories.
+- This repository is standalone. Do not add dependencies on external POS, restaurant or
+  inventory codebases.
 
 ## Commands
 

@@ -2,6 +2,7 @@
   "name": "@ajkerhisab/ui",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "Design tokens, themes and framework-agnostic React components (shadcn/ui + Radix). Usable from Next.js and Astro islands.",
   "sideEffects": [

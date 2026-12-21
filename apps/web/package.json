@@ -2,6 +2,7 @@
   "name": "@ajkerhisab/web",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "AjkerHisab web application (Next.js App Router) — app.ajkerhisab.com.",
   "scripts": {

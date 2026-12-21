@@ -2,6 +2,7 @@
   "name": "@ajkerhisab/calculators",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "Pure, deterministic financial calculations shared by marketing and web.",
   "sideEffects": false,

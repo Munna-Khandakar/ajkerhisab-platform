@@ -2,6 +2,7 @@
   "name": "@ajkerhisab/db",
   "version": "0.0.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "description": "Server-only: Drizzle schema, PostgreSQL connection, migrations and development seed data.",
   "sideEffects": false,

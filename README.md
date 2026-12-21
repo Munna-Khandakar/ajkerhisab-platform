@@ -5,7 +5,7 @@
 Financial management for Bangladesh, starting with Personal Finance. A pnpm + Turborepo
 monorepo with an Astro marketing site, a Next.js web app and a NestJS API on PostgreSQL.
 
-**Status:** Phase 1 (engineering foundation) is complete and awaiting review. See [PROGRESS](docs/engineering/PROGRESS.md).
+**Status:** early development; not ready for production use. See [PROGRESS](docs/engineering/PROGRESS.md).
 
 ## Quick start
 
@@ -56,4 +56,18 @@ docs/          product, architecture, engineering, ADRs
 - Engineering: [Plan](docs/engineering/IMPLEMENTATION-PLAN.md) · [Progress](docs/engineering/PROGRESS.md) · [Local dev](docs/engineering/LOCAL-DEVELOPMENT.md) · [Deployment](docs/engineering/DEPLOYMENT.md) · [Testing](docs/engineering/TESTING.md) · [Design system](docs/engineering/DESIGN-SYSTEM.md)
 - Agents: [AGENTS.md](AGENTS.md)
 
-Private and proprietary. All sample data is fictional.
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Report security issues
+privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+Copyright (C) 2026 Munna Khandakar.
+
+Licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). If you
+run a modified version as a network service, you must make your modified source available to
+its users.
+
+The license covers the code only. The **AjkerHisab** / **আজকের হিসাব** name and logo are not
+licensed for use by forks or derivative services. All sample data is fictional.
