@@ -7,7 +7,9 @@ import {
   sql,
   workspaceMembers,
 } from '@ajkerhisab/db';
+import { MAX_EXPORT_ROWS } from '@ajkerhisab/contracts';
 import { todayInDhaka } from '../src/common/dates.js';
+import { TransactionsService } from '../src/modules/transactions/transactions.service.js';
 import { boot, onboardedUser, ORIGIN, shutdown, signIn, type Harness } from './helpers.js';
 
 /** Income and expense transactions (FR-TX-001, 006 edit, 007, 009, 010) over real HTTP. */
@@ -743,29 +745,38 @@ describe('search and filters', () => {
 
     it('refuses an export over the row limit and asks for a shorter period', async () => {
       const s = await setup();
-      const { rows } = await h.database.db.execute<{ ledger: string }>(
-        sql`select ledger_account_id as ledger from categories where id = ${s.expense.id}::uuid`,
-      );
-      await h.database.db.execute(sql`
-        with e as (
-          insert into journal_entries (workspace_id, entry_date, kind, description)
-          select ${s.user.workspaceId}::uuid, date '2024-01-01' + (g % 365), 'expense', 'Bulk ' || g
-            from generate_series(1, 20001) g
-          returning id
-        )
-        insert into journal_lines (workspace_id, entry_id, line_no, ledger_account_id, amount, currency)
-        select ${s.user.workspaceId}::uuid, e.id, n, case n when 1 then ${rows[0]!.ledger}::uuid
-                                                     else ${s.cash.id}::uuid end,
-               case n when 1 then 100 else -100 end, 'BDT'
-          from e cross join (values (1), (2)) as v(n)`);
-      const res = await as(s.user)
-        .get(`${base(s.user)}/transactions/export`)
-        .expect(400);
-      expect(res.body.code).toBe('export_too_large');
-      expect((await exported(s.user, 'from=2024-01-01&to=2024-01-31')).length).toBeGreaterThan(
-        1000,
-      );
-    }, 120_000);
+      // The real limit is MAX_EXPORT_ROWS (20,000). This test's app instance uses 50, so it
+      // crosses the limit with 51 rows instead of inserting 20,001 (too slow on CI runners).
+      const service = h.app.get(TransactionsService, { strict: false });
+      expect(service.maxExportRows).toBe(MAX_EXPORT_ROWS);
+      service.maxExportRows = 50;
+      try {
+        const { rows } = await h.database.db.execute<{ ledger: string }>(
+          sql`select ledger_account_id as ledger from categories where id = ${s.expense.id}::uuid`,
+        );
+        // 51 expenses over 10 days from 2024-01-01: 26 of them fall on 1–5 January.
+        await h.database.db.execute(sql`
+          with e as (
+            insert into journal_entries (workspace_id, entry_date, kind, description)
+            select ${s.user.workspaceId}::uuid, date '2024-01-01' + (g % 10), 'expense', 'Bulk ' || g
+              from generate_series(1, 51) g
+            returning id
+          )
+          insert into journal_lines (workspace_id, entry_id, line_no, ledger_account_id, amount, currency)
+          select ${s.user.workspaceId}::uuid, e.id, n, case n when 1 then ${rows[0]!.ledger}::uuid
+                                                       else ${s.cash.id}::uuid end,
+                 case n when 1 then 100 else -100 end, 'BDT'
+            from e cross join (values (1), (2)) as v(n)`);
+        const res = await as(s.user)
+          .get(`${base(s.user)}/transactions/export`)
+          .expect(400);
+        expect(res.body.code).toBe('export_too_large');
+        expect(res.body.message).toContain('up to 50 transactions');
+        expect(await exported(s.user, 'from=2024-01-01&to=2024-01-05')).toHaveLength(26);
+      } finally {
+        service.maxExportRows = MAX_EXPORT_ROWS;
+      }
+    });
   });
 });
 

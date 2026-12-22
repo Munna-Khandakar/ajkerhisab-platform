@@ -307,6 +307,13 @@ const olderThan = (c: { date: string; createdAt: string; id: string }) =>
  */
 @Injectable()
 export class TransactionsService {
+  /**
+   * The export row limit (MAX_EXPORT_ROWS, 20,000). An integration test lowers it on its own app
+   * instance, so it can cross the limit with 51 rows instead of inserting 20,001; nothing else
+   * changes it.
+   */
+  maxExportRows = MAX_EXPORT_ROWS;
+
   constructor(
     @Inject(DATABASE) private readonly database: DatabaseHandle,
     private readonly ledger: LedgerService,
@@ -337,7 +344,7 @@ export class TransactionsService {
   /**
    * CSV export (FR-TX-011): every transaction matching the list's filters, newest first, with
    * names instead of ids, the split breakdown, payee, tags and source. Read in keyset batches;
-   * more than MAX_EXPORT_ROWS is refused so one request stays quick. The export is audited
+   * more than `maxExportRows` is refused so one request stays quick. The export is audited
    * (row count only, never contents).
    */
   async exportCsv(
@@ -356,9 +363,9 @@ export class TransactionsService {
         : filters;
       const batch = await this.rows(db, workspaceId, sql.join(where, sql` and `), EXPORT_BATCH);
       found.push(...batch);
-      if (found.length > MAX_EXPORT_ROWS) {
+      if (found.length > this.maxExportRows) {
         throw new BadRequestException({
-          message: `An export can hold up to ${MAX_EXPORT_ROWS} transactions. Choose a shorter period.`,
+          message: `An export can hold up to ${this.maxExportRows} transactions. Choose a shorter period.`,
           code: 'export_too_large',
         });
       }
