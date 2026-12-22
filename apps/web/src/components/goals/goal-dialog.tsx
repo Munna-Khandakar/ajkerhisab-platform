@@ -36,22 +36,51 @@ export function GoalDialog({
   open,
   onOpenChange,
   goal,
+  prefill,
+  onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Present when editing. */
   goal?: Goal;
+  /** Starting values for a new goal (the savings calculator's plan). Nothing is saved until Save. */
+  prefill?: GoalPrefill;
+  onCreated?: (goal: Goal) => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto">
-        {open ? <GoalForm goal={goal} onDone={() => onOpenChange(false)} /> : null}
+        {open ? (
+          <GoalForm
+            goal={goal}
+            prefill={prefill}
+            onDone={(saved) => {
+              onOpenChange(false);
+              if (!goal) onCreated?.(saved);
+            }}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
-function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
+export interface GoalPrefill {
+  /** Minor units. */
+  target: string;
+  targetDate: string;
+  linkedAccountId: string | null;
+}
+
+function GoalForm({
+  goal,
+  prefill,
+  onDone,
+}: {
+  goal?: Goal;
+  prefill?: GoalPrefill;
+  onDone: (saved: Goal) => void;
+}) {
   const tr = useT();
   const { workspace } = useSession();
   const qc = useQueryClient();
@@ -61,9 +90,11 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
   const lastCreate = useRef<{ body: string; key: string } | null>(null);
 
   const [name, setName] = useState(goal?.name ?? '');
-  const [target, setTarget] = useState(goal ? amountInputValue(goal.target) : '');
-  const [targetDate, setTargetDate] = useState(goal?.targetDate ?? '');
-  const [account, setAccount] = useState(goal?.linkedAccountId ?? '');
+  const [target, setTarget] = useState(
+    goal ? amountInputValue(goal.target) : prefill ? amountInputValue(prefill.target) : '',
+  );
+  const [targetDate, setTargetDate] = useState(goal?.targetDate ?? prefill?.targetDate ?? '');
+  const [account, setAccount] = useState(goal?.linkedAccountId ?? prefill?.linkedAccountId ?? '');
   const [initial, setInitial] = useState('');
   const [errors, setErrors] = useState<Errors>({});
 
@@ -91,9 +122,9 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
         headers: { 'Idempotency-Key': lastCreate.current.key },
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       await qc.invalidateQueries({ queryKey: keys.goals(workspace.id) });
-      onDone();
+      onDone(saved);
     },
     onError: (error) => {
       if (!(error instanceof ApiRequestError)) return;

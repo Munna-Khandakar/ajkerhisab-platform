@@ -23,7 +23,7 @@ config  (dev-only, everywhere)
 i18n ← money ← calculators
 i18n ← contracts
 contracts, db, i18n, money → api
-ui, i18n, money, contracts → web
+ui, i18n, money, calculators, contracts → web
 ui, i18n, money, calculators → marketing
 ```
 

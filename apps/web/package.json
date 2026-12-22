@@ -15,6 +15,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@ajkerhisab/calculators": "workspace:*",
     "@ajkerhisab/contracts": "workspace:*",
     "@ajkerhisab/i18n": "workspace:*",
     "@ajkerhisab/money": "workspace:*",

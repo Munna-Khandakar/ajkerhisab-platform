@@ -109,7 +109,7 @@ export const navigation: NavGroup[] = [
         children: [
           b('/tools', 'nav.calculators.all'),
           b('/tools/tax', 'nav.calculators.tax'),
-          b('/tools/savings', 'nav.calculators.savings'),
+          r('/tools/savings', 'nav.calculators.savings'),
           b('/tools/loan', 'nav.calculators.loan'),
         ],
       },

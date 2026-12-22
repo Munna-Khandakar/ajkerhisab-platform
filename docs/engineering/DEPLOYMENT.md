@@ -59,7 +59,7 @@ node infrastructure/docker/watch-paths.mjs --check  # CI: fails when this file i
 `apps/marketing/**`, `packages/calculators/**`, `packages/config/**`, `packages/contracts/**`, `packages/i18n/**`, `packages/money/**`, `packages/ui/**`, `infrastructure/docker/marketing.Dockerfile`, `infrastructure/docker/marketing.nginx.conf`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `.dockerignore`
 
 **Web:**
-`apps/web/**`, `packages/config/**`, `packages/contracts/**`, `packages/i18n/**`, `packages/money/**`, `packages/ui/**`, `infrastructure/docker/web.Dockerfile`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `.dockerignore`
+`apps/web/**`, `packages/calculators/**`, `packages/config/**`, `packages/contracts/**`, `packages/i18n/**`, `packages/money/**`, `packages/ui/**`, `infrastructure/docker/web.Dockerfile`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `.dockerignore`
 
 **API:**
 `apps/api/**`, `packages/config/**`, `packages/contracts/**`, `packages/db/**`, `packages/i18n/**`, `packages/money/**`, `infrastructure/docker/api.Dockerfile`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`, `.nvmrc`, `.dockerignore`

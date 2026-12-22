@@ -87,17 +87,17 @@
 
 ## Calculators and localization
 
-| Feature      | Sub-feature                                        | Status                                   |
-| ------------ | -------------------------------------------------- | ---------------------------------------- |
-| Calculators  | Savings (public and app)                           | Public: Tested (en/bn); app: Not started |
-|              | Loan (public and app)                              | Not started                              |
-|              | Income tax: public manual                          | Not started                              |
-|              | Income tax: workspace-linked estimate and forecast | Not started                              |
-|              | Tax rule verification against official source      | Not started                              |
-|              | Tax savings goal                                   | Not started                              |
-| Localization | Bangla and English UI                              | Not started                              |
-|              | Bangla digit input, BDT formatting                 | Not started                              |
-|              | Asia/Dhaka dates, July–June income year            | Not started                              |
+| Feature      | Sub-feature                                        | Status                                             |
+| ------------ | -------------------------------------------------- | -------------------------------------------------- |
+| Calculators  | Savings (public and app)                           | Public: Tested (en/bn); app: Tested (en/bn, P5-03) |
+|              | Loan (public and app)                              | Not started                                        |
+|              | Income tax: public manual                          | Not started                                        |
+|              | Income tax: workspace-linked estimate and forecast | Not started                                        |
+|              | Tax rule verification against official source      | Not started                                        |
+|              | Tax savings goal                                   | Not started                                        |
+| Localization | Bangla and English UI                              | Not started                                        |
+|              | Bangla digit input, BDT formatting                 | Not started                                        |
+|              | Asia/Dhaka dates, July–June income year            | Not started                                        |
 
 ## AI Connect (MCP)
 

@@ -394,6 +394,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@ajkerhisab/calculators':
+        specifier: workspace:*
+        version: link:../../packages/calculators
       '@ajkerhisab/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
