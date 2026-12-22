@@ -350,13 +350,15 @@ function Form({
           ? tr('transactions.detail.changedMeanwhile')
           : code === 'has_refunds'
             ? tr('transactions.form.lockedByRefunds')
-            : code && ARCHIVED_CODES.includes(code)
-              ? tr('transactions.form.archivedChoice')
-              : tr(
-                  save.error instanceof ApiRequestError && save.error.status === 0
-                    ? 'common.offline'
-                    : 'common.error',
-                );
+            : code === 'bill_payment_locked'
+              ? tr('transactions.form.lockedByBill')
+              : code && ARCHIVED_CODES.includes(code)
+                ? tr('transactions.form.archivedChoice')
+                : tr(
+                    save.error instanceof ApiRequestError && save.error.status === 0
+                      ? 'common.offline'
+                      : 'common.error',
+                  );
 
   const usable = (a: Account) =>
     !a.archived || a.id === transaction?.accountId || a.id === transaction?.toAccountId;

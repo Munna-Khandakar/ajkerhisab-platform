@@ -1,10 +1,12 @@
-import type { RecurringFrequency } from '@ajkerhisab/contracts';
-import { addDays } from '../../common/dates.js';
+import { addDays } from './dates.js';
+
+/** Weekly, monthly or yearly (a one-time bill has no schedule). */
+type Frequency = 'weekly' | 'monthly' | 'yearly';
 
 /** Pure schedule arithmetic on YYYY-MM-DD calendar dates (no time zones, no clocks). */
 
 export interface Schedule {
-  frequency: RecurringFrequency;
+  frequency: Frequency;
   interval: number;
   /** Day of month monthly and yearly schedules return to (1–31). */
   anchorDay: number;

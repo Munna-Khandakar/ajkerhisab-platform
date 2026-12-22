@@ -48,42 +48,42 @@
 
 ## Personal Finance
 
-| Feature        | Sub-feature                                                   | Status                                                            |
-| -------------- | ------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Ledger         | Double-entry journal, balances, idempotency                   | Tested                                                            |
-| Dashboard      | KPIs                                                          | Tested (liquid balance, income, expenses, net cash flow; month)   |
-|                | Widgets and customization                                     | Not started                                                       |
-|                | Getting-started checklist, empty states                       | Tested (account and transaction items live; no-accounts state)    |
-|                | Accounts panel (liquid balance, balances)                     | Tested                                                            |
-|                | Rule-based insights                                           | Not started                                                       |
-| Accounts       | Types: cash, bank, bKash, Nagad, Rocket, card, savings, other | Tested                                                            |
-|                | Opening balances (against equity, never income)               | Tested                                                            |
-|                | Groups (defaults, CRUD, assign)                               | Tested                                                            |
-|                | Details, history, balance history                             | Tested (running balance per posting; charts come with reports)    |
-|                | Archive                                                       | Tested                                                            |
-|                | Reconcile (statement comparison)                              | Tested (difference on any date, matching checkpoints only)        |
-| Transactions   | Income and expense                                            | Tested (create, list by month, details, edit as correction)       |
-|                | Transfers                                                     | Tested (between asset accounts; edit as correction)               |
-|                | Card payments                                                 | Tested (capped at what the card owes)                             |
-|                | Splits                                                        | Tested (expenses, 2–10 categories, must add up exactly)           |
-|                | Refunds                                                       | Tested (unsplit expenses, capped at the expense)                  |
-|                | Reversals                                                     | Tested (shown as Reversed; not while refunds exist)               |
-|                | Search and filters                                            | Tested (text, date range, account, category, payee, tag)          |
-|                | CSV export                                                    | Tested (filtered view; splits, payee, tags; formula-safe)         |
-|                | CSV import (preview, duplicates)                              | Tested (preview, row errors, duplicates, idempotent commit)       |
-| Organization   | Categories and subcategories                                  | Tested (17 defaults; one level; archive with subcategories)       |
-|                | Payees                                                        | Tested (payee/payer/both, archive and restore)                    |
-|                | Tags                                                          | Tested (5 defaults, colour, archive and restore)                  |
-| Budgets        | Monthly and category budgets, progress, history               | Tested (overall + category, subcategories included, copy)         |
-| Savings goals  | Goals, allocations, estimates, lifecycle                      | Tested (virtual, append-only history, pace, linked warning)       |
-| Bills          | Bills and subscriptions, partial payments, reminders          | Not started                                                       |
-| Recurring      | Templates, anchored recurrence, safe generation               | Tested (record or skip when due, month-end anchor, no duplicates) |
-| Debt & lending | Borrowed and lent, repayments, interest, settlement           | Not started                                                       |
-| Reports        | Income vs expenses, cash flow                                 | Not started                                                       |
-|                | Spending by category                                          | Not started                                                       |
-|                | Balances and net worth                                        | Not started                                                       |
-|                | Budget, savings and debt summaries                            | Not started                                                       |
-|                | Export                                                        | Not started                                                       |
+| Feature        | Sub-feature                                                   | Status                                                              |
+| -------------- | ------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Ledger         | Double-entry journal, balances, idempotency                   | Tested                                                              |
+| Dashboard      | KPIs                                                          | Tested (liquid balance, income, expenses, net cash flow; month)     |
+|                | Widgets and customization                                     | Not started                                                         |
+|                | Getting-started checklist, empty states                       | Tested (account and transaction items live; no-accounts state)      |
+|                | Accounts panel (liquid balance, balances)                     | Tested                                                              |
+|                | Rule-based insights                                           | Not started                                                         |
+| Accounts       | Types: cash, bank, bKash, Nagad, Rocket, card, savings, other | Tested                                                              |
+|                | Opening balances (against equity, never income)               | Tested                                                              |
+|                | Groups (defaults, CRUD, assign)                               | Tested                                                              |
+|                | Details, history, balance history                             | Tested (running balance per posting; charts come with reports)      |
+|                | Archive                                                       | Tested                                                              |
+|                | Reconcile (statement comparison)                              | Tested (difference on any date, matching checkpoints only)          |
+| Transactions   | Income and expense                                            | Tested (create, list by month, details, edit as correction)         |
+|                | Transfers                                                     | Tested (between asset accounts; edit as correction)                 |
+|                | Card payments                                                 | Tested (capped at what the card owes)                               |
+|                | Splits                                                        | Tested (expenses, 2–10 categories, must add up exactly)             |
+|                | Refunds                                                       | Tested (unsplit expenses, capped at the expense)                    |
+|                | Reversals                                                     | Tested (shown as Reversed; not while refunds exist)                 |
+|                | Search and filters                                            | Tested (text, date range, account, category, payee, tag)            |
+|                | CSV export                                                    | Tested (filtered view; splits, payee, tags; formula-safe)           |
+|                | CSV import (preview, duplicates)                              | Tested (preview, row errors, duplicates, idempotent commit)         |
+| Organization   | Categories and subcategories                                  | Tested (17 defaults; one level; archive with subcategories)         |
+|                | Payees                                                        | Tested (payee/payer/both, archive and restore)                      |
+|                | Tags                                                          | Tested (5 defaults, colour, archive and restore)                    |
+| Budgets        | Monthly and category budgets, progress, history               | Tested (overall + category, subcategories included, copy)           |
+| Savings goals  | Goals, allocations, estimates, lifecycle                      | Tested (virtual, append-only history, pace, linked warning)         |
+| Bills          | Bills and subscriptions, partial payments, reminders          | Tested (partial/full, next once, reverse reopens; no notifications) |
+| Recurring      | Templates, anchored recurrence, safe generation               | Tested (record or skip when due, month-end anchor, no duplicates)   |
+| Debt & lending | Borrowed and lent, repayments, interest, settlement           | Not started                                                         |
+| Reports        | Income vs expenses, cash flow                                 | Not started                                                         |
+|                | Spending by category                                          | Not started                                                         |
+|                | Balances and net worth                                        | Not started                                                         |
+|                | Budget, savings and debt summaries                            | Not started                                                         |
+|                | Export                                                        | Not started                                                         |
 
 ## Calculators and localization
 

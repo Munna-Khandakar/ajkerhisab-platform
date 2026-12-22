@@ -12,6 +12,7 @@ import {
 import type { Locale } from '@ajkerhisab/i18n';
 import { todayInDhaka } from '../common/dates.js';
 import { AccountsService } from '../modules/accounts/accounts.service.js';
+import { BillsService } from '../modules/bills/bills.service.js';
 import { BudgetsService } from '../modules/budgets/budgets.service.js';
 import { DATABASE } from '../modules/database/database.module.js';
 import { GoalsService } from '../modules/goals/goals.service.js';
@@ -41,6 +42,7 @@ export interface ScenarioResult {
   budgets: number;
   goals: number;
   recurring: number;
+  bills: number;
 }
 
 export const scenarios = [
@@ -73,6 +75,7 @@ export async function seedScenarios(
     budgets: app.get(BudgetsService, { strict: false }),
     goals: app.get(GoalsService, { strict: false }),
     recurring: app.get(RecurringService, { strict: false }),
+    bills: app.get(BillsService, { strict: false }),
   };
   const email = (base: string) => (options.tag ? base.replace('@', `+${options.tag}@`) : base);
   return [
@@ -90,6 +93,7 @@ interface Ctx {
   budgets: BudgetsService;
   goals: GoalsService;
   recurring: RecurringService;
+  bills: BillsService;
 }
 
 /** Create the user, or report that a scenario already ran for this email. */
@@ -124,6 +128,7 @@ async function newUser(ctx: Ctx, email: string): Promise<ScenarioResult> {
       budgets: 0,
       goals: 0,
       recurring: 0,
+      bills: 0,
     };
   await onboard(ctx, userId, {
     name: 'নুসরাত জাহান',
@@ -140,6 +145,7 @@ async function newUser(ctx: Ctx, email: string): Promise<ScenarioResult> {
     budgets: 0,
     goals: 0,
     recurring: 0,
+    bills: 0,
   };
 }
 
@@ -453,6 +459,7 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
       budgets: 0,
       goals: 0,
       recurring: 0,
+      bills: 0,
     };
   const workspace = await onboard(ctx, userId, {
     name: 'Rahim Uddin',
@@ -709,6 +716,23 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
     );
   }
 
+  // This month's utility bills, still to pay (the history pays them on the 10th and 12th).
+  for (const b of BILLS) {
+    await ctx.bills.create(
+      ws,
+      userId,
+      {
+        name: b.name,
+        amount: taka(b.amount).toString(),
+        dueDate: afterToday(b.day),
+        categoryId: categoryOf(b.category)!,
+        payeeId: payeeIds.get(b.payee)!,
+        frequency: 'monthly',
+      },
+      REQUEST_ID,
+    );
+  }
+
   return {
     key,
     email,
@@ -718,8 +742,15 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
     budgets: BUDGETS.length * 6,
     goals,
     recurring: RECURRING.length,
+    bills: BILLS.length,
   };
 }
+
+/** Upcoming monthly bills (amounts in whole taka). */
+const BILLS: { name: string; amount: number; category: string; payee: PayeeKey; day: number }[] = [
+  { name: 'Electricity bill', amount: 2_300, category: 'utilities', payee: 'power', day: 10 },
+  { name: 'Internet bill', amount: 1_000, category: 'utilities', payee: 'internet', day: 12 },
+];
 
 /** Monthly templates matching the seeded history (amounts in whole taka). */
 const RECURRING: {

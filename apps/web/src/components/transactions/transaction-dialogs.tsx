@@ -260,7 +260,13 @@ function TransactionDetailView({
       : []) as [string, ReactNode][]),
   ];
   const canAct = canWrite && !reversed;
-  const canRefund = canAct && t.kind === 'expense' && t.splits.length === 0 && remaining > 0n;
+  // A bill payment is corrected by reversing it (the bill reopens), never refunded.
+  const canRefund =
+    canAct &&
+    t.kind === 'expense' &&
+    t.splits.length === 0 &&
+    remaining > 0n &&
+    t.source !== 'bill';
   const reverseError =
     reverse.error instanceof ApiRequestError
       ? reverse.error.code === 'has_refunds'
@@ -294,6 +300,10 @@ function TransactionDetailView({
       {reversed ? (
         <p className="rounded-md bg-muted/60 p-3 text-sm">
           {tr('transactions.detail.reversedNote')}
+        </p>
+      ) : t.source === 'bill' ? (
+        <p className="rounded-md bg-muted/60 p-3 text-sm">
+          {tr('transactions.detail.billPayment')}
         </p>
       ) : null}
       {t.refunds.length ? (

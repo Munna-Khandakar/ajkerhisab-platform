@@ -130,6 +130,14 @@ describe('development scenarios', () => {
       'Salary',
     ]);
     expect(recurring.templates.every((t: { due: boolean }) => !t.due)).toBe(true);
+    expect(salaried.bills).toBe(2);
+    const bills = (await get(s.cookie, `/v1/workspaces/${ws}/bills`)).body;
+    expect(bills.bills.map((b: { name: string; status: string }) => [b.name, b.status])).toEqual(
+      expect.arrayContaining([
+        ['Electricity bill', 'upcoming'],
+        ['Internet bill', 'upcoming'],
+      ]),
+    );
 
     // A second run leaves both alone.
     const again = await seedScenarios(h.app, { tag });

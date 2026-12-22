@@ -9,6 +9,8 @@ import type {
   BudgetList,
   Category,
   AllocationList,
+  BillList,
+  BillPaymentList,
   FinancialSummary,
   GoalList,
   OccurrenceList,
@@ -54,6 +56,12 @@ export const keys = {
   recurring: (id: string) => ['workspace', id, 'finance', 'recurring'] as const,
   occurrences: (id: string, templateId: string) =>
     ['workspace', id, 'finance', 'recurring', templateId, 'occurrences'] as const,
+  /** Under `finance`: paying a bill posts a transaction, and reversing one reopens it. */
+  bills: (id: string) => ['workspace', id, 'finance', 'bills'] as const,
+  billList: (id: string, view: 'open' | 'settled') =>
+    ['workspace', id, 'finance', 'bills', view] as const,
+  billPayments: (id: string, billId: string) =>
+    ['workspace', id, 'finance', 'bills', billId, 'payments'] as const,
   /** Under `finance`: spending changes with every transaction. */
   allBudgets: (id: string) => ['workspace', id, 'finance', 'budgets'] as const,
   budgets: (id: string, month: string) => ['workspace', id, 'finance', 'budgets', month] as const,
@@ -246,6 +254,22 @@ export function useRecurring(workspaceId: string) {
   return useQuery({
     queryKey: keys.recurring(workspaceId),
     queryFn: () => api<RecurringList>(`/workspaces/${workspaceId}/recurring`),
+  });
+}
+
+export function useBills(workspaceId: string, view: 'open' | 'settled' = 'open') {
+  return useQuery({
+    queryKey: keys.billList(workspaceId, view),
+    queryFn: () => api<BillList>(`/workspaces/${workspaceId}/bills?view=${view}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useBillPayments(workspaceId: string, billId: string | null) {
+  return useQuery({
+    queryKey: keys.billPayments(workspaceId, billId ?? 'none'),
+    queryFn: () => api<BillPaymentList>(`/workspaces/${workspaceId}/bills/${billId}/payments`),
+    enabled: billId !== null,
   });
 }
 

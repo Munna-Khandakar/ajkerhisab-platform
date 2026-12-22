@@ -66,8 +66,8 @@ export interface NewTransaction {
   payeeId?: string | null;
   tagIds?: string[];
   note?: string;
-  /** Where it came from; `recurring` when recorded from a template. */
-  source?: 'manual' | 'recurring';
+  /** Where it came from: `recurring` from a template, `bill` for a bill payment. */
+  source?: 'manual' | 'recurring' | 'bill';
 }
 
 /** What a transaction consists of, in domain terms. */
@@ -676,6 +676,13 @@ export class TransactionsService {
     };
 
     if (financial.length) {
+      // A bill counts its payments; changing one would silently change what the bill shows.
+      if (locked.source === 'bill') {
+        throw conflict(
+          'bill_payment_locked',
+          'This is a bill payment. Reverse it and record the payment again to change its amount, date, account or category.',
+        );
+      }
       if (current.refunds.length) {
         throw conflict(
           'has_refunds',
@@ -761,6 +768,13 @@ export class TransactionsService {
     const original = await this.get(workspaceId, entryId, tx);
     if (original.kind !== 'expense') {
       throw fail('invalid', 'not_refundable', 'Only expenses can be refunded.');
+    }
+    if (original.source === 'bill') {
+      throw fail(
+        'invalid',
+        'bill_payment_not_refundable',
+        'A bill payment can’t be refunded. Reverse it instead; the bill reopens.',
+      );
     }
     if (original.splits.length) {
       throw fail(

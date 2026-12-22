@@ -10,6 +10,7 @@ import { api } from '@/lib/client-api';
 import {
   keys,
   useAccounts,
+  useBills,
   useBudgets,
   useGoals,
   useRecurring,
@@ -19,6 +20,7 @@ import {
 } from '@/lib/queries';
 import { AccountIcon, Money, todayDhaka, useFormatDay } from '../accounts/shared';
 import { useSession } from '../app-providers';
+import { BillStatusBadge } from '../bills/shared';
 import { BudgetProgress, useBudgetLabel } from '../budgets/shared';
 import { GoalProgress } from '../goals/shared';
 import { useT } from '../i18n-provider';
@@ -188,6 +190,7 @@ export function Dashboard() {
             <AccountsPanel accounts={accounts} />
             {hasAccounts ? <BudgetsPanel month={month} /> : null}
             {hasAccounts ? <GoalsPanel /> : null}
+            {hasAccounts ? <BillsPanel /> : null}
             {hasAccounts ? <RecurringPanel /> : null}
             <Card className="grid gap-2">
               <CardTitle>{tr('dashboard.goals')}</CardTitle>
@@ -302,6 +305,54 @@ function RecurringPanel() {
               <span className="flex shrink-0 items-center gap-2">
                 {t.due ? <Badge tone="warning">{tr('recurring.status.due')}</Badge> : null}
                 <Money minor={t.kind === 'income' ? t.amount : `-${t.amount}`} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** The next few open bills by due date, overdue first (they are due earliest). */
+function BillsPanel() {
+  const tr = useT();
+  const formatDay = useFormatDay();
+  const { workspace } = useSession();
+  const bills = useBills(workspace.id);
+  const data = bills.data?.view === 'open' ? bills.data : undefined;
+  const shown = data?.bills.slice(0, 3) ?? [];
+  return (
+    <Card className="grid gap-3" aria-labelledby="dash-bills">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <CardTitle id="dash-bills">{tr('dashboard.bills.title')}</CardTitle>
+          <CardDescription>{tr('dashboard.bills.subtitle')}</CardDescription>
+        </div>
+        <Link
+          href="/bills"
+          className="shrink-0 text-sm font-semibold underline-offset-4 hover:underline"
+        >
+          {tr('dashboard.bills.more')}
+        </Link>
+      </div>
+      {bills.isError ? (
+        <ErrorState error={bills.error} onRetry={() => void bills.refetch()} />
+      ) : !data ? (
+        <Skeleton className="h-16" />
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{tr('dashboard.bills.empty')}</p>
+      ) : (
+        <ul className="grid gap-2.5">
+          {shown.map((b) => (
+            <li key={b.id} className="flex items-center justify-between gap-3 text-sm">
+              <span className="grid min-w-0">
+                <strong className="truncate">{b.name}</strong>
+                <span className="text-xs text-muted-foreground">{formatDay(b.dueDate)}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <BillStatusBadge bill={b} />
+                <Money minor={b.outstanding} />
               </span>
             </li>
           ))}
