@@ -1,6 +1,6 @@
 # AjkerHisab — AI Connect & MCP Architecture
 
-> Status: Phase 0 design. **Not implemented.** Phase 6 starts with a compatibility and authorization spike, and this document will be revised from its findings.
+> Status: Phase 0 design, revised after the P6-01 spike (2026-12-23). **Not implemented.** The stack is decided in [ADR-0010](../adr/0010-ai-connect-mcp-stack.md) (proposed) and client findings are in [MCP-COMPATIBILITY.md](MCP-COMPATIBILITY.md). Where this document and ADR-0010 differ, ADR-0010 wins.
 > Prototype reference: `design/prototypes/dashboard/assets/connect.js` (routes `#connect`, `#connect/apps`, `#connect/approvals`, `#connect/activity`, `#connect/tools`, `#connect/guide`). The prototype is a local simulation: no MCP server, no OAuth exchange.
 
 ## 1. Goals and non-goals
@@ -39,7 +39,7 @@ User (app.ajkerhisab.com) ──► REST ──► drafts approval, grants list/
 | Official `@modelcontextprotocol/sdk` (TypeScript, 1.32.x at time of writing) used directly | Mandated by the master instructions ("Official MCP TypeScript SDK"). Full control over the transport and auth wiring in Nest.           |
 | NestJS 12 first-party `@nestjs/mcp`                                                        | Nest-native decorators and DI. Need to confirm it's built on the official SDK, how mature it is, and how it handles auth and transport. |
 
-**Not decided.** The spike evaluates both against the requirements in §8 and records an ADR.
+**Decided (ADR-0010):** `@nestjs/mcp` 1.0.0, which is built on the official SDK v2 (`@modelcontextprotocol/server` 2.6.0), with its OAuth resource-server option and a token verifier of ours.
 
 ## 3. Transport
 
@@ -50,17 +50,17 @@ User (app.ajkerhisab.com) ──► REST ──► drafts approval, grants list/
 
 ## 4. Authorization (per MCP authorization specification, OAuth 2.1)
 
-| Element                          | Plan                                                                                                                                                                                                                                                                                                                              |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Role of `api.ajkerhisab.com/mcp` | OAuth **protected resource**. Publishes Protected Resource Metadata (`/.well-known/oauth-protected-resource`). Returns `401` with `WWW-Authenticate` pointing to it.                                                                                                                                                              |
-| Authorization server             | To be decided with the Phase 2 auth ADR: embedded in NestJS (an established OAuth/OIDC server library) or provided by the chosen auth solution. Must support authorization-server metadata, PKCE (S256), and client registration as required by target clients (Dynamic Client Registration and/or Client ID Metadata Documents). |
-| User login during consent        | The user signs in with their normal session (Google/email), then sees the AjkerHisab consent screen. **Login alone grants nothing.**                                                                                                                                                                                              |
-| Consent screen                   | Client name and metadata (flagged _unverified_ unless verified), redirect host, workspace (V1: the personal workspace), requested scopes as checkboxes (user may narrow), Approve / Deny. Deny → audit `denied`. At least one scope is required.                                                                                  |
-| Tokens                           | Audience/resource-bound to the MCP resource URL. Short-lived access token. Rotating refresh token. Stored as hashes. Bound to one grant.                                                                                                                                                                                          |
-| Grant                            | `oauth_grants(workspace, user, client, scopes, status, created_at, last_used_at, expires_at)`                                                                                                                                                                                                                                     |
-| Expiry                           | Grants expire (default to be decided, e.g. 90 days without use). Expiry cancels pending drafts.                                                                                                                                                                                                                                   |
-| Revocation                       | From Connected applications. Revokes all tokens immediately and cancels pending drafts. Already-approved entries stay.                                                                                                                                                                                                            |
-| Feature toggle                   | Disabling AI Connect for the workspace makes all grants inactive and cancels pending drafts (prototype `toggleConnect`).                                                                                                                                                                                                          |
+| Element                          | Plan                                                                                                                                                                                                                                                                                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Role of `api.ajkerhisab.com/mcp` | OAuth **protected resource**. Publishes Protected Resource Metadata (`/.well-known/oauth-protected-resource`). Returns `401` with `WWW-Authenticate` pointing to it.                                                                                                                                                                               |
+| Authorization server             | **Decided (ADR-0010):** Better Auth's `mcp()` plugin (on `@better-auth/oauth-provider`) with `cimd()` and `jwt()`: RFC 8414 metadata, PKCE S256, Client ID Metadata Documents (MCP 2026-07-28 profile), RFC 9207 `iss`, rotating refresh tokens. Dynamic Client Registration stays off (deprecated by the spec; Claude and ChatGPT both use CIMD). |
+| User login during consent        | The user signs in with their normal session (Google/email), then sees the AjkerHisab consent screen. **Login alone grants nothing.**                                                                                                                                                                                                               |
+| Consent screen                   | Client name and metadata (flagged _unverified_ unless verified), redirect host, workspace (V1: the personal workspace), requested scopes as checkboxes (user may narrow), Approve / Deny. Deny → audit `denied`. At least one scope is required.                                                                                                   |
+| Tokens                           | Audience/resource-bound to the MCP resource URL. Short-lived access token. Rotating refresh token. Stored as hashes. Bound to one grant.                                                                                                                                                                                                           |
+| Grant                            | `oauth_grants(workspace, user, client, scopes, status, created_at, last_used_at, expires_at)`                                                                                                                                                                                                                                                      |
+| Expiry                           | Grants expire (default to be decided, e.g. 90 days without use). Expiry cancels pending drafts.                                                                                                                                                                                                                                                    |
+| Revocation                       | From Connected applications. Revokes all tokens immediately and cancels pending drafts. Already-approved entries stay.                                                                                                                                                                                                                             |
+| Feature toggle                   | Disabling AI Connect for the workspace makes all grants inactive and cancels pending drafts (prototype `toggleConnect`).                                                                                                                                                                                                                           |
 
 ## 5. Scopes
 
@@ -134,11 +134,11 @@ UI copy must say "application", not "AI agent" or a model name, unless the clien
 
 ## 11. Unknowns (explicitly unresolved)
 
-1. Which registration methods ChatGPT and Claude require at Phase 6 time (DCR, Client ID Metadata Documents, pre-registration).
+1. ~~Which registration methods ChatGPT and Claude require~~ Resolved: both prefer CIMD (MCP-COMPATIBILITY.md).
 2. Whether target clients honor narrowed scopes or request all scopes.
-3. Whether the auth solution chosen in Phase 2 can act as the MCP authorization server, or a separate embedded OAuth server is needed.
-4. `@nestjs/mcp` vs the official SDK (see §2).
+3. ~~Whether the Phase 2 auth solution can be the authorization server~~ Resolved: yes, Better Auth `mcp()` (ADR-0010).
+4. ~~`@nestjs/mcp` vs the official SDK~~ Resolved: `@nestjs/mcp` (ADR-0010).
 5. Grant expiry defaults and rate-limit thresholds.
-6. Whether clients need GET/SSE server-initiated streams.
+6. ~~Whether clients need GET/SSE streams~~ Resolved: no; `@nestjs/mcp` serves stateless `POST` (SSE only for progress).
 7. Whether any client can show a link to the AjkerHisab draft review page.
 8. Legal and privacy wording for sharing data with third-party AI applications.

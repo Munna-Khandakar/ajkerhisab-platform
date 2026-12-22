@@ -276,6 +276,18 @@ waits for the language save before navigating.
 | `pnpm test:integration`               | ✅ 74 (db 17, API 57), on `ajkerhisab_test`                                       |
 | `pnpm test:e2e`                       | ✅ web 21 (+1 desktop-only skip) incl. accounts journey in en and bn; marketing 8 |
 
+## Phase 6: AI Connect 🚧 (started 2026-12-23, on branch `phase-6/p6-01-mcp-spike`, reviewed by pull request)
+
+Decisions (2026-12-23): Claude is the required launch client and ChatGPT is best effort (custom
+MCP servers are only on ChatGPT Business and Enterprise/Edu); Better Auth's `mcp()` plugins are
+the authorization server; `@nestjs/mcp` serves `/mcp`; live tests from claude.ai and ChatGPT
+wait for staging. See [ADR-0010](../adr/0010-ai-connect-mcp-stack.md) and
+[MCP-COMPATIBILITY.md](../architecture/MCP-COMPATIBILITY.md).
+
+| ID    | Item                                  | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P6-01 | Compatibility and authorization spike | ✅ (pending PR review) No migration, no product code. Desk research against the MCP 2026-07-28 spec and Claude, OpenAI and Better Auth docs; compatibility table; ADR-0010 (proposed). A runnable local proof (`apps/api/spikes/p6-01`, `pnpm exec vitest run -c spikes/vitest.config.ts`, 7 steps pass): 401 challenge, both metadata documents, sign-in, CIMD client with PKCE and narrowed consent, audience-bound JWT, tool call and step-up 403, wrong-audience refusal, refresh rotation. Live client tests pending staging. New pinned API dependencies: `@nestjs/mcp`, `@modelcontextprotocol/server`/`client`, `@better-auth/mcp`/`oauth-provider`/`cimd`. |
+
 ## Phase 5: Bangladesh localization and calculators ✅ (2026-12-22, review pending)
 
 Already done before this phase, in the marketing increment of 2026-12-21: public savings, loan
