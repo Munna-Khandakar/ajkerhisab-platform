@@ -101,18 +101,18 @@
 
 ## AI Connect (MCP)
 
-| Feature                               | Sub-feature                                            | Status      |
-| ------------------------------------- | ------------------------------------------------------ | ----------- |
-| Compatibility spike                   | ChatGPT, Claude, other clients                         | Not started |
-| MCP transport and OAuth authorization | —                                                      | Not started |
-| Read tools                            | accounts, transactions, summary, budgets, goals, bills | Not started |
-| Draft tools                           | create, status, cancel                                 | Not started |
-| Approvals                             | review, approve, reject                                | Not started |
-| Connected applications                | list, details, last use, expiry                        | Not started |
-| Revocation                            | —                                                      | Not started |
-| Activity audit                        | —                                                      | Not started |
-| Tool explorer                         | —                                                      | Not started |
-| Rate limiting                         | —                                                      | Not started |
+| Feature                               | Sub-feature                                            | Status                                                             |
+| ------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
+| Compatibility spike                   | ChatGPT, Claude, other clients                         | Done (P6-01, desk research and local proof; live tests on staging) |
+| MCP transport and OAuth authorization | OAuth server, consent screen, grants, token check      | Tested (P6-02, OAuth and consent; MCP transport in P6-03)          |
+| Read tools                            | accounts, transactions, summary, budgets, goals, bills | Not started                                                        |
+| Draft tools                           | create, status, cancel                                 | Not started                                                        |
+| Approvals                             | review, approve, reject                                | Not started                                                        |
+| Connected applications                | list, details, last use, expiry                        | Not started                                                        |
+| Revocation                            | —                                                      | Not started                                                        |
+| Activity audit                        | —                                                      | Not started                                                        |
+| Tool explorer                         | —                                                      | Not started                                                        |
+| Rate limiting                         | —                                                      | Not started                                                        |
 
 ## Marketing site
 

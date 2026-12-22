@@ -2,7 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, LoaderCircle, Mail, MailCheck } from 'lucide-react';
+import { ArrowLeft, LoaderCircle, Mail, MailCheck, Plug } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -15,7 +15,7 @@ import { useLocale, useT } from '../i18n-provider';
 const emailForm = z.object({ email: z.email() });
 type EmailForm = z.infer<typeof emailForm>;
 
-const callbacks = {
+const defaultCallbacks = {
   callbackURL: '/dashboard',
   newUserCallbackURL: '/onboarding',
   errorCallbackURL: '/sign-in',
@@ -41,8 +41,24 @@ function GoogleMark() {
   );
 }
 
-export function SignInCard({ error }: { error: string | null }) {
+/**
+ * `resumeTo`: set when an AI application started connecting (lib/oauth-flow.ts). Signing in
+ * then continues that authorization, which leads to the consent screen. New users go there
+ * too; the consent screen sends them to set up their workspace first.
+ */
+export function SignInCard({
+  error,
+  resumeTo = null,
+  retryTo = '/sign-in',
+}: {
+  error: string | null;
+  resumeTo?: string | null;
+  retryTo?: string;
+}) {
   const tr = useT();
+  const callbacks = resumeTo
+    ? { callbackURL: resumeTo, newUserCallbackURL: resumeTo, errorCallbackURL: retryTo }
+    : defaultCallbacks;
   const locale = useLocale();
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [requestError, setRequestError] = useState<string | null>(
@@ -136,6 +152,15 @@ export function SignInCard({ error }: { error: string | null }) {
         <h1 className="text-2xl font-extrabold tracking-tight">{tr('auth.welcome')}</h1>
         <p className="text-muted-foreground">{tr('auth.subtitle')}</p>
       </div>
+      {resumeTo ? (
+        <p
+          role="note"
+          className="flex items-start gap-2 rounded-lg border border-line bg-muted p-3 text-sm"
+        >
+          <Plug aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald" />
+          {tr('auth.oauthNotice')}
+        </p>
+      ) : null}
 
       {providers.data?.google ? (
         <>

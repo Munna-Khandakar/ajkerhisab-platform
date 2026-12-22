@@ -41,6 +41,27 @@ export async function boot(): Promise<Harness> {
   return { app, http: request(app.getHttpServer()), database };
 }
 
+/**
+ * Like boot(), with some providers replaced (e.g. the AI client-metadata fetcher, which must
+ * not reach the network in tests). Same configuration as production via configureApp().
+ */
+export async function bootWith(
+  overrides: { provide: string | symbol; useValue: unknown }[],
+): Promise<Harness> {
+  await runMigrations(testDatabaseUrl!);
+  const database = createDatabase({ connectionString: testDatabaseUrl!, max: 2 });
+  const { Test } = await import('@nestjs/testing');
+  const { AppModule } = await import('../src/app.module.js');
+  const { configureApp } = await import('../src/bootstrap.js');
+  let builder = Test.createTestingModule({ imports: [AppModule] });
+  for (const o of overrides) builder = builder.overrideProvider(o.provide).useValue(o.useValue);
+  const moduleRef = await builder.compile();
+  const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
+  configureApp(app);
+  await app.init();
+  return { app, http: request(app.getHttpServer()), database };
+}
+
 export async function shutdown(h: Harness | undefined): Promise<void> {
   await h?.app.close();
   await h?.database.close();

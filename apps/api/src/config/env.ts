@@ -22,6 +22,11 @@ export const envSchema = z
 
     /** Public URL of the web app. Auth endpoints are served to browsers through it (ADR-0008). */
     WEB_ORIGIN: httpUrl.default('http://localhost:3001'),
+    /**
+     * Public URL of this API. AI applications reach the MCP endpoint at `${API_PUBLIC_URL}/mcp`,
+     * which is also the OAuth resource their access tokens are bound to (ADR-0010).
+     */
+    API_PUBLIC_URL: httpUrl.default('http://localhost:4000'),
     /** Additional browser origins allowed to call the API directly (comma-separated). */
     CORS_ORIGINS: z
       .string()
@@ -67,6 +72,13 @@ export const envSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['WEB_ORIGIN'],
+        message: 'must use https in production',
+      });
+    }
+    if (env.NODE_ENV === 'production' && !env.API_PUBLIC_URL.startsWith('https://')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['API_PUBLIC_URL'],
         message: 'must use https in production',
       });
     }

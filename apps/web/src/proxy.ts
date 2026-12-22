@@ -16,6 +16,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except sign-in, the API proxy, health checks and static assets.
-  matcher: ['/((?!sign-in|api/|healthz|_next/|icon.svg|favicon.ico|robots.txt).*)'],
+  // Everything except sign-in, the API proxy, health checks, OAuth discovery (AI Connect) and
+  // static assets.
+  matcher: ['/((?!sign-in|api/|healthz|\\.well-known/|_next/|icon.svg|favicon.ico|robots.txt).*)'],
 };

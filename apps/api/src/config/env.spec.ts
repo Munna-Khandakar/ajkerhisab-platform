@@ -21,11 +21,16 @@ describe('parseEnv', () => {
       ...valid,
       NODE_ENV: 'production',
       WEB_ORIGIN: 'https://app.ajkerhisab.com',
+      API_PUBLIC_URL: 'https://api.ajkerhisab.com',
     });
     expect(prod.OPENAPI_ENABLED).toBe(false);
     expect(() => parseEnv({ ...valid, NODE_ENV: 'production' })).toThrow(
       /WEB_ORIGIN: must use https/,
     );
+    // The MCP resource identifier must be https in production (ADR-0010).
+    expect(() =>
+      parseEnv({ ...valid, NODE_ENV: 'production', WEB_ORIGIN: 'https://app.ajkerhisab.com' }),
+    ).toThrow(/API_PUBLIC_URL: must use https/);
   });
 
   it('merges trusted origins without duplicates', () => {

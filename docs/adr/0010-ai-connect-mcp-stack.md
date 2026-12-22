@@ -84,7 +84,39 @@ scopes })` and `cimd({ metadataProfile: 'mcp-2026-07-28', fetchClientMetadataRes
 - ADR-0009 says RLS is reconsidered when MCP clients get access. Decide before P6-03 ships
   read tools: keep application-layer isolation (the verifier resolves the grant's workspace,
   tools never take a workspace id) or add RLS.
-- Spike findings to carry into P6-02: Better Auth remembers consent per user and client (a
-  repeat authorization with covered scopes skips the consent page), so revoking a grant must
-  also delete that consent; access tokens carry the session id (`sid`), so decide whether
-  signing out ends AI grants (FR says grants are separate from login, so they should not).
+- Spike findings, resolved in P6-02 (decisions of 2026-12-23, below).
+
+## P6-02 decisions (2026-12-23)
+
+Chosen by the product owner:
+
+1. **Own grant record, checked on every call.** `ai_grants` (workspace, user, client, scopes,
+   status `authorized | revoked | expired`, expiry, last use) is created only by an approval on
+   the consent screen. The token check needs a valid JWT **and** an active, unexpired grant in a
+   workspace where AI Connect is on; effective scopes are the token's scopes that the grant
+   still allows. Ending a grant (revoke, idle expiry, AI Connect turned off) also deletes
+   Better Auth's remembered consent and revokes its refresh tokens in the same transaction, so
+   the next authorization shows the consent screen again.
+2. **AI access survives sign-out.** The token's `sid` is ignored. Better Auth keeps
+   `offline_access` refresh tokens when a session ends; access ends only through Connected
+   applications (P6-05), idle expiry or turning AI Connect off.
+3. **Lifetimes:** access tokens 15 minutes; a grant expires after 90 days without successful
+   use (refresh tokens last 90 days and rotate). Idle grants are expired lazily: by the token
+   check, and before Better Auth looks for remembered consent at `/oauth2/authorize`.
+4. **AI Connect off:** the consent screen explains it and links to Explore Features; approving
+   needs the feature (`FeatureGuard`), denying never does.
+
+Implementation choices (reversible):
+
+- Consent goes through `POST /v1/workspaces/:workspaceId/ai-connect/consent/approve` (and
+  `POST /v1/ai-connect/consent/deny`), which verify Better Auth's signed query, write the
+  grant and audit record, and call Better Auth's consent endpoint server-side inside the same
+  transaction. Browser access to `/oauth2/consent` and to every client- or consent-management
+  endpoint, UserInfo, end-session and DCR is disabled (`disabledPaths`).
+- Consent and tokens are stored under Better Auth's `referenceId` = the workspace id (V1: the
+  personal workspace).
+- New permission `ai.connect` (owner, admin).
+- `API_PUBLIC_URL` sets the MCP resource (`${API_PUBLIC_URL}/mcp`); https in production.
+- Signed-out users are sent to `/sign-in` with the signed request; sign-in then resumes the
+  authorization (`apps/web/src/lib/oauth-flow.ts`). New users reach the consent screen, which
+  sends them to set up a workspace first.

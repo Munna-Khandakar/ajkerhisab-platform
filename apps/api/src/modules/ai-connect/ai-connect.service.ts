@@ -1,0 +1,371 @@
+import { getLocalJwksSource } from '@better-auth/oauth-provider/internal';
+import { verifyOAuthQueryParams } from '@better-auth/oauth-provider';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { verifyBearerToken } from 'better-auth/oauth2';
+import {
+  AI_GRANT_IDLE_DAYS,
+  aiScopes,
+  type AiConsentContext,
+  type AiConsentResult,
+  type AiScope,
+} from '@ajkerhisab/contracts';
+import {
+  aiGrants,
+  and,
+  eq,
+  oauthClients,
+  workspaces,
+  type AiGrantRow,
+  type Database,
+  type DatabaseHandle,
+} from '@ajkerhisab/db';
+import { APP_ENV } from '../../config/config.module.js';
+import type { AppEnv } from '../../config/env.js';
+import { AuditService } from '../audit/audit.service.js';
+import { AUTH_BASE_PATH, mcpResource, type Auth } from '../auth/auth.factory.js';
+import { AUTH } from '../auth/auth.tokens.js';
+import { DATABASE } from '../database/database.module.js';
+import { FeaturesService } from '../features/features.service.js';
+import { endGrants, personalWorkspaceId } from './grant-lifecycle.js';
+
+export const AI_CONNECT_FEATURE = 'ai-connect';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const known = new Set<string>(aiScopes);
+
+/** Requested AjkerHisab scopes in catalog order; OAuth-only scopes (offline_access) dropped. */
+export function knownScopes(scope: string | null | undefined): AiScope[] {
+  const requested = new Set((scope ?? '').split(' ').filter(Boolean));
+  return aiScopes.filter((s) => requested.has(s) && known.has(s));
+}
+
+/** Who an MCP request acts for, once its access token and grant check out. */
+export interface AiAccess {
+  grantId: string;
+  userId: string;
+  workspaceId: string;
+  clientId: string;
+  /** Token scopes that the grant still allows (narrowing a grant takes effect at once). */
+  scopes: AiScope[];
+  /** Access-token expiry, epoch seconds. */
+  expiresAt: number;
+}
+
+/**
+ * AI Connect grants (ADR-0010, MCP.md §4): the consent screen's approve/deny, and the check
+ * every MCP request goes through. Better Auth issues and signs tokens; this service decides
+ * whether an application may act, from AjkerHisab's own grant record.
+ */
+@Injectable()
+export class AiConnectService {
+  private readonly logger = new Logger(AiConnectService.name);
+
+  constructor(
+    @Inject(DATABASE) private readonly database: DatabaseHandle,
+    @Inject(AUTH) private readonly auth: Auth,
+    @Inject(APP_ENV) private readonly env: AppEnv,
+    @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(FeaturesService) private readonly features: FeaturesService,
+  ) {}
+
+  private get db(): Database {
+    return this.database.db;
+  }
+
+  /** What the consent screen shows. The client must have started an authorization already. */
+  async consentContext(userId: string, clientId: string, scope: string): Promise<AiConsentContext> {
+    const [client] = await this.db
+      .select()
+      .from(oauthClients)
+      .where(eq(oauthClients.clientId, clientId))
+      .limit(1);
+    if (!client || client.disabled) throw new NotFoundException('Unknown application.');
+    const workspaceId = await personalWorkspaceId(this.db, userId);
+    const [workspace] = workspaceId
+      ? await this.db
+          .select({ id: workspaces.id, name: workspaces.name })
+          .from(workspaces)
+          .where(eq(workspaces.id, workspaceId))
+      : [];
+    const current = workspace ? await this.activeGrant(workspace.id, userId, clientId) : null;
+    return {
+      client: {
+        id: client.clientId,
+        name: client.name ?? null,
+        uri: client.uri ?? null,
+        redirectHosts: [...new Set(client.redirectUris.map((u) => safeHost(u)).filter(isString))],
+        verified: false,
+      },
+      requestedScopes: knownScopes(scope),
+      workspace: workspace ?? null,
+      aiConnectEnabled: workspace
+        ? (await this.features.statusFor(workspace.id, AI_CONNECT_FEATURE)) === 'enabled'
+        : false,
+      currentScopes:
+        current && current.expiresAt > new Date() ? (current.scopes as AiScope[]) : null,
+    };
+  }
+
+  /**
+   * Approve: create or update the grant, then let Better Auth record consent and redirect with
+   * an authorization code. Both happen in one transaction: if Better Auth fails, no grant.
+   */
+  async approve(
+    workspaceId: string,
+    userId: string,
+    oauthQuery: string,
+    scopes: AiScope[],
+    headers: Headers,
+    requestId: string,
+  ): Promise<AiConsentResult> {
+    const query = await this.verifiedQuery(oauthQuery);
+    const clientId = query.get('client_id')!;
+    // V1: grants are for the personal workspace, the reference Better Auth stores consent under.
+    if ((await personalWorkspaceId(this.db, userId)) !== workspaceId) {
+      throw new ForbiddenException('Applications can connect to your personal workspace only.');
+    }
+    const requested = new Set((query.get('scope') ?? '').split(' ').filter(Boolean));
+    if (!scopes.every((s) => requested.has(s))) {
+      throw new BadRequestException({
+        code: 'scope_not_requested',
+        message: 'You can only allow permissions the application asked for.',
+      });
+    }
+    const [client] = await this.db
+      .select({ name: oauthClients.name })
+      .from(oauthClients)
+      .where(eq(oauthClients.clientId, clientId))
+      .limit(1);
+    if (!client) throw new NotFoundException('Unknown application.');
+    // Keep offline_access when asked for, or the application gets no refresh token.
+    const granted = requested.has('offline_access') ? [...scopes, 'offline_access'] : scopes;
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + AI_GRANT_IDLE_DAYS * DAY_MS);
+
+    return this.db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(aiGrants)
+        .where(activeGrantWhere(workspaceId, userId, clientId))
+        .for('update');
+      let grant: AiGrantRow;
+      if (existing) {
+        [grant] = (await tx
+          .update(aiGrants)
+          .set({ scopes, expiresAt, clientName: client.name })
+          .where(eq(aiGrants.id, existing.id))
+          .returning()) as [AiGrantRow];
+      } else {
+        try {
+          [grant] = (await tx
+            .insert(aiGrants)
+            .values({ workspaceId, userId, clientId, clientName: client.name, scopes, expiresAt })
+            .returning()) as [AiGrantRow];
+        } catch (e) {
+          if ((e as { cause?: { code?: string } }).cause?.code === '23505') {
+            throw new ConflictException('This application was just connected. Try again.');
+          }
+          throw e;
+        }
+      }
+      await this.audit.record(
+        {
+          action: existing ? 'ai_grant.updated' : 'ai_grant.created',
+          actorUserId: userId,
+          workspaceId,
+          targetType: 'ai_grant',
+          targetId: grant.id,
+          metadata: { clientId, scopes },
+          requestId,
+        },
+        tx,
+      );
+      const redirectUrl = await this.betterAuthConsent(headers, oauthQuery, granted, true);
+      return { redirectUrl, grantId: grant.id };
+    });
+  }
+
+  /** Deny: record it and send the browser back to the application with `access_denied`. */
+  async deny(
+    userId: string,
+    oauthQuery: string,
+    headers: Headers,
+    requestId: string,
+  ): Promise<AiConsentResult> {
+    const query = await this.verifiedQuery(oauthQuery);
+    await this.audit.record({
+      action: 'ai_consent.denied',
+      actorUserId: userId,
+      workspaceId: await personalWorkspaceId(this.db, userId),
+      targetType: 'oauth_client',
+      metadata: { clientId: query.get('client_id') },
+      requestId,
+    });
+    const redirectUrl = await this.betterAuthConsent(headers, oauthQuery, [], false);
+    return { redirectUrl, grantId: null };
+  }
+
+  /**
+   * The resource-server check for every MCP request: a valid access token (signature, issuer,
+   * audience, expiry) AND an active, unexpired grant in a workspace where AI Connect is on.
+   * Returns null when the request must get 401. Sign-out does not end AI access (decided
+   * 2026-12-23), so the token's session id is ignored.
+   */
+  async verifyAccessToken(token: string): Promise<AiAccess | null> {
+    let claims: Awaited<ReturnType<typeof verifyBearerToken>>;
+    try {
+      // In-process signing keys: no HTTP request to our own JWKS endpoint.
+      const context = (await this.auth.$context) as unknown as Parameters<
+        typeof getLocalJwksSource
+      >[0];
+      claims = await verifyBearerToken(token, {
+        verifyOptions: { issuer: this.issuer(), audience: mcpResource(this.env) },
+        ...getLocalJwksSource(context),
+      });
+    } catch {
+      return null;
+    }
+    const userId = typeof claims.sub === 'string' ? claims.sub : null;
+    const clientId =
+      typeof claims.client_id === 'string'
+        ? claims.client_id
+        : typeof claims.azp === 'string'
+          ? claims.azp
+          : null;
+    if (!userId || !clientId || typeof claims.exp !== 'number') return null;
+    const workspaceId = await personalWorkspaceId(this.db, userId);
+    if (!workspaceId) return null;
+    const grant = await this.activeGrant(workspaceId, userId, clientId);
+    if (!grant) return null;
+    if (grant.expiresAt <= new Date()) {
+      await this.endGrant(grant, 'expired', 'idle', null);
+      return null;
+    }
+    if ((await this.features.statusFor(workspaceId, AI_CONNECT_FEATURE)) !== 'enabled') return null;
+    const allowed = new Set(grant.scopes);
+    const tokenScopes = typeof claims.scope === 'string' ? claims.scope.split(' ') : [];
+    return {
+      grantId: grant.id,
+      userId,
+      workspaceId,
+      clientId,
+      scopes: aiScopes.filter((s) => allowed.has(s) && tokenScopes.includes(s)),
+      expiresAt: claims.exp,
+    };
+  }
+
+  /** After a successful MCP call: record use and push the idle expiry forward. */
+  async recordUse(grantId: string, now = new Date()): Promise<void> {
+    await this.db
+      .update(aiGrants)
+      .set({ lastUsedAt: now, expiresAt: new Date(now.getTime() + AI_GRANT_IDLE_DAYS * DAY_MS) })
+      .where(and(eq(aiGrants.id, grantId), eq(aiGrants.status, 'authorized')));
+  }
+
+  /** End one grant (and its consent and tokens), audited. */
+  async endGrant(
+    grant: AiGrantRow,
+    status: 'revoked' | 'expired',
+    reason: 'revoked_by_user' | 'idle',
+    actorUserId: string | null,
+    requestId?: string,
+  ): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [ended] = await endGrants(tx, [grant], status, reason);
+      if (!ended) return false;
+      await this.audit.record(
+        {
+          action: status === 'expired' ? 'ai_grant.expired' : 'ai_grant.revoked',
+          actorType: actorUserId ? 'user' : 'system',
+          actorUserId,
+          workspaceId: ended.workspaceId,
+          targetType: 'ai_grant',
+          targetId: ended.id,
+          metadata: { clientId: ended.clientId, reason },
+          requestId,
+        },
+        tx,
+      );
+      return true;
+    });
+  }
+
+  private issuer() {
+    return `${new URL(this.env.WEB_ORIGIN).origin}${AUTH_BASE_PATH}`;
+  }
+
+  private async activeGrant(workspaceId: string, userId: string, clientId: string) {
+    const [grant] = await this.db
+      .select()
+      .from(aiGrants)
+      .where(activeGrantWhere(workspaceId, userId, clientId))
+      .limit(1);
+    return grant ?? null;
+  }
+
+  /** The consent page's query must be the one Better Auth signed (and not expired). */
+  private async verifiedQuery(oauthQuery: string): Promise<URLSearchParams> {
+    const valid = await verifyOAuthQueryParams(oauthQuery, this.env.BETTER_AUTH_SECRET).catch(
+      () => false,
+    );
+    const query = new URLSearchParams(oauthQuery);
+    if (!valid || !query.get('client_id')) {
+      throw new BadRequestException({
+        code: 'invalid_consent_request',
+        message: 'This connection request has expired or is not valid. Start again from the app.',
+      });
+    }
+    return query;
+  }
+
+  /** Better Auth's consent endpoint, called server-side (it is disabled for browsers). */
+  private async betterAuthConsent(
+    headers: Headers,
+    oauthQuery: string,
+    scopes: string[],
+    accept: boolean,
+  ): Promise<string> {
+    let result: unknown;
+    try {
+      result = await this.auth.api.oauth2Consent({
+        headers,
+        body: { accept, oauth_query: oauthQuery, ...(accept ? { scope: scopes.join(' ') } : {}) },
+      });
+    } catch (e) {
+      this.logger.warn(`OAuth consent failed: ${(e as Error).message}`);
+      throw new BadRequestException({
+        code: 'invalid_consent_request',
+        message: 'This connection request has expired or is not valid. Start again from the app.',
+      });
+    }
+    const url = (result as { url?: unknown } | null)?.url;
+    if (typeof url !== 'string') throw new Error('Better Auth consent returned no redirect');
+    return url;
+  }
+}
+
+function activeGrantWhere(workspaceId: string, userId: string, clientId: string) {
+  return and(
+    eq(aiGrants.workspaceId, workspaceId),
+    eq(aiGrants.userId, userId),
+    eq(aiGrants.clientId, clientId),
+    eq(aiGrants.status, 'authorized'),
+  );
+}
+
+function safeHost(uri: string): string | null {
+  try {
+    return new URL(uri).host;
+  } catch {
+    return null;
+  }
+}
+
+const isString = (v: string | null): v is string => v !== null;

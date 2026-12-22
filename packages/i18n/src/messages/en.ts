@@ -115,6 +115,54 @@ export const en = {
   'auth.rateLimited': 'Too many attempts. Wait a few minutes and try again.',
   'auth.privacy': 'Your financial data stays in your private workspace.',
 
+  'auth.oauthNotice':
+    'An application wants to connect to your AjkerHisab. Sign in to review what it is asking for.',
+
+  /** AI Connect consent screen (FR-AI-002). Say "application", never a model name. */
+  'consent.pageTitle': 'Connect an application',
+  'consent.title': '{name} wants to connect to your AjkerHisab',
+  'consent.unknownName': 'An application',
+  'consent.unverified': 'Unverified',
+  'consent.unverifiedNote':
+    'AjkerHisab hasn’t verified this application. Its name and details come from the application itself. Connect only applications you trust.',
+  'consent.workspace': 'Workspace',
+  'consent.returnsTo': 'Sends you back to',
+  'consent.clientId': 'Application ID',
+  'consent.permissions': 'What it can do',
+  'consent.permissionsHint': 'Untick anything you don’t want to allow.',
+  'consent.already':
+    'This application is already connected. Your choice replaces what it can do now.',
+  'consent.limits':
+    'It can never post, approve or delete records, change permissions or move money. Anything it suggests waits for your approval.',
+  'consent.allow': 'Allow access',
+  'consent.allowing': 'Allowing…',
+  'consent.deny': 'Deny',
+  'consent.denying': 'Denying…',
+  'consent.chooseOne': 'Choose at least one permission, or deny access.',
+  'consent.returning': 'Taking you back to the application…',
+  'consent.returningBody': 'You can close this page if nothing happens.',
+  'consent.invalid': 'This connection request has expired or is not valid.',
+  'consent.invalidBody': 'Go back to the application and start connecting again.',
+  'consent.featureOff': 'AI Connect is turned off',
+  'consent.featureOffBody':
+    'Turn on AI Connect in Explore Features, then start connecting again from the application.',
+  'consent.openFeatures': 'Open Explore Features',
+  'consent.noWorkspace': 'Finish setting up AjkerHisab first',
+  'consent.noWorkspaceBody':
+    'Create your workspace, then start connecting again from the application.',
+  'consent.openOnboarding': 'Set up your workspace',
+  'consent.noScopes': 'This application didn’t ask for anything AjkerHisab offers.',
+  'consent.noScopesBody': 'You can only deny this request.',
+  'scope.accounts:read': 'See your accounts and balances',
+  'scope.transactions:read': 'See your transactions',
+  'scope.transactions:read.desc': 'Dates, amounts, categories and payees. Notes are not shared.',
+  'scope.summary:read': 'See income, spending and net-worth summaries',
+  'scope.budgets:read': 'See how your budgets are going',
+  'scope.goals:read': 'See your savings goals',
+  'scope.bills:read': 'See your upcoming bills',
+  'scope.transactions:draft': 'Suggest transactions for you to approve',
+  'scope.transactions:draft.desc': 'Creates drafts only. Nothing is recorded until you approve it.',
+
   'onboarding.step': 'Step {current} of {total}',
   'onboarding.you.title': 'Let’s get to know you.',
   'onboarding.you.subtitle':

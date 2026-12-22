@@ -141,6 +141,13 @@
       "when": 1797958458876,
       "tag": "0019_tax_scenarios",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797966485626,
+      "tag": "0020_ai_connect_oauth",
+      "breakpoints": true
     }
   ]
 }
