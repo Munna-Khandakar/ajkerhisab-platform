@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { aiScopes } from '@ajkerhisab/contracts';
 import {
@@ -12,38 +11,22 @@ import {
 } from '@ajkerhisab/db';
 import { AiConnectService } from '../src/modules/ai-connect/ai-connect.service.js';
 import { CIMD_FETCH } from '../src/modules/auth/auth.tokens.js';
+import {
+  challenge,
+  CLIENT_ID,
+  fakeCimd,
+  ISSUER,
+  REDIRECT_URI,
+  RESOURCE,
+  verifier,
+} from './ai-client.js';
 import { bootWith, onboardedUser, ORIGIN, shutdown, signIn, type Harness } from './helpers.js';
 
 /*
  * P6-02: AI Connect authorization (ADR-0010). The whole OAuth journey an AI application takes,
  * against the real app and database: discovery, sign-in, consent, tokens, refresh, and the
- * grant check every MCP request goes through. Client metadata documents come from a fake
- * fetcher (production uses Better Auth's SSRF-safe one).
+ * grant check every MCP request goes through. The application is the fake one in ai-client.ts.
  */
-
-const CLIENT_ID = 'https://client.example.test/oauth/client.json';
-const REDIRECT_URI = 'https://client.example.test/callback';
-const ISSUER = `${ORIGIN}/api/auth`;
-const RESOURCE = 'http://localhost:4000/mcp';
-
-const fakeCimd = (input: Request | string | URL) => {
-  const url = String(input instanceof Request ? input.url : input);
-  if (url !== CLIENT_ID) return Promise.resolve(new Response('not found', { status: 404 }));
-  return Promise.resolve(
-    Response.json({
-      client_id: CLIENT_ID,
-      client_name: 'Test Client',
-      client_uri: 'https://client.example.test',
-      redirect_uris: [REDIRECT_URI],
-      grant_types: ['authorization_code', 'refresh_token'],
-      response_types: ['code'],
-      token_endpoint_auth_method: 'none',
-    }),
-  );
-};
-
-const verifier = randomBytes(32).toString('base64url');
-const challenge = createHash('sha256').update(verifier).digest('base64url');
 
 type User = { cookie: string; workspaceId: string };
 

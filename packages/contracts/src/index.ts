@@ -22,3 +22,4 @@ export * from './reports.js';
 export * from './dashboard.js';
 export * from './notifications.js';
 export * from './ai-connect.js';
+export * from './ai-tools.js';

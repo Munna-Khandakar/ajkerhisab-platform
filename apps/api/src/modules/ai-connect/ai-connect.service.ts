@@ -30,7 +30,7 @@ import {
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
 import { AuditService } from '../audit/audit.service.js';
-import { AUTH_BASE_PATH, mcpResource, type Auth } from '../auth/auth.factory.js';
+import { mcpResource, oauthIssuer, type Auth } from '../auth/auth.factory.js';
 import { AUTH } from '../auth/auth.tokens.js';
 import { DATABASE } from '../database/database.module.js';
 import { FeaturesService } from '../features/features.service.js';
@@ -226,7 +226,7 @@ export class AiConnectService {
         typeof getLocalJwksSource
       >[0];
       claims = await verifyBearerToken(token, {
-        verifyOptions: { issuer: this.issuer(), audience: mcpResource(this.env) },
+        verifyOptions: { issuer: oauthIssuer(this.env), audience: mcpResource(this.env) },
         ...getLocalJwksSource(context),
       });
     } catch {
@@ -295,10 +295,6 @@ export class AiConnectService {
       );
       return true;
     });
-  }
-
-  private issuer() {
-    return `${new URL(this.env.WEB_ORIGIN).origin}${AUTH_BASE_PATH}`;
   }
 
   private async activeGrant(workspaceId: string, userId: string, clientId: string) {

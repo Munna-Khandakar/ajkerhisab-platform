@@ -81,9 +81,9 @@ scopes })` and `cimd({ metadataProfile: 'mcp-2026-07-28', fetchClientMetadataRes
   a move to the SDK directly stays cheap.
 - Hosted clients need a public HTTPS origin on port 443: live compatibility depends on staging
   (Q-04, Q-05).
-- ADR-0009 says RLS is reconsidered when MCP clients get access. Decide before P6-03 ships
-  read tools: keep application-layer isolation (the verifier resolves the grant's workspace,
-  tools never take a workspace id) or add RLS.
+- Tenant isolation for MCP (decided 2026-12-23, ADR-0009): application layer, no RLS. The
+  token check resolves the grant's workspace; tools never take a workspace id and call the same
+  tenant-scoped services as REST. P6-03 adds a cross-workspace leakage test for every tool.
 - Spike findings, resolved in P6-02 (decisions of 2026-12-23, below).
 
 ## P6-02 decisions (2026-12-23)
@@ -120,3 +120,20 @@ Implementation choices (reversible):
 - Signed-out users are sent to `/sign-in` with the signed request; sign-in then resumes the
   authorization (`apps/web/src/lib/oauth-flow.ts`). New users reach the consent screen, which
   sends them to set up a workspace first.
+
+## P6-03 implementation (2026-12-23)
+
+- `McpServerModule` (`apps/api/src/modules/mcp`) serves `@nestjs/mcp` at `/mcp`: stateless
+  Streamable HTTP (2025-era clients answered statelessly too), JSON responses, 100 KiB bodies,
+  browser origins refused in production. Protected-resource metadata (RFC 9728) is at
+  `/.well-known/oauth-protected-resource/mcp` on the API.
+- The token verifier is `AiConnectService.verifyAccessToken` (signature, issuer, audience,
+  active unexpired grant, AI Connect on); its result travels to tools as `authInfo.extra`.
+- `@BearerOnly()` marks the endpoint and the tool class: the session guard and cookie CSRF
+  check skip them. Nest runs tool calls through global guards with context type `mcp`; the
+  session guard denies that type unless the class is bearer-only.
+- Every tool runs through `AiToolGate`: per-grant (60/min) and per-user (120/min) limits in
+  memory, workspace membership with `finance.read`, Personal Finance enabled, then the read,
+  an `ai_tool.<name>` audit record (actor type `client`, metadata `{ clientId }` only) and
+  `recordUse`. The per-IP throttler still applies to the HTTP request; it skips the tool calls.
+- Tools take no workspace id (ADR-0009). A cross-workspace test covers every tool.

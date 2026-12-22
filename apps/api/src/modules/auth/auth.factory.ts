@@ -45,6 +45,10 @@ export interface AuthDeps {
 export const mcpResource = (env: Pick<AppEnv, 'API_PUBLIC_URL'>) =>
   `${new URL(env.API_PUBLIC_URL).origin}/mcp`;
 
+/** OAuth issuer: Better Auth on the web origin, where browsers reach it (ADR-0008, ADR-0010). */
+export const oauthIssuer = (env: Pick<AppEnv, 'WEB_ORIGIN'>) =>
+  `${new URL(env.WEB_ORIGIN).origin}${AUTH_BASE_PATH}`;
+
 /*
  * Better Auth endpoints browsers must not reach (404). Session JWTs, client management and
  * consent management would bypass AjkerHisab's grant record; consent goes through

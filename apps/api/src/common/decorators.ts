@@ -11,9 +11,17 @@ import type { Permission } from '../modules/workspaces/permissions.js';
 export const IS_PUBLIC = 'ajkerhisab:public';
 export const REQUIRED_PERMISSION = 'ajkerhisab:permission';
 export const REQUIRED_FEATURE = 'ajkerhisab:feature';
+export const BEARER_ONLY = 'ajkerhisab:bearer-only';
 
 /** Skip the global session guard (health checks, auth provider discovery). */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
+
+/**
+ * Routes authenticated by an OAuth bearer token only (the MCP endpoint): no session cookie
+ * is read, so the session guard and the cookie CSRF origin check do not apply. The route must
+ * verify its token itself (ADR-0010).
+ */
+export const BearerOnly = () => SetMetadata(BEARER_ONLY, true);
 
 /**
  * Permission required in the workspace named by the `:workspaceId` route parameter.

@@ -47,6 +47,7 @@ User (app.ajkerhisab.com) ──► REST ──► drafts approval, grants list/
 - Stateless request handling is preferred, so it works behind a reverse proxy with no sticky sessions. Any session ID the transport uses is opaque and bound to the grant.
 - Validate the `Origin` header. HTTPS only. Request size limits.
 - Whether target clients still require the legacy HTTP+SSE transport → spike question.
+- **Built (P6-03):** stateless Streamable HTTP with JSON responses; 2025-era clients are answered statelessly; 100 KiB request bodies; browser origins refused in production; tokens are verified before any tool runs (ADR-0010).
 
 ## 4. Authorization (per MCP authorization specification, OAuth 2.1)
 
@@ -92,6 +93,14 @@ Open: whether to also offer a convenience bundle (`finance:read`) in the consent
 | `get_draft_status`         | draft id (must belong to this grant)                                                                 | pending / approved / rejected / cancelled                                         |
 | `cancel_transaction_draft` | draft id                                                                                             | only if `pending` and created by this grant                                       |
 
+**Read tools built in P6-03** (`apps/api/src/modules/mcp/ai-read-tools.ts`, inputs in `@ajkerhisab/contracts` `ai-tools.ts`). Choices made while building them:
+
+- `list_transactions` takes `from` and `to` (at most 366 days) and returns, per transaction, its type (`income`, `expense`, `transfer`, `card_payment`, `refund`), status (`posted` or `reversed`), amount, description, account and destination names, category or split lines, and payee name. Notes are never returned. `type: transfer` includes card payments. Pages of up to 50, `next_cursor` for the next.
+- `get_financial_summary` takes a month only for now (year and custom ranges later). Its net cash flow is the change in cash, bank and mobile wallet balances.
+- `get_goal_status` returns active goals. `list_upcoming_bills` includes overdue open bills.
+- Amounts are `{ minor, formatted }`, for example `{ "minor": "150050", "formatted": "৳1,500.50" }`.
+- Errors are tool results with `isError` and `{ error: { code, message } }`. Codes: `FEATURE_UNAVAILABLE`, `GRANT_REVOKED`, `VALIDATION_FAILED`, `RATE_LIMITED`, `NOT_FOUND`. A missing scope is an HTTP 403 `insufficient_scope` challenge (so the client can ask for it); an invalid or revoked token is a 401. Inputs that fail the tool's schema get the MCP SDK's own validation error.
+
 Rules: every response is minimal, paginated and size-capped. Money serialization follows `@ajkerhisab/money` (integer string of poisha plus display string). Errors use stable codes (`INSUFFICIENT_SCOPE`, `FEATURE_UNAVAILABLE`, `GRANT_REVOKED`, `VALIDATION_FAILED`, `RATE_LIMITED`).
 
 ## 7. Draft-only write model
@@ -116,10 +125,10 @@ UI copy must say "application", not "AI agent" or a model name, unless the clien
 
 ## 9. Abuse and safety controls
 
-- Rate limits per grant and per user (initial values to be set during the spike).
+- Rate limits per grant and per user: **60 and 120 tool calls a minute** (P6-03, in memory; one API process in V1). The per-IP limit also applies to `/mcp` requests.
 - Date-range and page-size caps to prevent bulk exfiltration.
 - Prompt-injection posture: tool outputs are data. Server-side behavior never depends on text returned by clients. Draft fields are validated like any user input.
-- All calls are audited. Anomalies (many denials, high volume) surface in activity.
+- All calls are audited as `ai_tool.<tool>` (actor type `client`, no amounts or arguments) and appear in the activity log under **AI applications**. Anomalies (many denials, high volume) surface in activity.
 
 ## 10. Compatibility spike plan (Phase 6, before depending on MCP)
 

@@ -104,15 +104,15 @@
 | Feature                               | Sub-feature                                            | Status                                                             |
 | ------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
 | Compatibility spike                   | ChatGPT, Claude, other clients                         | Done (P6-01, desk research and local proof; live tests on staging) |
-| MCP transport and OAuth authorization | OAuth server, consent screen, grants, token check      | Tested (P6-02, OAuth and consent; MCP transport in P6-03)          |
-| Read tools                            | accounts, transactions, summary, budgets, goals, bills | Not started                                                        |
+| MCP transport and OAuth authorization | OAuth server, consent screen, grants, token check      | Tested (P6-02 OAuth and consent; P6-03 transport)                  |
+| Read tools                            | accounts, transactions, summary, budgets, goals, bills | Tested (P6-03)                                                     |
 | Draft tools                           | create, status, cancel                                 | Not started                                                        |
 | Approvals                             | review, approve, reject                                | Not started                                                        |
 | Connected applications                | list, details, last use, expiry                        | Not started                                                        |
 | Revocation                            | —                                                      | Not started                                                        |
-| Activity audit                        | —                                                      | Not started                                                        |
+| Activity audit                        | —                                                      | Tested (P6-03: grants, consent and every tool call)                |
 | Tool explorer                         | —                                                      | Not started                                                        |
-| Rate limiting                         | —                                                      | Not started                                                        |
+| Rate limiting                         | —                                                      | Tested (P6-03: per grant and per user)                             |
 
 ## Marketing site
 

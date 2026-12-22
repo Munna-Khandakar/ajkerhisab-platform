@@ -5,12 +5,12 @@
 
 ## Topology
 
-| App                         | Domain                      | Image                                                                            | Container port       | Health check                                                                      |
-| --------------------------- | --------------------------- | -------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------- |
-| Marketing                   | `www.ajkerhisab.com`        | `infrastructure/docker/marketing.Dockerfile` (Astro static → unprivileged Nginx) | 8080                 | `GET /healthz`                                                                    |
-| Web                         | `app.ajkerhisab.com`        | `infrastructure/docker/web.Dockerfile` (Next.js standalone)                      | 3001                 | `GET /healthz`                                                                    |
-| API (+ MCP later at `/mcp`) | `api.ajkerhisab.com`        | `infrastructure/docker/api.Dockerfile` (NestJS)                                  | 4000                 | `GET /health/live` (liveness), `GET /health/ready` (readiness, checks PostgreSQL) |
-| PostgreSQL 18               | private Docker network only | Dokploy database service                                                         | 5432 (not published) | Dokploy                                                                           |
+| App                  | Domain                      | Image                                                                            | Container port       | Health check                                                                      |
+| -------------------- | --------------------------- | -------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------- |
+| Marketing            | `www.ajkerhisab.com`        | `infrastructure/docker/marketing.Dockerfile` (Astro static → unprivileged Nginx) | 8080                 | `GET /healthz`                                                                    |
+| Web                  | `app.ajkerhisab.com`        | `infrastructure/docker/web.Dockerfile` (Next.js standalone)                      | 3001                 | `GET /healthz`                                                                    |
+| API and MCP (`/mcp`) | `api.ajkerhisab.com`        | `infrastructure/docker/api.Dockerfile` (NestJS)                                  | 4000                 | `GET /health/live` (liveness), `GET /health/ready` (readiness, checks PostgreSQL) |
+| PostgreSQL 18        | private Docker network only | Dokploy database service                                                         | 5432 (not published) | Dokploy                                                                           |
 
 - The apex `ajkerhisab.com` redirects (301) to the canonical public host. `www` is proposed; confirm (Q-05).
 - Dokploy's Traefik terminates HTTPS (Let's Encrypt). Containers serve plain HTTP on the internal network.

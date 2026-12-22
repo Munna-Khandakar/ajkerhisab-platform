@@ -27,7 +27,8 @@ export const activityAreaPrefixes = {
   planning: ['budget.', 'budgets.', 'goal.', 'recurring.', 'bill.', 'debt.', 'tax_scenario.'],
   organize: ['category.', 'payee.', 'tag.'],
   reports: ['reports.'],
-  security: ['auth.', 'ai_grant.', 'ai_consent.'],
+  security: ['auth.'],
+  ai: ['ai_grant.', 'ai_consent.', 'ai_tool.'],
   settings: ['user.', 'workspace.', 'feature.'],
 } as const satisfies Record<string, readonly string[]>;
 export const activityAreas = Object.keys(

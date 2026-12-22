@@ -131,9 +131,11 @@ export function ActivityLog() {
                   <p className="text-xs text-muted-foreground">
                     {e.actorType === 'system'
                       ? tr('activity.bySystem')
-                      : e.byYou
-                        ? tr('activity.byYou')
-                        : tr('activity.byOther')}
+                      : e.actorType === 'client'
+                        ? tr('activity.byClient')
+                        : e.byYou
+                          ? tr('activity.byYou')
+                          : tr('activity.byOther')}
                   </p>
                 </div>
                 <time dateTime={e.occurredAt} className="tabular text-xs text-muted-foreground">

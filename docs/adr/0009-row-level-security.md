@@ -37,3 +37,7 @@ V1 enforces tenant isolation in the application layer, with these mandatory cont
 - Phase 3 ledger code must follow the repository pattern above; code review checks it.
 - RLS is reconsidered when any of these happen: a workspace can have more than one member,
   MCP clients get access, or a second backend process reads tenant data.
+- **Reconsidered for MCP (2026-12-23):** application-layer isolation stays. MCP runs in the
+  same API process and uses the same tenant-scoped domain services; the workspace comes from
+  the verified AI grant, and MCP tools never accept a workspace id (ADR-0010). The other two
+  triggers still apply.

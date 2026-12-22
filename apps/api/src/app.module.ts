@@ -18,6 +18,7 @@ import { BillsModule } from './modules/bills/bills.module.js';
 import { DebtsModule } from './modules/debts/debts.module.js';
 import { TaxModule } from './modules/tax/tax.module.js';
 import { AiConnectModule } from './modules/ai-connect/ai-connect.module.js';
+import { McpServerModule } from './modules/mcp/mcp-server.module.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
@@ -68,6 +69,7 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
     DebtsModule,
     TaxModule,
     AiConnectModule,
+    McpServerModule,
     OnboardingModule,
   ],
   providers: [
