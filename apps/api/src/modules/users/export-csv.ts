@@ -261,6 +261,12 @@ export function exportCsvFiles(data: ExportData): Record<string, string> {
       ['debtId', 'entryId'],
     ),
     'notification_reads.csv': perWorkspace(data, (w) => w.notificationReads, ['key', 'readAt']),
+    // A scenario's inputs (categories, amounts, taxpayer details) as one JSON cell.
+    'tax_scenarios.csv': perWorkspace(
+      data,
+      (w) => w.planning.taxScenarios.map((t) => ({ ...t, inputs: JSON.stringify(t.inputs) })),
+      ['id', 'name', 'incomeYear', 'ruleVersion', 'inputs', 'createdAt', 'updatedAt'],
+    ),
   };
   const files: Record<string, string> = {};
   for (const [name, t] of Object.entries(tables)) {

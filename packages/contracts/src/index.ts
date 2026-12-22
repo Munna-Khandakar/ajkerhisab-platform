@@ -8,6 +8,7 @@ export * from './me.js';
 export * from './audit.js';
 export * from './accounts.js';
 export * from './calculators.js';
+export * from './tax.js';
 export * from './organize.js';
 export * from './transactions.js';
 export * from './summary.js';

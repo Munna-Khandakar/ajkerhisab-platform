@@ -23,6 +23,7 @@ import {
   isNull,
   journalEntries,
   notificationReads,
+  taxScenarios,
   or,
   journalLines,
   ledgerAccounts,
@@ -382,6 +383,7 @@ export class UsersService {
       billPaymentRows,
       debtRows,
       debtEntryRows,
+      taxScenarioRows,
     ] = await Promise.all([
       db
         .select({
@@ -510,6 +512,19 @@ export class UsersService {
         .from(debtEntries)
         .where(eq(debtEntries.workspaceId, workspaceId))
         .orderBy(asc(debtEntries.createdAt)),
+      db
+        .select({
+          id: taxScenarios.id,
+          name: taxScenarios.name,
+          incomeYear: taxScenarios.incomeYear,
+          ruleVersion: taxScenarios.ruleVersion,
+          inputs: taxScenarios.inputs,
+          createdAt: taxScenarios.createdAt,
+          updatedAt: taxScenarios.updatedAt,
+        })
+        .from(taxScenarios)
+        .where(eq(taxScenarios.workspaceId, workspaceId))
+        .orderBy(asc(taxScenarios.createdAt)),
     ]);
     return {
       budgets: budgetRows,
@@ -536,6 +551,7 @@ export class UsersService {
         ...d,
         entryIds: debtEntryRows.filter((e) => e.debtId === d.id).map((e) => e.entryId),
       })),
+      taxScenarios: taxScenarioRows,
     };
   }
 

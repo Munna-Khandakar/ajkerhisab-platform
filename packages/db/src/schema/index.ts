@@ -12,3 +12,4 @@ export * from './recurring.js';
 export * from './bills.js';
 export * from './debts.js';
 export * from './notifications.js';
+export * from './tax.js';

@@ -16,6 +16,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { RecurringModule } from './modules/recurring/recurring.module.js';
 import { BillsModule } from './modules/bills/bills.module.js';
 import { DebtsModule } from './modules/debts/debts.module.js';
+import { TaxModule } from './modules/tax/tax.module.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
@@ -64,6 +65,7 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
     RecurringModule,
     BillsModule,
     DebtsModule,
+    TaxModule,
     OnboardingModule,
   ],
   providers: [

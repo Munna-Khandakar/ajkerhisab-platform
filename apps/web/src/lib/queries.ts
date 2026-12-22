@@ -3,6 +3,9 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type {
   Account,
+  TaxIncome,
+  TaxIncomeYear,
+  TaxScenarioList,
   NotificationList,
   DashboardLayout,
   InsightList,
@@ -79,6 +82,10 @@ export const keys = {
   /** Under `finance`: every report is a sum of journal lines. */
   report: (id: string, name: string, query: string) =>
     ['workspace', id, 'finance', 'reports', name, query] as const,
+  /** Under `finance`: income comes from journal lines and recurring templates. */
+  taxIncome: (id: string, incomeYear: string) =>
+    ['workspace', id, 'finance', 'tax', 'income', incomeYear] as const,
+  taxScenarios: (id: string) => ['workspace', id, 'finance', 'tax', 'scenarios'] as const,
   /** Under `finance`: recording or repaying a debt posts journal entries. */
   debts: (id: string) => ['workspace', id, 'finance', 'debts'] as const,
   debtList: (id: string, direction: DebtDirection | 'all', includeClosed: boolean) =>
@@ -400,3 +407,18 @@ export function useGoalAllocations(workspaceId: string, goalId: string | null) {
 
 /** A fresh key per user action; reuse it for retries of that same action. */
 export const newIdempotencyKey = () => crypto.randomUUID();
+
+export function useTaxIncome(workspaceId: string, incomeYear: TaxIncomeYear) {
+  return useQuery({
+    queryKey: keys.taxIncome(workspaceId, incomeYear),
+    queryFn: () => api<TaxIncome>(`/workspaces/${workspaceId}/tax/income?incomeYear=${incomeYear}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTaxScenarios(workspaceId: string) {
+  return useQuery({
+    queryKey: keys.taxScenarios(workspaceId),
+    queryFn: () => api<TaxScenarioList>(`/workspaces/${workspaceId}/tax/scenarios`),
+  });
+}

@@ -24,7 +24,7 @@ export type AuditEventPage = z.infer<typeof auditEventPageSchema>;
 export const activityAreaPrefixes = {
   transactions: ['transaction.', 'transactions.'],
   accounts: ['account.', 'account_group.'],
-  planning: ['budget.', 'budgets.', 'goal.', 'recurring.', 'bill.', 'debt.'],
+  planning: ['budget.', 'budgets.', 'goal.', 'recurring.', 'bill.', 'debt.', 'tax_scenario.'],
   organize: ['category.', 'payee.', 'tag.'],
   reports: ['reports.'],
   security: ['auth.'],

@@ -34,6 +34,17 @@ function workspace(id: string, entries: unknown[] = []) {
       recurring: [],
       bills: [],
       debts: [{ id: 'd1', entryIds: ['e1', 'e2'] }],
+      taxScenarios: [
+        {
+          id: 't1',
+          name: 'Bonus year',
+          incomeYear: '2026-27',
+          ruleVersion: 'bd-individual-finance-act-2026-v1',
+          inputs: { source: 'typed', typedIncome: '70000000' },
+          createdAt: new Date('2026-12-22T00:00:00Z'),
+          updatedAt: new Date('2026-12-22T00:00:00Z'),
+        },
+      ],
     },
   };
 }
@@ -87,6 +98,12 @@ const entry = {
 };
 
 describe('CSV export', () => {
+  it('keeps a tax scenario’s inputs as one JSON cell', () => {
+    const csv = exportCsvFiles(data([workspace(WS_A)]))['tax_scenarios.csv']!;
+    expect(csv).toContain('Bonus year');
+    expect(csv).toContain('"{""source"":""typed"",""typedIncome"":""70000000""}"');
+  });
+
   it('writes one UTF-8 file per kind of record, each with a header even when empty', () => {
     const files = exportCsvFiles(data([workspace(WS_A)]));
     expect(Object.keys(files)).toEqual(
@@ -103,6 +120,7 @@ describe('CSV export', () => {
         'debts.csv',
         'debt_entries.csv',
         'notification_reads.csv',
+        'tax_scenarios.csv',
       ]),
     );
     for (const text of Object.values(files)) {

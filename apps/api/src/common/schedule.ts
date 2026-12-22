@@ -63,5 +63,25 @@ export function upcoming(from: string, s: Schedule, n: number): string[] {
   return dates;
 }
 
+/**
+ * Scheduled dates after `after` and on or before `until`, stepping from `from` (the oldest
+ * date not yet recorded). Dates on or before `after` (already due) are left out.
+ */
+export function occurrencesBetween(
+  from: string,
+  after: string,
+  until: string,
+  s: Schedule,
+): string[] {
+  const dates: string[] = [];
+  let date = firstOnOrAfter(from, addDays(after, 1), s);
+  for (let i = 0; date <= until; i++) {
+    if (i >= MAX_STEPS) throw new RangeError('Too many scheduled dates');
+    dates.push(date);
+    date = nextOccurrence(date, s);
+  }
+  return dates;
+}
+
 /** The anchor a schedule starting on `date` keeps. */
 export const anchorOf = (date: string) => Number(date.slice(8, 10));

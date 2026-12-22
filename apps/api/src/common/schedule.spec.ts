@@ -1,4 +1,5 @@
 import {
+  occurrencesBetween,
   anchorOf,
   dueCount,
   firstOnOrAfter,
@@ -58,5 +59,32 @@ describe('recurring schedule', () => {
       dueCount('2025-12-22', '2026-12-22', { frequency: 'weekly', interval: 1, anchorDay: 22 }, 12),
     ).toBe(12);
     expect(anchorOf('2027-01-31')).toBe(31);
+  });
+
+  it('lists the scheduled dates after one day, up to another', () => {
+    // Monthly on the 25th, last recorded through November: December–June remain.
+    expect(occurrencesBetween('2026-12-25', '2026-12-22', '2027-06-30', monthly(25))).toEqual([
+      '2026-12-25',
+      '2027-01-25',
+      '2027-02-25',
+      '2027-03-25',
+      '2027-04-25',
+      '2027-05-25',
+      '2027-06-25',
+    ]);
+    // Overdue dates (on or before today) are due, not projected.
+    expect(occurrencesBetween('2026-10-01', '2026-12-22', '2027-02-28', monthly(1))).toEqual([
+      '2027-01-01',
+      '2027-02-01',
+    ]);
+    // Today itself counts as due, and nothing after the end date.
+    expect(occurrencesBetween('2026-12-22', '2026-12-22', '2027-01-21', monthly(22))).toEqual([]);
+    expect(
+      occurrencesBetween('2026-12-23', '2026-12-22', '2027-01-06', {
+        frequency: 'weekly',
+        interval: 1,
+        anchorDay: 23,
+      }),
+    ).toEqual(['2026-12-23', '2026-12-30', '2027-01-06']);
   });
 });
