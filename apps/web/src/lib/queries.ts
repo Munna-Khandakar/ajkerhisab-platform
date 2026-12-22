@@ -7,6 +7,9 @@ import type {
   AccountGroup,
   AccountList,
   BudgetList,
+  DebtDirection,
+  DebtList,
+  DebtMovementList,
   Category,
   AllocationList,
   BillList,
@@ -62,6 +65,12 @@ export const keys = {
     ['workspace', id, 'finance', 'bills', view] as const,
   billPayments: (id: string, billId: string) =>
     ['workspace', id, 'finance', 'bills', billId, 'payments'] as const,
+  /** Under `finance`: recording or repaying a debt posts journal entries. */
+  debts: (id: string) => ['workspace', id, 'finance', 'debts'] as const,
+  debtList: (id: string, direction: DebtDirection | 'all', includeClosed: boolean) =>
+    ['workspace', id, 'finance', 'debts', direction, { includeClosed }] as const,
+  debtMovements: (id: string, debtId: string) =>
+    ['workspace', id, 'finance', 'debts', debtId, 'movements'] as const,
   /** Under `finance`: spending changes with every transaction. */
   allBudgets: (id: string) => ['workspace', id, 'finance', 'budgets'] as const,
   budgets: (id: string, month: string) => ['workspace', id, 'finance', 'budgets', month] as const,
@@ -270,6 +279,28 @@ export function useBillPayments(workspaceId: string, billId: string | null) {
     queryKey: keys.billPayments(workspaceId, billId ?? 'none'),
     queryFn: () => api<BillPaymentList>(`/workspaces/${workspaceId}/bills/${billId}/payments`),
     enabled: billId !== null,
+  });
+}
+
+export function useDebts(
+  workspaceId: string,
+  direction: DebtDirection | 'all' = 'all',
+  includeClosed = false,
+) {
+  const params = new URLSearchParams({ includeClosed: String(includeClosed) });
+  if (direction !== 'all') params.set('direction', direction);
+  return useQuery({
+    queryKey: keys.debtList(workspaceId, direction, includeClosed),
+    queryFn: () => api<DebtList>(`/workspaces/${workspaceId}/debts?${params.toString()}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useDebtMovements(workspaceId: string, debtId: string | null) {
+  return useQuery({
+    queryKey: keys.debtMovements(workspaceId, debtId ?? 'none'),
+    queryFn: () => api<DebtMovementList>(`/workspaces/${workspaceId}/debts/${debtId}/movements`),
+    enabled: debtId !== null,
   });
 }
 

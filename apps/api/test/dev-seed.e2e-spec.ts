@@ -131,6 +131,9 @@ describe('development scenarios', () => {
     ]);
     expect(recurring.templates.every((t: { due: boolean }) => !t.due)).toBe(true);
     expect(salaried.bills).toBe(2);
+    expect(salaried.debts).toBe(2);
+    const debts = (await get(s.cookie, `/v1/workspaces/${ws}/debts`)).body;
+    expect(debts.summary).toMatchObject({ borrowed: '2500000', lent: '500000', overdueCount: 0 });
     const bills = (await get(s.cookie, `/v1/workspaces/${ws}/bills`)).body;
     expect(bills.bills.map((b: { name: string; status: string }) => [b.name, b.status])).toEqual(
       expect.arrayContaining([
@@ -144,8 +147,15 @@ describe('development scenarios', () => {
     expect(again.map((r) => r.status)).toEqual(['exists', 'exists']);
     const count = await h.database.db.execute<{ n: string }>(
       sql`select count(*)::text as n from journal_entries
-           where workspace_id = ${ws}::uuid and kind <> 'reversal' and kind <> 'opening_balance'`,
+           where workspace_id = ${ws}::uuid
+             and kind not in ('reversal', 'opening_balance', 'debt_open', 'debt_repayment')`,
     );
     expect(Number(count.rows[0]!.n)).toBe(salaried.transactions);
+    // Two debts opened, one repayment: debt entries, not transactions.
+    const debtEntries = await h.database.db.execute<{ n: string }>(
+      sql`select count(*)::text as n from journal_entries
+           where workspace_id = ${ws}::uuid and kind in ('debt_open', 'debt_repayment')`,
+    );
+    expect(Number(debtEntries.rows[0]!.n)).toBe(3);
   }, 120_000);
 });

@@ -213,13 +213,13 @@ The last three are prototype-only. Production replaces them with a guest demo st
 
 ### 3.11 Debt and lending — `#debt*`
 
-| ID          | Requirement          | Acceptance criteria                                                              |
-| ----------- | -------------------- | -------------------------------------------------------------------------------- |
-| FR-DEBT-001 | Borrowed and lent    | Counterparty, principal, cash account, due date, optional schedule               |
-| FR-DEBT-002 | Principal accounting | Borrowing is a liability, lending is a receivable. Neither is income or expense. |
-| FR-DEBT-003 | Repayments           | Partial repayments and collections reduce the outstanding amount                 |
-| FR-DEBT-004 | Interest             | Optional separate amount, posted as interest expense or interest income          |
-| FR-DEBT-005 | Settlement           | Settled when outstanding = 0                                                     |
+| ID          | Requirement          | Acceptance criteria                                                                                                                                                                                    |
+| ----------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| FR-DEBT-001 | Borrowed and lent    | Counterparty, principal, cash account, due date, optional schedule. Implemented (P4-05): money moved now through an asset account, or already owed (opening balance); due date only, schedule deferred |
+| FR-DEBT-002 | Principal accounting | Borrowing is a liability, lending is a receivable. Neither is income or expense. Implemented: one loan payable/receivable ledger account per debt; counted in net worth                                |
+| FR-DEBT-003 | Repayments           | Partial repayments and collections reduce the outstanding amount. Implemented: never above outstanding; reversible; a debt without repayments can be cancelled                                         |
+| FR-DEBT-004 | Interest             | Optional separate amount, posted as interest expense or interest income. Implemented: same entry; category of the user's choice, default Interest (expense) or Other income                            |
+| FR-DEBT-005 | Settlement           | Settled when outstanding = 0. Implemented: status Open, Overdue, Settled or Cancelled                                                                                                                  |
 
 ### 3.12 Reports — `#reports*`
 

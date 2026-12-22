@@ -78,7 +78,7 @@
 | Savings goals  | Goals, allocations, estimates, lifecycle                      | Tested (virtual, append-only history, pace, linked warning)         |
 | Bills          | Bills and subscriptions, partial payments, reminders          | Tested (partial/full, next once, reverse reopens; no notifications) |
 | Recurring      | Templates, anchored recurrence, safe generation               | Tested (record or skip when due, month-end anchor, no duplicates)   |
-| Debt & lending | Borrowed and lent, repayments, interest, settlement           | Not started                                                         |
+| Debt & lending | Borrowed and lent, repayments, interest, settlement           | Tested (moved or existing, interest separate, reverse, cancel)      |
 | Reports        | Income vs expenses, cash flow                                 | Not started                                                         |
 |                | Spending by category                                          | Not started                                                         |
 |                | Balances and net worth                                        | Not started                                                         |

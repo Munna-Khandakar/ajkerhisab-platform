@@ -10,10 +10,11 @@ import {
   type DatabaseHandle,
 } from '@ajkerhisab/db';
 import type { Locale } from '@ajkerhisab/i18n';
-import { todayInDhaka } from '../common/dates.js';
+import { addDays, todayInDhaka } from '../common/dates.js';
 import { AccountsService } from '../modules/accounts/accounts.service.js';
 import { BillsService } from '../modules/bills/bills.service.js';
 import { BudgetsService } from '../modules/budgets/budgets.service.js';
+import { DebtsService } from '../modules/debts/debts.service.js';
 import { DATABASE } from '../modules/database/database.module.js';
 import { GoalsService } from '../modules/goals/goals.service.js';
 import { OnboardingService } from '../modules/onboarding/onboarding.service.js';
@@ -43,6 +44,7 @@ export interface ScenarioResult {
   goals: number;
   recurring: number;
   bills: number;
+  debts: number;
 }
 
 export const scenarios = [
@@ -76,6 +78,7 @@ export async function seedScenarios(
     goals: app.get(GoalsService, { strict: false }),
     recurring: app.get(RecurringService, { strict: false }),
     bills: app.get(BillsService, { strict: false }),
+    debts: app.get(DebtsService, { strict: false }),
   };
   const email = (base: string) => (options.tag ? base.replace('@', `+${options.tag}@`) : base);
   return [
@@ -94,6 +97,7 @@ interface Ctx {
   goals: GoalsService;
   recurring: RecurringService;
   bills: BillsService;
+  debts: DebtsService;
 }
 
 /** Create the user, or report that a scenario already ran for this email. */
@@ -129,6 +133,7 @@ async function newUser(ctx: Ctx, email: string): Promise<ScenarioResult> {
       goals: 0,
       recurring: 0,
       bills: 0,
+      debts: 0,
     };
   await onboard(ctx, userId, {
     name: 'নুসরাত জাহান',
@@ -146,6 +151,7 @@ async function newUser(ctx: Ctx, email: string): Promise<ScenarioResult> {
     goals: 0,
     recurring: 0,
     bills: 0,
+    debts: 0,
   };
 }
 
@@ -460,6 +466,7 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
       goals: 0,
       recurring: 0,
       bills: 0,
+      debts: 0,
     };
   const workspace = await onboard(ctx, userId, {
     name: 'Rahim Uddin',
@@ -733,6 +740,53 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
     );
   }
 
+  // A family loan owed from before (one repayment so far) and money lent from the bank.
+  await ctx.db.transaction(async (tx) => {
+    const loan = await ctx.debts.create(
+      tx,
+      ws,
+      userId,
+      {
+        direction: 'borrowed',
+        name: 'Loan from brother',
+        counterparty: 'Brother',
+        amount: taka(30_000).toString(),
+        opening: 'existing',
+        startDate: addDays(today, -120),
+        dueDate: addDays(today, 90),
+      },
+      REQUEST_ID,
+    );
+    await ctx.debts.repay(
+      tx,
+      ws,
+      userId,
+      loan.id,
+      {
+        principal: taka(5_000).toString(),
+        accountId: accountIds.get('bank')!,
+        date: addDays(today, -30),
+      },
+      REQUEST_ID,
+    );
+    await ctx.debts.create(
+      tx,
+      ws,
+      userId,
+      {
+        direction: 'lent',
+        name: 'Lent to a colleague',
+        counterparty: 'Colleague',
+        amount: taka(5_000).toString(),
+        opening: 'moved',
+        accountId: accountIds.get('bank')!,
+        startDate: addDays(today, -60),
+        dueDate: addDays(today, 30),
+      },
+      REQUEST_ID,
+    );
+  });
+
   return {
     key,
     email,
@@ -743,6 +797,7 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
     goals,
     recurring: RECURRING.length,
     bills: BILLS.length,
+    debts: 2,
   };
 }
 

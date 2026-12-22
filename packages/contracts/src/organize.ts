@@ -113,6 +113,8 @@ export const categorySchema = z.object({
   archived: z.boolean(),
   /** Seeded by AjkerHisab (still fully editable). */
   isDefault: z.boolean(),
+  /** Which default it was seeded as (`interest`, `other_income`…), or null. */
+  defaultKey: z.string().nullable(),
   createdAt: z.iso.datetime({ offset: true }),
 });
 export type Category = z.infer<typeof categorySchema>;

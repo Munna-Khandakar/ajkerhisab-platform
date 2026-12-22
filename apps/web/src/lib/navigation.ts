@@ -78,12 +78,12 @@ export const navigation: NavGroup[] = [
       { ...r('/goals', 'nav.goals'), icon: 'target' },
       { ...r('/bills', 'nav.bills'), icon: 'calendar' },
       {
-        ...b('/debt', 'nav.debt'),
+        ...r('/debt', 'nav.debt'),
         icon: 'bank',
         children: [
-          b('/debt', 'nav.debt.overview'),
-          b('/debt/borrowed', 'nav.debt.borrowed'),
-          b('/debt/lent', 'nav.debt.lent'),
+          r('/debt', 'nav.debt.overview'),
+          r('/debt/borrowed', 'nav.debt.borrowed'),
+          r('/debt/lent', 'nav.debt.lent'),
         ],
       },
     ],

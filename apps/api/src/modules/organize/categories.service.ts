@@ -64,6 +64,7 @@ const toDto = (row: CategoryRow): Category => ({
   color: row.color,
   archived: Boolean(row.archivedAt),
   isDefault: row.defaultKey !== null,
+  defaultKey: row.defaultKey,
   createdAt: row.createdAt.toISOString(),
 });
 

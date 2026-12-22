@@ -12,6 +12,7 @@ import {
   useAccounts,
   useBills,
   useBudgets,
+  useDebts,
   useGoals,
   useRecurring,
   useSummary,
@@ -191,6 +192,7 @@ export function Dashboard() {
             {hasAccounts ? <BudgetsPanel month={month} /> : null}
             {hasAccounts ? <GoalsPanel /> : null}
             {hasAccounts ? <BillsPanel /> : null}
+            {hasAccounts ? <DebtsPanel /> : null}
             {hasAccounts ? <RecurringPanel /> : null}
             <Card className="grid gap-2">
               <CardTitle>{tr('dashboard.goals')}</CardTitle>
@@ -358,6 +360,48 @@ function BillsPanel() {
           ))}
         </ul>
       )}
+    </Card>
+  );
+}
+
+/** What you owe and what is owed to you; only shown once a debt is open. */
+function DebtsPanel() {
+  const tr = useT();
+  const { workspace } = useSession();
+  const debts = useDebts(workspace.id);
+  const summary = debts.data?.summary;
+  if (debts.isError) {
+    return <ErrorState error={debts.error} onRetry={() => void debts.refetch()} />;
+  }
+  if (!summary || summary.borrowedCount + summary.lentCount === 0) return null;
+  return (
+    <Card className="grid gap-3" aria-labelledby="dash-debts">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <CardTitle id="dash-debts">{tr('dashboard.debts.title')}</CardTitle>
+          <CardDescription>{tr('dashboard.debts.subtitle')}</CardDescription>
+        </div>
+        <Link
+          href="/debt"
+          className="shrink-0 text-sm font-semibold underline-offset-4 hover:underline"
+        >
+          {tr('dashboard.debts.more')}
+        </Link>
+      </div>
+      <dl className="grid grid-cols-2 gap-3 text-sm">
+        <div className="grid gap-0.5">
+          <dt className="text-xs text-muted-foreground">{tr('dashboard.debts.borrowed')}</dt>
+          <dd className="font-semibold">
+            <Money minor={summary.borrowed} />
+          </dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="text-xs text-muted-foreground">{tr('dashboard.debts.lent')}</dt>
+          <dd className="font-semibold">
+            <Money minor={summary.lent} />
+          </dd>
+        </div>
+      </dl>
     </Card>
   );
 }

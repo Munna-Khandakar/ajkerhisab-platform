@@ -16,6 +16,8 @@ import {
   goalAllocations,
   billPayments,
   bills,
+  debtEntries,
+  debts,
   goals,
   inArray,
   journalEntries,
@@ -322,7 +324,7 @@ export class UsersService {
   /**
    * Planning data, which never touches the ledger: budgets, savings goals with their full
    * allocation history, reconciliation checkpoints and recurring templates with their occurrences, and bills with links to their payment
-   * transactions. Amounts are minor-unit strings.
+   * transactions, and debts with links to their journal entries. Amounts are minor-unit strings.
    */
   private async exportPlanning(workspaceId: string) {
     const db = this.database.db;
@@ -335,6 +337,8 @@ export class UsersService {
       occurrenceRows,
       billRows,
       billPaymentRows,
+      debtRows,
+      debtEntryRows,
     ] = await Promise.all([
       db
         .select({
@@ -441,6 +445,28 @@ export class UsersService {
         .from(billPayments)
         .where(eq(billPayments.workspaceId, workspaceId))
         .orderBy(asc(billPayments.createdAt)),
+      db
+        .select({
+          id: debts.id,
+          direction: debts.direction,
+          name: debts.name,
+          counterparty: debts.counterparty,
+          ledgerAccountId: debts.ledgerAccountId,
+          principal: sql<string>`${debts.principal}::text`,
+          currency: debts.currency,
+          startDate: debts.startDate,
+          dueDate: debts.dueDate,
+          cancelledAt: debts.cancelledAt,
+          createdAt: debts.createdAt,
+        })
+        .from(debts)
+        .where(eq(debts.workspaceId, workspaceId))
+        .orderBy(asc(debts.startDate), asc(debts.createdAt)),
+      db
+        .select({ debtId: debtEntries.debtId, entryId: debtEntries.entryId })
+        .from(debtEntries)
+        .where(eq(debtEntries.workspaceId, workspaceId))
+        .orderBy(asc(debtEntries.createdAt)),
     ]);
     return {
       budgets: budgetRows,
@@ -462,6 +488,10 @@ export class UsersService {
         payments: billPaymentRows
           .filter((p) => p.billId === b.id)
           .map(({ billId: _billId, ...p }) => p),
+      })),
+      debts: debtRows.map((d) => ({
+        ...d,
+        entryIds: debtEntryRows.filter((e) => e.debtId === d.id).map((e) => e.entryId),
       })),
     };
   }

@@ -28,8 +28,8 @@ test('new user: sign in, onboard, explore features, review activity and settings
   await expect(restaurant.getByText('We’ll let you know')).toBeVisible();
 
   // An unbuilt Personal Finance page is honest about it.
-  await page.goto('/debt/borrowed');
-  await expect(page.getByRole('heading', { name: 'Money borrowed is being built' })).toBeVisible();
+  await page.goto('/reports/cashflow');
+  await expect(page.getByRole('heading', { name: 'Cash flow is being built' })).toBeVisible();
 
   // Activity log
   await navigate(page, 'Activity log');
