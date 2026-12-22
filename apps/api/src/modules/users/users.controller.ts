@@ -9,8 +9,10 @@ import {
   Param,
   Patch,
   Req,
+  StreamableFile,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import {
   deleteAccountSchema,
   updateProfileSchema,
@@ -22,6 +24,9 @@ import { CurrentUser } from '../../common/decorators.js';
 import type { AppRequest, AuthUser } from '../../common/request.js';
 import { SessionsService } from './sessions.service.js';
 import { UsersService } from './users.service.js';
+
+/** A full export reads everything the user has: fewer per minute than ordinary requests. */
+const EXPORT_LIMIT = { default: { limit: 5, ttl: 60_000 } };
 
 @ApiTags('me')
 @Controller('v1/me')
@@ -76,10 +81,21 @@ export class UsersController {
   }
 
   @Get('export')
+  @Throttle(EXPORT_LIMIT)
   @Header('Cache-Control', 'no-store')
   @Header('Content-Disposition', 'attachment; filename="ajkerhisab-export.json"')
   export(@CurrentUser() user: AuthUser, @Req() req: AppRequest) {
     return this.users.exportData(user.id, req.requestId);
+  }
+
+  /** The same data as a ZIP of CSV files (one per kind of record), for spreadsheets. */
+  @Get('export/csv')
+  @Throttle(EXPORT_LIMIT)
+  @Header('Cache-Control', 'no-store')
+  @Header('Content-Type', 'application/zip')
+  @Header('Content-Disposition', 'attachment; filename="ajkerhisab-export-csv.zip"')
+  async exportCsv(@CurrentUser() user: AuthUser, @Req() req: AppRequest) {
+    return new StreamableFile(await this.users.exportCsvZip(user.id, req.requestId));
   }
 
   @Delete()
@@ -89,6 +105,11 @@ export class UsersController {
     @Body({ schema: deleteAccountSchema }) body: DeleteAccount,
     @Req() req: AppRequest,
   ) {
-    await this.users.deleteAccount(user.id, body.confirmEmail, req.auth!.session.createdAt);
+    await this.users.deleteAccount(
+      user.id,
+      body.confirmEmail,
+      req.auth!.session.createdAt,
+      req.requestId,
+    );
   }
 }

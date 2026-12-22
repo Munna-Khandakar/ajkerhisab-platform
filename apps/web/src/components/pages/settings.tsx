@@ -285,6 +285,27 @@ function SecuritySection() {
   );
 }
 
+/** Both export formats, as plain downloads through the same-origin proxy. */
+function ExportLinks({ size }: { size?: 'sm' }) {
+  const tr = useT();
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button asChild size={size}>
+        <a href="/api/v1/me/export" download>
+          <Download />
+          {tr('settings.export.json')}
+        </a>
+      </Button>
+      <Button asChild size={size}>
+        <a href="/api/v1/me/export/csv" download>
+          <Download />
+          {tr('settings.export.csv')}
+        </a>
+      </Button>
+    </div>
+  );
+}
+
 function DataSection() {
   const tr = useT();
   const { me } = useSession();
@@ -307,16 +328,11 @@ function DataSection() {
   return (
     <Section id="data" title={tr('settings.data')}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="max-w-xl">
           <p className="font-semibold">{tr('settings.export')}</p>
           <p className="text-sm text-muted-foreground">{tr('settings.export.desc')}</p>
         </div>
-        <Button asChild>
-          <a href="/api/v1/me/export" download>
-            <Download />
-            {tr('settings.export')}
-          </a>
-        </Button>
+        <ExportLinks />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <div className="max-w-xl">
@@ -342,6 +358,10 @@ function DataSection() {
           <DialogContent>
             <DialogTitle>{tr('settings.delete')}</DialogTitle>
             <DialogDescription>{tr('settings.delete.desc')}</DialogDescription>
+            <div className="grid gap-2 rounded-md bg-muted p-3">
+              <p className="text-sm">{tr('settings.delete.exportFirst')}</p>
+              <ExportLinks size="sm" />
+            </div>
             <form
               noValidate
               onSubmit={form.handleSubmit(({ confirmEmail }) => del.mutate(confirmEmail))}

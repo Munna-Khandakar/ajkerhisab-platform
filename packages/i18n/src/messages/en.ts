@@ -383,10 +383,15 @@ export const en = {
   'settings.method.emailAlways': 'Always available for {email}',
   'settings.data': 'Your data',
   'settings.export': 'Export my data',
-  'settings.export.desc': 'Download everything AjkerHisab stores about you as JSON.',
+  'settings.export.desc':
+    'Download everything AjkerHisab stores about you: JSON for a complete copy, or CSV files in a ZIP to open in a spreadsheet.',
+  'settings.export.json': 'Download JSON',
+  'settings.export.csv': 'Download CSV (ZIP)',
   'settings.delete': 'Delete account',
   'settings.delete.desc':
     'Permanently delete your account, your personal workspace and everything in it. This can’t be undone.',
+  'settings.delete.exportFirst':
+    'Want to keep a copy? Download your data before you delete your account.',
   'settings.delete.confirm': 'Type your email address ({email}) to confirm.',
   'settings.delete.button': 'Delete my account permanently',
   'settings.delete.mismatch': 'The email doesn’t match your account.',

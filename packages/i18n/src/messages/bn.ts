@@ -377,10 +377,15 @@ export const bn: Record<MessageKey, string> = {
   'settings.method.emailAlways': '{email}-এর জন্য সবসময় চালু',
   'settings.data': 'আপনার তথ্য',
   'settings.export': 'আমার তথ্য এক্সপোর্ট করুন',
-  'settings.export.desc': 'আজকের হিসাব আপনার সম্পর্কে যা কিছু রাখে, সব JSON ফাইলে ডাউনলোড করুন।',
+  'settings.export.desc':
+    'আজকের হিসাব আপনার সম্পর্কে যা কিছু রাখে, সব ডাউনলোড করুন: পূর্ণ কপির জন্য JSON, অথবা স্প্রেডশিটে খোলার জন্য ZIP-এ CSV ফাইল।',
+  'settings.export.json': 'JSON ডাউনলোড করুন',
+  'settings.export.csv': 'CSV ডাউনলোড করুন (ZIP)',
   'settings.delete': 'অ্যাকাউন্ট মুছে ফেলুন',
   'settings.delete.desc':
     'আপনার অ্যাকাউন্ট, ব্যক্তিগত ওয়ার্কস্পেস ও এর সব তথ্য স্থায়ীভাবে মুছে যাবে। এটি আর ফেরানো যাবে না।',
+  'settings.delete.exportFirst':
+    'একটি কপি রাখতে চান? অ্যাকাউন্ট মুছে ফেলার আগে আপনার তথ্য ডাউনলোড করুন।',
   'settings.delete.confirm': 'নিশ্চিত করতে আপনার ইমেইল ঠিকানা ({email}) লিখুন।',
   'settings.delete.button': 'আমার অ্যাকাউন্ট স্থায়ীভাবে মুছুন',
   'settings.delete.mismatch': 'ইমেইলটি আপনার অ্যাকাউন্টের সাথে মিলছে না।',

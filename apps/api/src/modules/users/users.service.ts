@@ -20,7 +20,10 @@ import {
   debts,
   goals,
   inArray,
+  isNull,
   journalEntries,
+  notificationReads,
+  or,
   journalLines,
   ledgerAccounts,
   payees,
@@ -36,6 +39,7 @@ import {
 } from '@ajkerhisab/db';
 import { AuditService } from '../audit/audit.service.js';
 import { DATABASE } from '../database/database.module.js';
+import { buildCsvZip } from './export-csv.js';
 import { WorkspacesService } from '../workspaces/workspaces.service.js';
 
 /** Account deletion needs a recent sign-in (protects against a stolen, long-lived session). */
@@ -100,11 +104,40 @@ export class UsersService {
     return rows.map((r) => ({ provider: r.provider, linkedAt: r.linkedAt.toISOString() }));
   }
 
-  /**
-   * Everything AjkerHisab stores about the user, as JSON. Provider tokens, session tokens and
-   * IP addresses are excluded. Each workspace includes its ledger and organization data.
-   */
+  /** Everything AjkerHisab stores about the user, as JSON (FR-AUTH-006). Audited. */
   async exportData(userId: string, requestId: string) {
+    const data = await this.collectExport(userId);
+    await this.recordExport(userId, requestId, 'json');
+    return data;
+  }
+
+  /**
+   * The same data as {@link exportData}, as a ZIP of CSV files that open in a spreadsheet
+   * (FR-AUTH-006). Built from the same collection, so the two downloads always agree. Audited.
+   */
+  async exportCsvZip(userId: string, requestId: string): Promise<Uint8Array> {
+    const zip = buildCsvZip(await this.collectExport(userId));
+    await this.recordExport(userId, requestId, 'csv');
+    return zip;
+  }
+
+  private recordExport(userId: string, requestId: string, format: 'json' | 'csv') {
+    return this.audit.record({
+      action: 'user.data_exported',
+      actorUserId: userId,
+      targetType: 'user',
+      targetId: userId,
+      metadata: { format },
+      requestId,
+    });
+  }
+
+  /**
+   * Everything AjkerHisab stores about the user. Provider tokens, session tokens and IP
+   * addresses are excluded. Each workspace includes its ledger, organization and planning data,
+   * plus the user's own dashboard layout and notification read marks there.
+   */
+  async collectExport(userId: string) {
     const db = this.database.db;
     const profile = await this.getProfile(userId);
     const [linked, activeSessions, memberships, interests] = await Promise.all([
@@ -121,7 +154,11 @@ export class UsersService {
         .from(sessions)
         .where(eq(sessions.userId, userId)),
       db
-        .select({ workspace: workspaces, role: workspaceMembers.role })
+        .select({
+          workspace: workspaces,
+          role: workspaceMembers.role,
+          dashboardLayout: workspaceMembers.dashboardLayout,
+        })
         .from(workspaceMembers)
         .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
         .where(eq(workspaceMembers.userId, userId)),
@@ -154,13 +191,15 @@ export class UsersService {
         ),
       ),
     );
-    await this.audit.record({
-      action: 'user.data_exported',
-      actorUserId: userId,
-      targetType: 'user',
-      targetId: userId,
-      requestId,
-    });
+    const readRows = await db
+      .select({
+        workspaceId: notificationReads.workspaceId,
+        key: notificationReads.key,
+        readAt: notificationReads.readAt,
+      })
+      .from(notificationReads)
+      .where(eq(notificationReads.userId, userId))
+      .orderBy(asc(notificationReads.readAt), asc(notificationReads.key));
     return {
       format: 'ajkerhisab-export',
       version: 1,
@@ -177,8 +216,12 @@ export class UsersService {
         timeZone: m.workspace.timeZone,
         settings: m.workspace.settings,
         createdAt: m.workspace.createdAt,
-        ledger: ledgers.get(m.workspace.id),
-        planning: plans.get(m.workspace.id),
+        dashboardLayout: m.dashboardLayout,
+        notificationReads: readRows
+          .filter((r) => r.workspaceId === m.workspace.id)
+          .map(({ workspaceId: _workspaceId, ...r }) => r),
+        ledger: ledgers.get(m.workspace.id)!,
+        planning: plans.get(m.workspace.id)!,
       })),
       featureInterests: interests,
       activity,
@@ -500,9 +543,15 @@ export class UsersService {
    * Permanently delete the account: sessions, sign-in methods, memberships, interests and every
    * workspace where the user is the only owner (with all of that workspace's data). Runs in one
    * transaction with audit erasure explicitly allowed. Requires a recent sign-in and the
-   * account email typed back.
+   * account email typed back. Leaves one anonymous audit entry (FR-AUTH-007): the action, time
+   * and request id only, with no user id, email, name or workspace id.
    */
-  async deleteAccount(userId: string, confirmEmail: string, sessionCreatedAt: Date): Promise<void> {
+  async deleteAccount(
+    userId: string,
+    confirmEmail: string,
+    sessionCreatedAt: Date,
+    requestId?: string,
+  ): Promise<void> {
     if (Date.now() - sessionCreatedAt.getTime() > FRESH_SESSION_MS) {
       throw new ForbiddenException({
         error: 'Reauthentication Required',
@@ -538,7 +587,19 @@ export class UsersService {
         if ((row?.owners ?? 0) <= 1) soleOwned.push(id);
       }
       if (soleOwned.length) await tx.delete(workspaces).where(inArray(workspaces.id, soleOwned));
+      // The user's own events outside any workspace (account created, sign-ins, exports,
+      // profile changes) would still carry their id as the target. In a workspace shared with
+      // others, events stay in its history and the actor becomes null (foreign key).
+      await tx
+        .delete(auditEvents)
+        .where(
+          and(
+            isNull(auditEvents.workspaceId),
+            or(eq(auditEvents.actorUserId, userId), eq(auditEvents.targetId, userId)),
+          ),
+        );
       await tx.delete(users).where(eq(users.id, userId));
+      await this.audit.record({ action: 'user.deleted', actorType: 'system', requestId }, tx);
     });
     // No user data in this log line by design.
     this.logger.log('An account was deleted');

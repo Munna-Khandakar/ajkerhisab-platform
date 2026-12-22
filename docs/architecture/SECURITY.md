@@ -100,11 +100,11 @@ Implemented (Phase 2) as Nest guards: global `ThrottlerGuard` → `OriginGuard` 
 
 ## 10. Data lifecycle
 
-| Action           | Rule                                                                                                                                                                                     |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Export           | Authenticated, rate-limited, audited. Generated on request and not cached publicly.                                                                                                      |
-| Account deletion | Re-authentication required. Revoke sessions and grants. Delete workspaces the user solely owns. Remove PII. Keep only legally required minimal records (retention policy to be defined). |
-| Backups          | Deleted data ages out of backups per the retention window. Document it in the privacy policy.                                                                                            |
+| Action           | Rule                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Export           | Authenticated, rate-limited (5 per minute), audited with its format. JSON or a ZIP of CSV files, generated on request, `Cache-Control: no-store`. No tokens, passwords or IP addresses.                                                                                                                                                                                                                                       |
+| Account deletion | Re-authentication required. Revoke sessions and grants. Delete workspaces the user solely owns, with all their data and audit history, and the user's own events outside any workspace. Leaves one anonymous `user.deleted` audit entry (time and request id only). Events in workspaces shared with others stay, with the actor set to null. Legally required records and the backup window: retention policy to be defined. |
+| Backups          | Deleted data ages out of backups per the retention window. Document it in the privacy policy.                                                                                                                                                                                                                                                                                                                                 |
 
 ## 11. Infrastructure
 

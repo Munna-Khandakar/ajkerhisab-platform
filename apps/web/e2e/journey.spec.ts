@@ -65,6 +65,22 @@ test('search jumps to a page', async ({ page }) => {
   await expect(page).toHaveURL(/\/activity$/);
 });
 
+test('data export downloads JSON and CSV', async ({ page }) => {
+  await signInWithEmail(page, uniqueEmail('export'));
+  await completeOnboarding(page);
+  await page.goto('/settings');
+  for (const [name, file] of [
+    ['Download JSON', 'ajkerhisab-export.json'],
+    ['Download CSV (ZIP)', 'ajkerhisab-export-csv.zip'],
+  ] as const) {
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name }).click();
+    const done = await download;
+    expect(done.suggestedFilename()).toBe(file);
+    expect(await done.failure()).toBeNull();
+  }
+});
+
 test('account deletion requires the email and signs the user out', async ({ page }) => {
   const email = uniqueEmail('delete');
   await signInWithEmail(page, email);
@@ -72,6 +88,12 @@ test('account deletion requires the email and signs the user out', async ({ page
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Delete account' }).click();
   const dialog = page.getByRole('dialog');
+  // A last chance to keep a copy, inside the dialog.
+  await expect(dialog.getByText('Want to keep a copy?')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Download CSV (ZIP)' })).toHaveAttribute(
+    'href',
+    '/api/v1/me/export/csv',
+  );
   const confirm = dialog.getByRole('button', { name: 'Delete my account permanently' });
   await expect(confirm).toBeDisabled();
   await dialog.getByLabel(/Type your email address/).fill(email);
