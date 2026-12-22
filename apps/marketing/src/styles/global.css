@@ -131,6 +131,15 @@
 .tax-breakdown > div {
   margin-block-start: 1rem;
 }
+.tax-advice {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--ah-warning);
+  border-inline-start-width: 4px;
+  border-radius: var(--ah-radius-sm);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
 .tax-source {
   font-size: 0.7rem;
   line-height: 1.8;

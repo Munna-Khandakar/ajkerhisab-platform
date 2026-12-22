@@ -2,7 +2,7 @@ import { useId, useState, useSyncExternalStore, type SubmitEvent } from 'react';
 import { Button, Card, CardTitle, CardDescription } from '@ajkerhisab/ui';
 import { formatInteger, toBanglaDigits, type Locale } from '@ajkerhisab/i18n';
 import { BANGLADESH_TAX_RULE } from '@ajkerhisab/calculators';
-import { calculateTaxForm, type TaxFormInput } from '../lib/tax-form';
+import { calculateTaxForm, taxAdviceNotice, type TaxFormInput } from '../lib/tax-form';
 import { CalculatorActions } from './CalculatorActions';
 
 const subscribe = () => () => {};
@@ -70,6 +70,9 @@ export function TaxCalculator({ locale }: { locale: Locale }) {
           )}
         </CardDescription>
       </div>
+      <p className="tax-advice" role="note" data-testid="tax-advice">
+        {taxAdviceNotice(locale)}
+      </p>
       <form className="tax-form" onSubmit={submit} noValidate>
         <label
           className="savings-field grid gap-1 text-sm font-semibold"
@@ -276,7 +279,7 @@ export function TaxCalculator({ locale }: { locale: Locale }) {
           {l('Income Tax Act · section 78', 'আয়কর আইন · ধারা ৭৮')} ↗
         </a>
         <br />
-        {l('Rules checked: 20 December 2026 · version 1', 'নিয়ম যাচাই: ২০ ডিসেম্বর ২০২৬ · সংস্করণ ১')}
+        {l('Rules checked: 22 December 2026 · version 1', 'নিয়ম যাচাই: ২২ ডিসেম্বর ২০২৬ · সংস্করণ ১')}
       </p>
     </Card>
   );

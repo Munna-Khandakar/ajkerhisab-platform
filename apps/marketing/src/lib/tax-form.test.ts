@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateTaxForm, type TaxFormInput } from './tax-form';
+import { calculateTaxForm, taxAdviceNotice, type TaxFormInput } from './tax-form';
 
 const form: TaxFormInput = {
   incomeYear: '2026-27',
@@ -50,5 +50,12 @@ describe('public tax inputs', () => {
       excess: '৳10,000.00',
       hasExcess: true,
     });
+  });
+});
+
+describe('tax advice notice', () => {
+  it('tells people to consult a qualified tax lawyer, in both languages', () => {
+    expect(taxAdviceNotice('en')).toContain('consult a qualified tax lawyer');
+    expect(taxAdviceNotice('bn')).toContain('যোগ্য কর আইনজীবীর পরামর্শ নিন');
   });
 });

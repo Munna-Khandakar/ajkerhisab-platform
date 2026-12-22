@@ -3,6 +3,13 @@ import { taxCalculatorSchema, dependantTextSchema } from '@ajkerhisab/contracts'
 import { toLatinDigits, type Locale } from '@ajkerhisab/i18n';
 import { formatMoney, money, safeParseMoney, type Money } from '@ajkerhisab/money';
 
+/** Shown with every tax estimate and saved with a downloaded scenario. */
+export function taxAdviceNotice(locale: Locale): string {
+  return locale === 'bn'
+    ? 'এটি আনুমানিক হিসাব, কর পরামর্শ নয়। রিটার্ন দাখিল বা কোনো আর্থিক সিদ্ধান্ত নেওয়ার আগে অবশ্যই একজন যোগ্য কর আইনজীবীর পরামর্শ নিন।'
+    : 'This is an estimate, not tax advice. Before you file a return or make a financial decision, you must consult a qualified tax lawyer.';
+}
+
 export interface TaxFormInput {
   incomeYear: string;
   category: string;
@@ -86,6 +93,7 @@ export function calculateTaxForm(input: TaxFormInput, locale: Locale) {
       hasExcess: r.excess.minor > 0n,
       rows: r.rows.map((row) => ({ rate: row.rate, income: fmt(row.income), tax: fmt(row.tax) })),
       source: BANGLADESH_TAX_RULE.source,
+      notice: taxAdviceNotice(locale),
     };
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;

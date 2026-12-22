@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 async function calculators(page: Page, path = '/en/') {
@@ -82,6 +83,9 @@ test('calculator tabs work by keyboard and loan totals reconcile', async ({ page
 test('tax assumptions, band breakdown and local scenario export work', async ({ page }) => {
   const tools = await calculators(page);
   await tools.getByRole('tab', { name: 'Income tax', exact: true }).click();
+  await expect(tools.getByTestId('tax-advice')).toHaveText(
+    'This is an estimate, not tax advice. Before you file a return or make a financial decision, you must consult a qualified tax lawyer.',
+  );
   await tools.getByLabel('Annual taxable income (৳)').fill('700000');
   await tools.getByRole('button', { name: 'Calculate', exact: true }).click();
   await expect(tools.getByRole('alert')).toContainText('Confirm');
@@ -94,8 +98,12 @@ test('tax assumptions, band breakdown and local scenario export work', async ({ 
   await expect(tools.getByRole('table')).toContainText('10%');
   const downloadEvent = page.waitForEvent('download');
   await tools.getByRole('button', { name: 'Download scenario' }).click();
-  expect((await downloadEvent).suggestedFilename()).toBe('ajkerhisab-income-tax.json');
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe('ajkerhisab-income-tax.json');
+  const scenario = JSON.parse(readFileSync((await download.path())!, 'utf8'));
+  expect(scenario.result.notice).toContain('consult a qualified tax lawyer');
   await page.emulateMedia({ media: 'print' });
+  await expect(tools.getByTestId('tax-advice')).toBeVisible();
   await expect(page.locator('header')).toBeHidden();
   await expect(page.locator('#personal')).toBeHidden();
   await expect(tools.getByTestId('tax-result')).toBeVisible();
@@ -118,6 +126,7 @@ test('new calculators localize Bangla input, validation and results at narrow wi
   await tools.getByRole('button', { name: 'হিসাব করুন', exact: true }).click();
   await expect(tools.getByTestId('tax-result')).toContainText('৳৫,০০০.০০');
   await expect(tools.getByTestId('tax-result')).toContainText('২০২৭-২৮');
+  await expect(tools.getByTestId('tax-advice')).toContainText('যোগ্য কর আইনজীবীর পরামর্শ নিন');
   await tools.getByText('করধাপ দেখুন', { exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

@@ -2,11 +2,19 @@ import { divRound, money, type Money } from '@ajkerhisab/money';
 
 /** Enacted Finance Act 2026, s160, Schedule 2, Part 1, paragraph A.
  * Gazette 30 June 2026, printed pp20424–20425 (PDF pp142–143).
- * Visually verified 2026-12-20 against the government-hosted gazette.
+ * Read from the government-hosted gazette on 2026-12-20, then checked against it by the project
+ * owner on 2026-12-22 (Q-02). Tax rules change every year: when the next Finance Act is
+ * gazetted, add a new versioned rule (never edit this one) and review it the same way.
  */
 export const BANGLADESH_TAX_RULE = {
   version: 'bd-individual-finance-act-2026-v1',
   verifiedOn: '2026-12-20',
+  /** Human review of this version (Q-02). */
+  review: {
+    reviewedOn: '2026-12-22',
+    reviewedBy: 'project owner',
+    nextReview: 'when the next Finance Act is gazetted',
+  },
   source: 'https://taxeszone9dhaka.gov.bd/uploads/Finance_Act_2026_1786177371_0.pdf#page=142',
   rebateSource: 'https://bdlaws.minlaw.gov.bd/act-1429/section-51908.html',
   years: { '2025-26': '2026-27', '2026-27': '2027-28' },

@@ -46,6 +46,35 @@ describe('Finance Act 2026 ordinary individual estimate', () => {
       );
     },
   );
+  it('charges each band’s rate on the first taka above its lower edge', () => {
+    // Lower edges for the general threshold: 4,00,000 → 7,00,000 → 11,00,000 → 16,00,000 → 36,00,000.
+    let edge = BANGLADESH_TAX_RULE.thresholdsTaka.general;
+    for (const band of BANGLADESH_TAX_RULE.bands) {
+      const marginal = tax(edge + 1n).slab.minor - tax(edge).slab.minor;
+      expect(marginal).toBe(BigInt(band.rate)); // band.rate % of 1 taka = band.rate poisha
+      if (band.widthTaka === null) break;
+      edge += band.widthTaka;
+    }
+    expect(edge).toBe(3_600_000n);
+  });
+  it('applies the minimum tax until slab tax passes it', () => {
+    // ৳5,000 of slab tax is ৳50,000 above the threshold at 10%.
+    expect(tax(449_999n).slab.minor).toBe(499_990n);
+    expect(tax(449_999n).liability.minor).toBe(500_000n);
+    expect(tax(450_000n).liability.minor).toBe(500_000n);
+    expect(tax(450_001n).liability.minor).toBe(500_010n);
+    // First-time taxpayers: ৳1,000, which slab tax passes ৳10,000 above the threshold.
+    expect(tax(405_000n, { firstTime: true }).liability.minor).toBe(100_000n);
+    expect(tax(410_001n, { firstTime: true }).liability.minor).toBe(100_010n);
+  });
+  it('raises the threshold by ৳50,000 per eligible dependant, up to 20', () => {
+    expect(tax(1_400_000n, { eligibleDependants: 20 }).liability.minor).toBe(0n);
+    expect(tax(1_400_001n, { eligibleDependants: 20 }).minimum.minor).toBe(500_000n);
+  });
+  it('records who reviewed this rule version and when (Q-02)', () => {
+    expect(BANGLADESH_TAX_RULE.review.reviewedOn >= BANGLADESH_TAX_RULE.verifiedOn).toBe(true);
+    expect(BANGLADESH_TAX_RULE.review.reviewedBy).not.toBe('');
+  });
   it('maps July–June income years to the correct assessment year', () => {
     expect(tax(700_000n).assessmentYear).toBe('2026-27');
     expect(tax(700_000n, { incomeYear: '2026-27' }).assessmentYear).toBe('2027-28');
