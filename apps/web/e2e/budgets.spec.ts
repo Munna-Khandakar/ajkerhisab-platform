@@ -68,8 +68,10 @@ test('budgets: set, track, edit, remove, copy to next month, past months view-on
   await expect(panel.getByText('Groceries')).toBeVisible();
   await expect(panel.getByText('62% used')).toBeVisible();
 
-  // Next month starts empty and can copy this month's budgets.
+  // Next month starts empty and can copy this month's budgets. Wait for the page: the previous
+  // one stays mounted (hidden) for a moment, with its own month buttons.
   await navigate(page, 'Budgets');
+  await expect(page.getByRole('heading', { name: 'Budgets', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Next month' }).click();
   await expect(page.getByText('No budgets for this month.')).toBeVisible();
   await page.getByRole('button', { name: /^Copy .* budgets \(1\)$/ }).click();

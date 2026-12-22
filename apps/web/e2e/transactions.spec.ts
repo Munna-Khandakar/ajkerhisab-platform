@@ -528,7 +528,8 @@ test('import a CSV file: review rows, keep a duplicate, import', async ({ page }
     });
     await dialog.getByRole('button', { name: 'Review rows' }).click();
   };
-  await page.getByRole('button', { name: 'Import CSV' }).click();
+  // The empty list repeats the page's actions, so there can be two.
+  await page.getByRole('button', { name: 'Import CSV' }).first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Import transactions' })).toBeVisible();
 

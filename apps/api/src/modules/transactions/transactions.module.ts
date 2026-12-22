@@ -11,5 +11,6 @@ import { TransactionsService } from './transactions.service.js';
   imports: [WorkspacesModule, FeaturesModule, LedgerModule],
   controllers: [TransactionsController, ImportsController],
   providers: [TransactionsService, ImportsService],
+  exports: [TransactionsService],
 })
 export class TransactionsModule {}

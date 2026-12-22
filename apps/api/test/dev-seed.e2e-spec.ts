@@ -121,6 +121,16 @@ describe('development scenarios', () => {
     });
     expect(BigInt(emergency.monthlyPace)).toBeGreaterThan(0n);
 
+    // Recurring: three monthly templates, none due yet (history already covers this month).
+    expect(salaried.recurring).toBe(3);
+    const recurring = (await get(s.cookie, `/v1/workspaces/${ws}/recurring`)).body;
+    expect(recurring.templates.map((t: { name: string }) => t.name).sort()).toEqual([
+      'House rent',
+      'Music and video subscription',
+      'Salary',
+    ]);
+    expect(recurring.templates.every((t: { due: boolean }) => !t.due)).toBe(true);
+
     // A second run leaves both alone.
     const again = await seedScenarios(h.app, { tag });
     expect(again.map((r) => r.status)).toEqual(['exists', 'exists']);

@@ -66,6 +66,8 @@ export interface NewTransaction {
   payeeId?: string | null;
   tagIds?: string[];
   note?: string;
+  /** Where it came from; `recurring` when recorded from a template. */
+  source?: 'manual' | 'recurring';
 }
 
 /** What a transaction consists of, in domain terms. */
@@ -543,6 +545,7 @@ export class TransactionsService {
       description: shape.description,
       note: shape.note,
       payeeId: shape.payeeId,
+      source: input.source ?? 'manual',
     });
     await this.setTags(tx, workspaceId, entry.id, shape.tagIds);
     await this.audit.record(
@@ -555,7 +558,7 @@ export class TransactionsService {
         // Kind and source only: amounts and descriptions stay out of the audit trail.
         metadata: {
           kind: shape.kind,
-          source: 'manual',
+          source: input.source ?? 'manual',
           ...(shape.splits.length ? { splitLines: shape.splits.length } : {}),
         },
         requestId,

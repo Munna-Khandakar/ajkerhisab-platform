@@ -17,7 +17,8 @@ describe('navigation', () => {
     expect(findPage('/settings')?.status).toBe('ready');
     expect(findPage('/accounts')?.status).toBe('ready');
     expect(findPage('/accounts/transfers')?.status).toBe('ready');
-    expect(findPage('/transactions/recurring')?.status).toBe('building');
+    expect(findPage('/transactions/recurring')?.status).toBe('ready');
+    expect(findPage('/bills')?.status).toBe('building');
     expect(findParent('/reports/cashflow')?.label).toBe('nav.reports');
     expect(findSection('/accounts/3f1c2b9e-8d4a-4f61-9a7e-2c5d8b1e0f42')?.href).toBe('/accounts');
     expect(findSection('/accounts/transfers')?.href).toBe('/accounts/transfers');

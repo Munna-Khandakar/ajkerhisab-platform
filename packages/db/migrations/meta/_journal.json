@@ -99,6 +99,13 @@
       "when": 1797876049734,
       "tag": "0013_goal_allocation_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797912749962,
+      "tag": "0014_recurring_transactions",
+      "breakpoints": true
     }
   ]
 }

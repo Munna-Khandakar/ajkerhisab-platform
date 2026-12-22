@@ -20,6 +20,8 @@ import {
   journalLines,
   ledgerAccounts,
   payees,
+  recurringOccurrences,
+  recurringTemplates,
   sessions,
   sql,
   tags,
@@ -317,59 +319,92 @@ export class UsersService {
 
   /**
    * Planning data, which never touches the ledger: budgets, savings goals with their full
-   * allocation history, and reconciliation checkpoints. Amounts are minor-unit strings.
+   * allocation history, reconciliation checkpoints and recurring templates with their occurrences. Amounts are minor-unit strings.
    */
   private async exportPlanning(workspaceId: string) {
     const db = this.database.db;
-    const [budgetRows, goalRows, allocationRows, checkpointRows] = await Promise.all([
-      db
-        .select({
-          id: budgets.id,
-          month: budgets.month,
-          categoryId: budgets.categoryId,
-          limit: sql<string>`${budgets.limitAmount}::text`,
-          currency: budgets.currency,
-        })
-        .from(budgets)
-        .where(eq(budgets.workspaceId, workspaceId))
-        .orderBy(asc(budgets.month), asc(budgets.id)),
-      db
-        .select({
-          id: goals.id,
-          name: goals.name,
-          target: sql<string>`${goals.targetAmount}::text`,
-          currency: goals.currency,
-          targetDate: goals.targetDate,
-          linkedAccountId: goals.linkedAccountId,
-          status: goals.status,
-          completedAt: goals.completedAt,
-          createdAt: goals.createdAt,
-        })
-        .from(goals)
-        .where(eq(goals.workspaceId, workspaceId))
-        .orderBy(asc(goals.createdAt), asc(goals.id)),
-      db
-        .select({
-          goalId: goalAllocations.goalId,
-          amount: sql<string>`${goalAllocations.amount}::text`,
-          date: goalAllocations.allocationDate,
-          note: goalAllocations.note,
-          createdAt: goalAllocations.createdAt,
-        })
-        .from(goalAllocations)
-        .where(eq(goalAllocations.workspaceId, workspaceId))
-        .orderBy(asc(goalAllocations.allocationDate), asc(goalAllocations.createdAt)),
-      db
-        .select({
-          accountId: accountReconciliations.accountId,
-          statementDate: accountReconciliations.statementDate,
-          statementBalance: sql<string>`${accountReconciliations.statementBalance}::text`,
-          createdAt: accountReconciliations.createdAt,
-        })
-        .from(accountReconciliations)
-        .where(eq(accountReconciliations.workspaceId, workspaceId))
-        .orderBy(asc(accountReconciliations.statementDate)),
-    ]);
+    const [budgetRows, goalRows, allocationRows, checkpointRows, templateRows, occurrenceRows] =
+      await Promise.all([
+        db
+          .select({
+            id: budgets.id,
+            month: budgets.month,
+            categoryId: budgets.categoryId,
+            limit: sql<string>`${budgets.limitAmount}::text`,
+            currency: budgets.currency,
+          })
+          .from(budgets)
+          .where(eq(budgets.workspaceId, workspaceId))
+          .orderBy(asc(budgets.month), asc(budgets.id)),
+        db
+          .select({
+            id: goals.id,
+            name: goals.name,
+            target: sql<string>`${goals.targetAmount}::text`,
+            currency: goals.currency,
+            targetDate: goals.targetDate,
+            linkedAccountId: goals.linkedAccountId,
+            status: goals.status,
+            completedAt: goals.completedAt,
+            createdAt: goals.createdAt,
+          })
+          .from(goals)
+          .where(eq(goals.workspaceId, workspaceId))
+          .orderBy(asc(goals.createdAt), asc(goals.id)),
+        db
+          .select({
+            goalId: goalAllocations.goalId,
+            amount: sql<string>`${goalAllocations.amount}::text`,
+            date: goalAllocations.allocationDate,
+            note: goalAllocations.note,
+            createdAt: goalAllocations.createdAt,
+          })
+          .from(goalAllocations)
+          .where(eq(goalAllocations.workspaceId, workspaceId))
+          .orderBy(asc(goalAllocations.allocationDate), asc(goalAllocations.createdAt)),
+        db
+          .select({
+            accountId: accountReconciliations.accountId,
+            statementDate: accountReconciliations.statementDate,
+            statementBalance: sql<string>`${accountReconciliations.statementBalance}::text`,
+            createdAt: accountReconciliations.createdAt,
+          })
+          .from(accountReconciliations)
+          .where(eq(accountReconciliations.workspaceId, workspaceId))
+          .orderBy(asc(accountReconciliations.statementDate)),
+        db
+          .select({
+            id: recurringTemplates.id,
+            name: recurringTemplates.name,
+            kind: recurringTemplates.kind,
+            amount: sql<string>`${recurringTemplates.amount}::text`,
+            currency: recurringTemplates.currency,
+            accountId: recurringTemplates.accountId,
+            categoryId: recurringTemplates.categoryId,
+            payeeId: recurringTemplates.payeeId,
+            frequency: recurringTemplates.frequency,
+            interval: recurringTemplates.interval,
+            anchorDay: recurringTemplates.anchorDay,
+            nextDate: recurringTemplates.nextDate,
+            status: recurringTemplates.status,
+            archivedAt: recurringTemplates.archivedAt,
+            createdAt: recurringTemplates.createdAt,
+          })
+          .from(recurringTemplates)
+          .where(eq(recurringTemplates.workspaceId, workspaceId))
+          .orderBy(asc(recurringTemplates.createdAt), asc(recurringTemplates.id)),
+        db
+          .select({
+            templateId: recurringOccurrences.templateId,
+            occurrenceDate: recurringOccurrences.occurrenceDate,
+            status: recurringOccurrences.status,
+            entryId: recurringOccurrences.entryId,
+            createdAt: recurringOccurrences.createdAt,
+          })
+          .from(recurringOccurrences)
+          .where(eq(recurringOccurrences.workspaceId, workspaceId))
+          .orderBy(asc(recurringOccurrences.occurrenceDate)),
+      ]);
     return {
       budgets: budgetRows,
       goals: goalRows.map((g) => ({
@@ -379,6 +414,12 @@ export class UsersService {
           .map(({ goalId: _goalId, ...a }) => a),
       })),
       reconciliations: checkpointRows,
+      recurring: templateRows.map((t) => ({
+        ...t,
+        occurrences: occurrenceRows
+          .filter((o) => o.templateId === t.id)
+          .map(({ templateId: _templateId, ...o }) => o),
+      })),
     };
   }
 

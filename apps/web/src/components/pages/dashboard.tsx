@@ -12,6 +12,7 @@ import {
   useAccounts,
   useBudgets,
   useGoals,
+  useRecurring,
   useSummary,
   useTransactions,
   useWorkspaceDetail,
@@ -187,6 +188,7 @@ export function Dashboard() {
             <AccountsPanel accounts={accounts} />
             {hasAccounts ? <BudgetsPanel month={month} /> : null}
             {hasAccounts ? <GoalsPanel /> : null}
+            {hasAccounts ? <RecurringPanel /> : null}
             <Card className="grid gap-2">
               <CardTitle>{tr('dashboard.goals')}</CardTitle>
               <div className="flex flex-wrap gap-1.5">
@@ -254,6 +256,53 @@ function BudgetsPanel({ month }: { month: string }) {
           {shown.map((b) => (
             <li key={b.id}>
               <BudgetProgress budget={b} label={label(b.categoryId)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** Due and upcoming recurring transactions (active templates, soonest first). */
+function RecurringPanel() {
+  const tr = useT();
+  const formatDay = useFormatDay();
+  const { workspace } = useSession();
+  const recurring = useRecurring(workspace.id);
+  const shown = (recurring.data?.templates ?? []).filter((t) => t.status === 'active').slice(0, 4);
+  return (
+    <Card className="grid gap-3" aria-labelledby="dash-recurring">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <CardTitle id="dash-recurring">{tr('dashboard.recurring.title')}</CardTitle>
+          <CardDescription>{tr('dashboard.recurring.subtitle')}</CardDescription>
+        </div>
+        <Link
+          href="/transactions/recurring"
+          className="shrink-0 text-sm font-semibold underline-offset-4 hover:underline"
+        >
+          {tr('dashboard.recurring.more')}
+        </Link>
+      </div>
+      {recurring.isError ? (
+        <ErrorState error={recurring.error} onRetry={() => void recurring.refetch()} />
+      ) : !recurring.data ? (
+        <Skeleton className="h-16" />
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{tr('dashboard.recurring.empty')}</p>
+      ) : (
+        <ul className="grid gap-2.5">
+          {shown.map((t) => (
+            <li key={t.id} className="flex items-center justify-between gap-3 text-sm">
+              <span className="grid min-w-0">
+                <strong className="truncate">{t.name}</strong>
+                <span className="text-xs text-muted-foreground">{formatDay(t.nextDate)}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                {t.due ? <Badge tone="warning">{tr('recurring.status.due')}</Badge> : null}
+                <Money minor={t.kind === 'income' ? t.amount : `-${t.amount}`} />
+              </span>
             </li>
           ))}
         </ul>

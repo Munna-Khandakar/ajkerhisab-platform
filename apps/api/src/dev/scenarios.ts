@@ -17,6 +17,7 @@ import { DATABASE } from '../modules/database/database.module.js';
 import { GoalsService } from '../modules/goals/goals.service.js';
 import { OnboardingService } from '../modules/onboarding/onboarding.service.js';
 import { PayeesService } from '../modules/organize/payees.service.js';
+import { RecurringService } from '../modules/recurring/recurring.service.js';
 import {
   TransactionsService,
   type NewTransaction,
@@ -39,6 +40,7 @@ export interface ScenarioResult {
   transactions: number;
   budgets: number;
   goals: number;
+  recurring: number;
 }
 
 export const scenarios = [
@@ -70,6 +72,7 @@ export async function seedScenarios(
     transactions: app.get(TransactionsService, { strict: false }),
     budgets: app.get(BudgetsService, { strict: false }),
     goals: app.get(GoalsService, { strict: false }),
+    recurring: app.get(RecurringService, { strict: false }),
   };
   const email = (base: string) => (options.tag ? base.replace('@', `+${options.tag}@`) : base);
   return [
@@ -86,6 +89,7 @@ interface Ctx {
   transactions: TransactionsService;
   budgets: BudgetsService;
   goals: GoalsService;
+  recurring: RecurringService;
 }
 
 /** Create the user, or report that a scenario already ran for this email. */
@@ -111,14 +115,32 @@ async function newUser(ctx: Ctx, email: string): Promise<ScenarioResult> {
   const key = scenarios[0].key;
   const userId = await createUser(ctx.db, email, 'নুসরাত জাহান', 'bn');
   if (!userId)
-    return { key, email, status: 'exists', accounts: 0, transactions: 0, budgets: 0, goals: 0 };
+    return {
+      key,
+      email,
+      status: 'exists',
+      accounts: 0,
+      transactions: 0,
+      budgets: 0,
+      goals: 0,
+      recurring: 0,
+    };
   await onboard(ctx, userId, {
     name: 'নুসরাত জাহান',
     locale: 'bn',
     workspaceName: 'আমার হিসাব',
     objectives: ['track', 'save'],
   });
-  return { key, email, status: 'created', accounts: 0, transactions: 0, budgets: 0, goals: 0 };
+  return {
+    key,
+    email,
+    status: 'created',
+    accounts: 0,
+    transactions: 0,
+    budgets: 0,
+    goals: 0,
+    recurring: 0,
+  };
 }
 
 type AccountKey = 'cash' | 'bank' | 'bkash' | 'nagad' | 'card' | 'savings';
@@ -422,7 +444,16 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
   const key = scenarios[1].key;
   const userId = await createUser(ctx.db, email, 'Rahim Uddin', 'en');
   if (!userId)
-    return { key, email, status: 'exists', accounts: 0, transactions: 0, budgets: 0, goals: 0 };
+    return {
+      key,
+      email,
+      status: 'exists',
+      accounts: 0,
+      transactions: 0,
+      budgets: 0,
+      goals: 0,
+      recurring: 0,
+    };
   const workspace = await onboard(ctx, userId, {
     name: 'Rahim Uddin',
     locale: 'en',
@@ -653,6 +684,31 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
     return 2;
   });
 
+  // Recurring templates for what the history repeats each month. Their first date is the next
+  // one after today, so they never duplicate a seeded transaction.
+  const afterToday = (day: number) =>
+    Number(today.slice(8, 10)) < day
+      ? `${today.slice(0, 7)}-${String(day).padStart(2, '0')}`
+      : `${shiftMonth(today.slice(0, 7), 1)}-${String(day).padStart(2, '0')}`;
+  for (const r of RECURRING) {
+    await ctx.recurring.create(
+      ws,
+      userId,
+      {
+        name: r.name,
+        kind: r.kind,
+        amount: taka(r.amount).toString(),
+        accountId: accountIds.get(r.account)!,
+        categoryId: categoryOf(r.category)!,
+        payeeId: r.payee ? payeeIds.get(r.payee)! : null,
+        frequency: 'monthly',
+        interval: 1,
+        startDate: afterToday(r.day),
+      },
+      REQUEST_ID,
+    );
+  }
+
   return {
     key,
     email,
@@ -661,8 +717,47 @@ async function salariedEmployee(ctx: Ctx, email: string): Promise<ScenarioResult
     transactions: counted,
     budgets: BUDGETS.length * 6,
     goals,
+    recurring: RECURRING.length,
   };
 }
+
+/** Monthly templates matching the seeded history (amounts in whole taka). */
+const RECURRING: {
+  name: string;
+  kind: 'income' | 'expense';
+  amount: number;
+  account: AccountKey;
+  category: string;
+  payee?: PayeeKey;
+  day: number;
+}[] = [
+  {
+    name: 'Salary',
+    kind: 'income',
+    amount: 65_000,
+    account: 'bank',
+    category: 'salary',
+    payee: 'employer',
+    day: 1,
+  },
+  {
+    name: 'House rent',
+    kind: 'expense',
+    amount: 18_000,
+    account: 'bank',
+    category: 'housing',
+    payee: 'landlord',
+    day: 2,
+  },
+  {
+    name: 'Music and video subscription',
+    kind: 'expense',
+    amount: 1_100,
+    account: 'card',
+    category: 'subscriptions',
+    day: 9,
+  },
+];
 
 /** Monthly limits in whole taka; null is the overall budget. */
 const BUDGETS: { category: string | null; limit: number }[] = [

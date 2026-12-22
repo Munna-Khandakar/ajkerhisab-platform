@@ -58,7 +58,7 @@ export const navigation: NavGroup[] = [
           r('/transactions/income', 'nav.transactions.income'),
           r('/transactions/expense', 'nav.transactions.expense'),
           r('/transactions/transfer', 'nav.transactions.transfer'),
-          b('/transactions/recurring', 'nav.transactions.recurring'),
+          r('/transactions/recurring', 'nav.transactions.recurring'),
         ],
       },
       {

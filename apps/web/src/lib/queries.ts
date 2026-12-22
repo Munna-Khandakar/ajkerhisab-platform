@@ -11,7 +11,9 @@ import type {
   AllocationList,
   FinancialSummary,
   GoalList,
+  OccurrenceList,
   Payee,
+  RecurringList,
   ReconciliationList,
   Tag,
   TransactionDetail,
@@ -42,13 +44,17 @@ export const keys = {
   payees: (id: string) => ['workspace', id, 'finance', 'payees'] as const,
   tags: (id: string) => ['workspace', id, 'finance', 'tags'] as const,
   summary: (id: string, month: string) => ['workspace', id, 'finance', 'summary', month] as const,
-  /** Under `finance`: spending changes with every transaction. */
   /** Under `finance`: a linked account's balance feeds the shortfall warning. */
   goals: (id: string) => ['workspace', id, 'finance', 'goals'] as const,
   goalList: (id: string, includeArchived: boolean) =>
     ['workspace', id, 'finance', 'goals', { includeArchived }] as const,
   goalAllocations: (id: string, goalId: string) =>
     ['workspace', id, 'finance', 'goals', goalId, 'allocations'] as const,
+  /** Under `finance`: recording an occurrence posts a transaction. */
+  recurring: (id: string) => ['workspace', id, 'finance', 'recurring'] as const,
+  occurrences: (id: string, templateId: string) =>
+    ['workspace', id, 'finance', 'recurring', templateId, 'occurrences'] as const,
+  /** Under `finance`: spending changes with every transaction. */
   allBudgets: (id: string) => ['workspace', id, 'finance', 'budgets'] as const,
   budgets: (id: string, month: string) => ['workspace', id, 'finance', 'budgets', month] as const,
   transactions: (id: string, filter?: TransactionFilter) =>
@@ -233,6 +239,22 @@ export function useGoals(workspaceId: string, includeArchived = false) {
     queryFn: () =>
       api<GoalList>(`/workspaces/${workspaceId}/goals?includeArchived=${includeArchived}`),
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useRecurring(workspaceId: string) {
+  return useQuery({
+    queryKey: keys.recurring(workspaceId),
+    queryFn: () => api<RecurringList>(`/workspaces/${workspaceId}/recurring`),
+  });
+}
+
+export function useOccurrences(workspaceId: string, templateId: string | null) {
+  return useQuery({
+    queryKey: keys.occurrences(workspaceId, templateId ?? 'none'),
+    queryFn: () =>
+      api<OccurrenceList>(`/workspaces/${workspaceId}/recurring/${templateId}/occurrences`),
+    enabled: templateId !== null,
   });
 }
 

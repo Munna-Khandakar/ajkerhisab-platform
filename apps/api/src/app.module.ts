@@ -13,6 +13,7 @@ import { DatabaseModule } from './modules/database/database.module.js';
 import { FeaturesModule } from './modules/features/features.module.js';
 import { GoalsModule } from './modules/goals/goals.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { RecurringModule } from './modules/recurring/recurring.module.js';
 import { LedgerModule } from './modules/ledger/ledger.module.js';
 import { MailModule } from './modules/mail/mail.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
@@ -52,6 +53,7 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
     SummaryModule,
     BudgetsModule,
     GoalsModule,
+    RecurringModule,
     OnboardingModule,
   ],
   providers: [
