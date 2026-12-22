@@ -1,3 +1,4 @@
+/* eslint-disable react/jsx-no-literals -- rendered outside the app providers, so it shows both languages. */
 import Link from 'next/link';
 import { Button, Card } from '@ajkerhisab/ui';
 

@@ -202,7 +202,7 @@ function TemplateForm({ template, onDone }: { template?: RecurringTemplate; onDo
           {tr('recurring.form.amount')}
           <Input
             inputMode="decimal"
-            placeholder="0.00"
+            placeholder={tr('common.amountPlaceholder')}
             autoComplete="off"
             value={amount}
             aria-invalid={Boolean(errors.amount)}

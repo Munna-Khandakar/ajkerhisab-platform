@@ -177,7 +177,7 @@ function RepayForm({ debt, onDone }: { debt: Debt; onDone: () => void }) {
           {tr('debt.repay.interest')}
           <Input
             inputMode="decimal"
-            placeholder="0.00"
+            placeholder={tr('common.amountPlaceholder')}
             autoComplete="off"
             value={interest}
             aria-invalid={Boolean(errors.interest)}

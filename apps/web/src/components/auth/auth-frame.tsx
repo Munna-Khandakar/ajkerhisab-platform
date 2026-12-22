@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
+import { BRAND_SLOGAN } from '@ajkerhisab/i18n';
 import { Brand } from '@ajkerhisab/ui';
+
+/* eslint-disable react/jsx-no-literals -- the brand panel is deliberately bilingual (approved prototype `auth-shell`); the form beside it follows the chosen language. */
 
 /** Two-column frame for sign-in and onboarding (approved prototype `auth-shell`). */
 export function AuthFrame({ story, children }: { story: string; children: ReactNode }) {
@@ -9,7 +12,7 @@ export function AuthFrame({ story, children }: { story: string; children: ReactN
         <Brand className="[&_b]:text-lime" />
         <div className="grid max-w-md gap-4">
           <span className="w-fit rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-lime">
-            বাংলাদেশের জন্য তৈরি · Built for Bangladesh
+            <span lang="bn">বাংলাদেশের জন্য তৈরি</span> · Built for Bangladesh
           </span>
           <h1 lang="bn" className="font-bangla text-5xl leading-tight font-extrabold">
             আজকের হিসাব,
@@ -23,7 +26,7 @@ export function AuthFrame({ story, children }: { story: string; children: ReactN
       <section className="flex items-center justify-center px-4 py-10 sm:px-8">
         <div className="grid w-full max-w-md gap-6">
           <div className="lg:hidden">
-            <Brand tagline="আজকের হিসাব, আগামীর সঞ্চয়।" />
+            <Brand tagline={BRAND_SLOGAN} taglineLang="bn" />
           </div>
           {children}
         </div>

@@ -490,7 +490,7 @@ function Form({
                 autoFocus={!transaction}
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder="৫০০.০০"
+                placeholder={tr('common.amountPlaceholder')}
                 aria-invalid={Boolean(errors.amount)}
                 {...form.register('amount', {
                   validate: (v) => v.trim().length > 0 || tr('transactions.form.invalidAmount'),

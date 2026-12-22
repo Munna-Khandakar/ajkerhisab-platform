@@ -21,17 +21,22 @@ export function Brandmark({ className, ...props }: ComponentProps<'span'>) {
 
 export interface BrandProps extends ComponentProps<'span'> {
   tagline?: string;
+  /** Language of the tagline when it differs from the page (the slogan is always Bangla). */
+  taglineLang?: string;
 }
 
 /** Wordmark: "Ajker" + emphasized "Hisab", with an optional tagline. */
-export function Brand({ tagline, className, ...props }: BrandProps) {
+export function Brand({ tagline, taglineLang, className, ...props }: BrandProps) {
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)} {...props}>
       <Brandmark />
       <span className="text-[22px] leading-tight font-extrabold tracking-[-0.8px]">
         Ajker<b className="text-emerald">Hisab</b>
         {tagline ? (
-          <small className="mt-1 block text-[10px] font-semibold tracking-normal text-muted-foreground">
+          <small
+            lang={taglineLang}
+            className="mt-1 block text-[10px] font-semibold tracking-normal text-muted-foreground"
+          >
             {tagline}
           </small>
         ) : null}

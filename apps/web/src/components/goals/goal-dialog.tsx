@@ -166,7 +166,7 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
           {tr('goals.form.target')}
           <Input
             inputMode="decimal"
-            placeholder="0.00"
+            placeholder={tr('common.amountPlaceholder')}
             autoComplete="off"
             value={target}
             aria-invalid={Boolean(errors.target)}
@@ -207,7 +207,7 @@ function GoalForm({ goal, onDone }: { goal?: Goal; onDone: () => void }) {
           {tr('goals.form.initial')}
           <Input
             inputMode="decimal"
-            placeholder="0.00"
+            placeholder={tr('common.amountPlaceholder')}
             autoComplete="off"
             value={initial}
             aria-invalid={Boolean(errors.initial)}

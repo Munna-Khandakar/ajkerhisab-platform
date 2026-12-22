@@ -216,7 +216,7 @@ function AccountForm({
             {tr(owed ? 'accounts.form.openingOwed' : 'accounts.form.opening')}
             <Input
               inputMode="decimal"
-              placeholder="0.00"
+              placeholder={tr('common.amountPlaceholder')}
               aria-invalid={Boolean(errors.opening)}
               aria-describedby="opening-hint"
               {...form.register('opening')}

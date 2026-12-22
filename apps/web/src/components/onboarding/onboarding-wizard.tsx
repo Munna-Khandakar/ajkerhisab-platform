@@ -332,7 +332,7 @@ function Wizard({ initialName, onLocale }: { initialName: string; onLocale: (l: 
                   )}
                   <Input
                     inputMode="decimal"
-                    placeholder="0.00"
+                    placeholder={tr('common.amountPlaceholder')}
                     value={amounts[type] ?? ''}
                     aria-invalid={badAmount === type}
                     onChange={(e) => setAmounts((a) => ({ ...a, [type]: e.target.value }))}

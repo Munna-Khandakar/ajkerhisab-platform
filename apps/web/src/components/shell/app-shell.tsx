@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { cn, Dialog, DialogContent, DialogDescription, DialogTitle } from '@ajkerhisab/ui';
+import { BRAND_NAME, BRAND_SLOGAN } from '@ajkerhisab/i18n';
 import { useT } from '../i18n-provider';
 import { TransactionDialogsProvider } from '../transactions/transaction-dialogs';
 import { CommandSearch } from './command-search';
@@ -74,7 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {children}
           </main>
           <footer className="px-4 pb-6 text-center text-xs text-subtle lg:px-8">
-            AjkerHisab · {tr('brand.builtFor')} · আজকের হিসাব, আগামীর সঞ্চয়।
+            {BRAND_NAME} · {tr('brand.builtFor')} · <span lang="bn">{BRAND_SLOGAN}</span>
           </footer>
         </div>
         <CommandSearch open={searchOpen} onOpenChange={setSearchOpen} />

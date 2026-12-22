@@ -1,3 +1,4 @@
+export * from './brand.js';
 export * from './locales.js';
 export * from './digits.js';
 export * from './format.js';

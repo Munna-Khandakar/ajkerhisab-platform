@@ -276,6 +276,26 @@ waits for the language save before navigating.
 | `pnpm test:integration`               | ✅ 74 (db 17, API 57), on `ajkerhisab_test`                                       |
 | `pnpm test:e2e`                       | ✅ web 21 (+1 desktop-only skip) incl. accounts journey in en and bn; marketing 8 |
 
+## Phase 5: Bangladesh localization and calculators 🚧 (started 2026-12-22)
+
+Already done before this phase, in the marketing increment of 2026-12-21: public savings, loan
+and manual tax calculators on the marketing site, sharing `@ajkerhisab/calculators`, with Finance
+Act 2026 rules read from the official gazette. Who signs off the tax rules (Q-02) is still open.
+
+| ID    | Item                       | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P5-01 | Translation coverage check | ✅ No migration. `pnpm lint` in `apps/web` now fails on literal UI text (`react/jsx-no-literals` plus `no-restricted-syntax` for braced phrases and literal `aria-label`/`placeholder`/`title`/`alt`), with a short allowlist of symbols and same-in-both values; the error, not-found and sign-in brand panel are exempt as deliberately bilingual. Catalogue tests: no empty message; a Bangla message may equal the English one only for 4 listed names and formats; the slogan constant matches the catalogue. Fixes found by the check: all 12 amount placeholders showed fixed digits (Bangla in English for transactions, Latin in Bangla elsewhere), now `common.amountPlaceholder`; the Bangla slogan on English pages is marked `lang="bn"` (footer, sign-in tagline and badge). New `BRAND_NAME`/`BRAND_SLOGAN` constants and a `taglineLang` prop on `Brand`. Tests: 3 unit, 1 browser (switch persists across reload, page `lang`, placeholder digits, slogan language). A native speaker still needs to review the Bangla copy |
+
+### Verification (2026-12-22, after P5-01)
+
+| Check                                 | Result                                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks                                                               |
+| `pnpm test`                           | ✅ 377 unit tests                                                                            |
+| `pnpm test:integration`               | ✅ 236 (db 26, API 210)                                                                      |
+| `pnpm build`                          | ✅ 9/9                                                                                       |
+| `pnpm test:e2e`                       | ✅ web 71 (+1 skip); marketing 107 (+3 skips) on port 3100 (a dev server held 3000), locally |
+
 ## Phase 4: Financial planning ✅ (2026-12-21 – 2026-12-22, review pending)
 
 Decisions: a main category's budget includes its subcategories; budgets for past months are

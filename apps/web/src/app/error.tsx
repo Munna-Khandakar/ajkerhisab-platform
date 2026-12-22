@@ -1,5 +1,6 @@
 'use client';
 
+/* eslint-disable react/jsx-no-literals -- rendered when the session (and so the language) could not load, so it shows both languages. */
 import { Button, Card } from '@ajkerhisab/ui';
 
 /** Last-resort error screen (for example, the API is unreachable while loading the session). */

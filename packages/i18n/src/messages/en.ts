@@ -22,6 +22,8 @@ export const en = {
   'common.continue': 'Continue',
   'common.back': 'Back',
   'common.retry': 'Try again',
+  /** Example in amount fields; digits follow the language (FR-L10N-002). */
+  'common.amountPlaceholder': '0.00',
   'common.loading': 'Loading…',
   'common.loadMore': 'Load more',
   'common.error': 'Something went wrong. Please try again.',

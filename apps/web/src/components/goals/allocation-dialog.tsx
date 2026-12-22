@@ -141,7 +141,7 @@ function AllocationForm({
           <Input
             autoFocus
             inputMode="decimal"
-            placeholder="0.00"
+            placeholder={tr('common.amountPlaceholder')}
             autoComplete="off"
             value={amount}
             aria-invalid={Boolean(errors.amount)}

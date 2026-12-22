@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   banglaMessages,
+  BRAND_SLOGAN,
   englishMessages,
   formatInteger,
   formatMonth,
@@ -77,6 +78,27 @@ describe('messages', () => {
     for (const key of Object.keys(englishMessages) as (keyof typeof englishMessages)[]) {
       expect(names(banglaMessages[key]), key).toEqual(names(englishMessages[key]));
     }
+  });
+  it('never leaves a message empty', () => {
+    for (const messages of [englishMessages, banglaMessages]) {
+      expect(Object.entries(messages).filter(([, v]) => !v.trim())).toEqual([]);
+    }
+  });
+  it('translates every message, apart from names and formats that are the same in Bangla', () => {
+    // A new entry here needs a reason: anything a person reads should be in Bangla.
+    const sameInBothLanguages = [
+      'auth.emailPlaceholder', // an example address
+      'settings.method.google', // a brand name
+      'reports.period.range', // "{from} – {to}"
+      'transactions.detail.version', // "{date} · {amount} · {category}"
+    ];
+    const keys = Object.keys(englishMessages) as (keyof typeof englishMessages)[];
+    expect(keys.filter((k) => banglaMessages[k] === englishMessages[k]).sort()).toEqual(
+      sameInBothLanguages.sort(),
+    );
+  });
+  it('keeps the brand slogan constant in step with the catalogue', () => {
+    expect(BRAND_SLOGAN).toBe(banglaMessages['brand.tagline']);
   });
   it('recognises message keys', () => {
     expect(isMessageKey('nav.dashboard')).toBe(true);

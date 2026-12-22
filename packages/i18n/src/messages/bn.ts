@@ -24,6 +24,7 @@ export const bn: Record<MessageKey, string> = {
   'common.continue': 'এগিয়ে যান',
   'common.back': 'পেছনে',
   'common.retry': 'আবার চেষ্টা করুন',
+  'common.amountPlaceholder': '০.০০',
   'common.loading': 'লোড হচ্ছে…',
   'common.loadMore': 'আরও দেখুন',
   'common.error': 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।',

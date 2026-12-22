@@ -187,7 +187,7 @@ function BudgetForm({
           <Input
             autoFocus
             inputMode="decimal"
-            placeholder="0.00"
+            placeholder={tr('common.amountPlaceholder')}
             autoComplete="off"
             value={limit}
             aria-invalid={Boolean(errors.limit)}

@@ -78,6 +78,19 @@ Subtle glass, restrained gradients and blur, near-black dark mode, consistent sp
 navigation, keyboard access and visible focus everywhere. Every data view gets designed empty,
 loading, error and success states. Light and dark themes are both first-class.
 
+## Language
+
+Every string a person reads in `apps/web` comes from `@ajkerhisab/i18n` through `tr()`, in
+English and Bangla. `pnpm lint` enforces this: literal text in JSX, a braced literal phrase, and
+literal `aria-label`, `placeholder`, `title` or `alt` values are errors. Allowed as they are:
+punctuation and symbols, `BDT · ৳`, `Asia/Dhaka`, and each language's own name. Number examples
+(such as the amount placeholder) come from the catalogue too, so their digits follow the
+language. The brand name and the Bangla slogan are constants (`BRAND_NAME`, `BRAND_SLOGAN`); on
+an English page, mark the slogan `lang="bn"`. Pages that render before the language is known
+(the error and not-found pages) and the sign-in brand panel are deliberately bilingual and say
+so in a file-level exemption. A catalogue test fails when a Bangla message is empty or copies
+the English one, apart from a short list of names and formats.
+
 ## Not yet done
 
 - Self-hosted fonts in `apps/web`. Marketing now serves Manrope and Noto Sans Bengali locally;
