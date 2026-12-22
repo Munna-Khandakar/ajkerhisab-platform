@@ -72,8 +72,8 @@ function CustomizeForm({ layout, onDone }: { layout: DashboardLayout; onDone: ()
     setAnnouncement(
       tr('dashboard.customize.moved', {
         name: tr(WIDGET_LABEL[item!.id]),
-        position: String(to + 1),
-        total: String(items.length),
+        position: to + 1,
+        total: items.length,
       }),
     );
   };

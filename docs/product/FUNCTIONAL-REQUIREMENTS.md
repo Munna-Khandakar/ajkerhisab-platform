@@ -278,13 +278,13 @@ The last three are prototype-only. Production replaces them with a guest demo st
 
 ### 3.16 Localization
 
-| ID          | Requirement | Acceptance criteria                                                                                                                                                                 |
-| ----------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR-L10N-001 | Languages   | All UI strings available in bn and en. Language switch persists. Enforced (P5-01): lint rule against literal UI text in `apps/web`, catalogue tests. Native-speaker review pending. |
-| FR-L10N-002 | Digits      | Input accepts Bangla (০–৯) and Latin digits. Output digits follow the locale.                                                                                                       |
-| FR-L10N-003 | Money       | ৳ formatting, poisha precision, negative shown as −৳                                                                                                                                |
-| FR-L10N-004 | Dates       | Asia/Dhaka calendar dates. Locale-aware display.                                                                                                                                    |
-| FR-L10N-005 | Fiscal year | Income year 1 July–30 June. Assessment year = income year + 1.                                                                                                                      |
+| ID          | Requirement | Acceptance criteria                                                                                                                                                                                                                           |
+| ----------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-L10N-001 | Languages   | All UI strings available in bn and en. Language switch persists. Enforced (P5-01): lint rule against literal UI text in `apps/web`, catalogue tests. Native-speaker review pending.                                                           |
+| FR-L10N-002 | Digits      | Input accepts Bangla (০–৯) and Latin digits. Output digits follow the locale. Verified (P5-02): every page scanned in Bangla with seeded data; amounts also accept ৳/Tk/BDT/taka before or টাকা/Tk/taka after, and a copied displayed amount. |
+| FR-L10N-003 | Money       | ৳ formatting, poisha precision, negative shown as −৳. Implemented (P5-02): `formatMoney` uses U+2212; CSV exports keep `-` for spreadsheets.                                                                                                  |
+| FR-L10N-004 | Dates       | Asia/Dhaka calendar dates. Locale-aware display.                                                                                                                                                                                              |
+| FR-L10N-005 | Fiscal year | Income year 1 July–30 June. Assessment year = income year + 1.                                                                                                                                                                                |
 
 ### 3.17 Marketing site
 

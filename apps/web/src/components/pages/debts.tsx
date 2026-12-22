@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HandCoins, Info, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { Debt, DebtDirection } from '@ajkerhisab/contracts';
-import type { MessageKey } from '@ajkerhisab/i18n';
+import { formatInteger, type MessageKey } from '@ajkerhisab/i18n';
 import {
   Badge,
   Button,
@@ -37,6 +37,7 @@ import { ErrorState, LoadingCards, PageHeader } from '../states';
  */
 export function DebtsPage({ direction }: { direction?: DebtDirection }) {
   const tr = useT();
+  const locale = useLocale();
   const { workspace } = useSession();
   const canWrite = useCanWriteFinance();
   const [includeClosed, setIncludeClosed] = useState(false);
@@ -101,7 +102,7 @@ export function DebtsPage({ direction }: { direction?: DebtDirection }) {
                 : []),
               {
                 label: tr('debt.kpi.overdue'),
-                value: String(summary.overdueCount),
+                value: formatInteger(summary.overdueCount, locale),
                 hint: tr('debt.kpi.overdueHint'),
               },
             ]}

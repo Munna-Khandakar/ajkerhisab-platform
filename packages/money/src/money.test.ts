@@ -101,13 +101,30 @@ describe('parseMoney', () => {
     ['1,00,000', 10000000n],
     ['-20.5', -2050n],
     ['0.01', 1n],
+    ['৫০০ টাকা', 50000n],
+    ['500 tk', 50000n],
+    ['Taka 75', 7500n],
+    ['−৳১,২৫০.০০', -125000n], // as formatMoney displays it
+    ['-Tk 20', -2000n],
+    ['৳ -500', -50000n],
   ])('parses %s', (input, expected) => {
     expect(parseMoney(input).minor).toBe(expected);
   });
-  it.each(['', 'abc', '1.234', '1..2', '12,3', '1e3', 'NaN'])('rejects %s', (input) => {
-    expect(() => parseMoney(input)).toThrow(MoneyParseError);
-    expect(safeParseMoney(input).success).toBe(false);
+  it('parses back exactly what formatMoney displays, in both languages', () => {
+    const values = [0n, 1n, 99n, 100n, 125050n, 10000000n, 123456789012345n];
+    for (const minor of [...values, ...values.map((v) => -v)]) {
+      for (const locale of ['en', 'bn'] as const) {
+        expect(parseMoney(formatMoney(money(minor), { locale })).minor).toBe(minor);
+      }
+    }
   });
+  it.each(['', 'abc', '1.234', '1..2', '12,3', '1e3', 'NaN', '--5', '5-', 'টাকা', '৳', '-'])(
+    'rejects %s',
+    (input) => {
+      expect(() => parseMoney(input)).toThrow(MoneyParseError);
+      expect(safeParseMoney(input).success).toBe(false);
+    },
+  );
 });
 
 describe('serialization and formatting', () => {
@@ -116,7 +133,7 @@ describe('serialization and formatting', () => {
   });
   it('formats in English and Bangla', () => {
     expect(formatMoney(money(123456750))).toBe('৳12,34,567.50');
-    expect(formatMoney(money(-125000), { locale: 'bn' })).toBe('-৳১,২৫০.০০');
+    expect(formatMoney(money(-125000), { locale: 'bn' })).toBe('−৳১,২৫০.০০');
     expect(formatMoney(money(500000), { trimZeroFraction: true })).toBe('৳5,000');
     expect(formatMoney(money(5), { symbol: false })).toBe('0.05');
   });

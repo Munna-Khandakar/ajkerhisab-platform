@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { completeOnboarding, signInWithEmail, uniqueEmail } from './support';
 
-test('the language choice persists, and number examples follow it (FR-L10N-001/002)', async ({
+test('the language choice persists; digits in and out follow it (FR-L10N-001/002/003)', async ({
   page,
 }) => {
   await signInWithEmail(page, uniqueEmail('l10n'));
@@ -14,8 +14,16 @@ test('the language choice persists, and number examples follow it (FR-L10N-001/0
     'placeholder',
     '0.00',
   );
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
+  // Amounts may be typed in Bangla digits, with the currency written after them.
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Amount (BDT)').fill('৫০০ টাকা');
+  await dialog.getByLabel('Description').fill('Tea stall');
+  await dialog.getByRole('combobox', { name: 'Account' }).selectOption({ label: 'Cash' });
+  await dialog.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Groceries' });
+  await dialog.getByRole('button', { name: 'Record transaction' }).click();
+  await expect(dialog).toBeHidden();
+  // An expense is shown with the minus sign (U+2212), not a hyphen (FR-L10N-003).
+  await expect(page.getByRole('button', { name: 'Details: Tea stall' })).toContainText('−৳500.00');
 
   await page.getByRole('banner').getByRole('button', { name: 'Language: বাংলা' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
@@ -23,6 +31,8 @@ test('the language choice persists, and number examples follow it (FR-L10N-001/0
   // Saved to the profile, so it survives a reload.
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'bn');
+  // Output digits follow the language.
+  await expect(page.getByRole('button', { name: 'বিস্তারিত: Tea stall' })).toContainText('−৳৫০০.০০');
   await page.getByRole('button', { name: 'লেনদেন যোগ করুন' }).last().click();
   await expect(page.getByRole('dialog').getByLabel('পরিমাণ (টাকা)')).toHaveAttribute(
     'placeholder',

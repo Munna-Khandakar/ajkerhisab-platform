@@ -91,6 +91,12 @@ an English page, mark the slogan `lang="bn"`. Pages that render before the langu
 so in a file-level exemption. A catalogue test fails when a Bangla message is empty or copies
 the English one, apart from a short list of names and formats.
 
+Numbers: pass numbers to `tr()` as numbers (it localizes their digits; lint rejects
+`String(n)` there) and format counts with `formatInteger`. Amounts use `formatBdt`/`Money`;
+negatives show the minus sign, `−৳1,250.00`, which screen readers say as "minus". Amount
+fields parse with the shared parsers, which take Bangla or Latin digits and parse back any
+amount the app displays.
+
 ## Not yet done
 
 - Self-hosted fonts in `apps/web`. Marketing now serves Manrope and Noto Sans Bengali locally;

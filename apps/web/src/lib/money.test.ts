@@ -22,7 +22,7 @@ describe('money helpers', () => {
 
   it('formats with lakh grouping in either language', () => {
     expect(formatBdt('123456750', 'en')).toBe('৳12,34,567.50');
-    expect(formatBdt('-450000', 'bn')).toBe('-৳৪,৫০০.০০');
+    expect(formatBdt('-450000', 'bn')).toBe('−৳৪,৫০০.০০');
   });
 
   it('round-trips amounts for editable fields', () => {

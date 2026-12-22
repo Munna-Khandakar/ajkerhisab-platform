@@ -74,7 +74,7 @@ export function NotificationsPage() {
               ? tr('notifications.recurringDetailMany', {
                   amount: money(n.amount),
                   date: formatDay(n.date),
-                  count: String(n.dueCount),
+                  count: n.dueCount,
                 })
               : tr('notifications.recurringDetail', {
                   amount: money(n.amount),

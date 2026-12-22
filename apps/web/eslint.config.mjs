@@ -43,6 +43,13 @@ export default defineConfig([
           message: 'User-visible text must come from tr() (FR-L10N-001).',
         },
         {
+          // tr() localizes number variables; a number turned into a string keeps Latin digits.
+          selector:
+            "CallExpression[callee.name='tr'] > ObjectExpression > Property > CallExpression[callee.name='String']",
+          message:
+            'Pass the number itself to tr(), so its digits follow the language (FR-L10N-002).',
+        },
+        {
           // Wrapping a phrase in braces doesn't make it translated.
           selector:
             'JSXElement > JSXExpressionContainer > Literal[value=/[A-Za-z\\u0980-\\u09FF]{2,}/]',

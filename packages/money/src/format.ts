@@ -10,7 +10,10 @@ export interface FormatMoneyOptions {
   trimZeroFraction?: boolean;
 }
 
-/** Format for display, e.g. "৳12,34,567.50" or "-৳১,২৫০.০০". Never parse the result back. */
+/**
+ * Format for display, e.g. "৳12,34,567.50" or "−৳১,২৫০.০০". Negatives use the minus sign (U+2212),
+ * which screen readers say as "minus" (FR-L10N-003). Never parse the result back.
+ */
 export function formatMoney(a: Money, options: FormatMoneyOptions = {}): string {
   const { locale = 'en', symbol = true, trimZeroFraction = false } = options;
   const { symbol: sym } = currencies[a.currency];
@@ -20,5 +23,5 @@ export function formatMoney(a: Money, options: FormatMoneyOptions = {}): string 
     minorUnits === 0 || (trimZeroFraction && minor === 0n)
       ? ''
       : '.' + localizeDigits(minor.toString().padStart(minorUnits, '0'), locale);
-  return `${negative ? '-' : ''}${symbol ? sym : ''}${formatInteger(major, locale)}${fraction}`;
+  return `${negative ? '−' : ''}${symbol ? sym : ''}${formatInteger(major, locale)}${fraction}`;
 }

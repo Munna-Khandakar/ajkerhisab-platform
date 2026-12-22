@@ -23,7 +23,7 @@ test('accounts: onboarding balances, add, details, edit, archive and groups', as
     page.locator('dl > div, dl > *').filter({ hasText: label }).first();
   await expect(kpi('Liquid balance')).toContainText('৳1,250.50');
   await expect(kpi('Liabilities')).toContainText('৳4,500.00');
-  await expect(kpi('Net worth')).toContainText('-৳3,249.50');
+  await expect(kpi('Net worth')).toContainText('−৳3,249.50');
 
   // Add an account with an opening balance; bad amounts are caught before sending.
   await page.getByRole('button', { name: 'Add account' }).first().click();
