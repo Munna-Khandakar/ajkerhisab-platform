@@ -57,3 +57,43 @@ describe('fixed-rate monthly amortization', () => {
     expect(() => calculateLoan(input)).toThrow(RangeError),
   );
 });
+
+describe('extra monthly payments', () => {
+  const base = { principal: money(50_000_000n), annualRateBps: 1200, months: 60 };
+
+  it('changes nothing when the extra is zero', () => {
+    expect(calculateLoan({ ...base, extraPayment: money(0n) })).toEqual(calculateLoan(base));
+  });
+
+  it('ends a zero-interest loan sooner, at the same EMI', () => {
+    // ৳1,200 over 12 months is ৳100 a month; ৳50 extra clears it in 8.
+    const result = calculateLoan({
+      principal: money(120_000n),
+      annualRateBps: 0,
+      months: 12,
+      extraPayment: money(5_000n),
+    });
+    expect(result.monthly.minor).toBe(10_000n);
+    expect(result.schedule).toHaveLength(8);
+    expect(result.schedule.every((p) => p.payment.minor === 15_000n)).toBe(true);
+    expect(result.total.minor).toBe(120_000n);
+  });
+
+  it('saves interest and months, and still repays exactly the principal', () => {
+    const plain = calculateLoan(base);
+    const faster = calculateLoan({ ...base, extraPayment: money(500_000n) });
+    expect(faster.monthly).toEqual(plain.monthly);
+    expect(faster.schedule.length).toBeLessThan(plain.schedule.length);
+    expect(faster.interest.minor).toBeLessThan(plain.interest.minor);
+    expect(faster.schedule.at(-1)!.balance.minor).toBe(0n);
+    const repaid = faster.schedule.reduce((sum, p) => sum + p.principal.minor, 0n);
+    expect(repaid).toBe(base.principal.minor);
+    expect(faster.total.minor).toBe(base.principal.minor + faster.interest.minor);
+    const cap = plain.monthly.minor + 500_000n;
+    expect(faster.schedule.every((p) => p.payment.minor <= cap)).toBe(true);
+  });
+
+  it('rejects a negative extra payment', () => {
+    expect(() => calculateLoan({ ...base, extraPayment: money(-1n) })).toThrow(RangeError);
+  });
+});

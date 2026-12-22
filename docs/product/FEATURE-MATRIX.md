@@ -90,7 +90,7 @@
 | Feature      | Sub-feature                                        | Status                                             |
 | ------------ | -------------------------------------------------- | -------------------------------------------------- |
 | Calculators  | Savings (public and app)                           | Public: Tested (en/bn); app: Tested (en/bn, P5-03) |
-|              | Loan (public and app)                              | Not started                                        |
+|              | Loan (public and app)                              | Public: Tested (en/bn); app: Tested (en/bn, P5-04) |
 |              | Income tax: public manual                          | Not started                                        |
 |              | Income tax: workspace-linked estimate and forecast | Not started                                        |
 |              | Tax rule verification against official source      | Not started                                        |

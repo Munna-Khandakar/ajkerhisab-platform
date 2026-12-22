@@ -1,37 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
-import { completeOnboarding, signInWithEmail, uniqueEmail } from './support';
-
-/** YYYY-MM-DD in Asia/Dhaka, `months` calendar months from today, on `day`. */
-function dhakaDate(months: number, day: number): string {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
-  const [y, m] = today.split('-').map(Number) as [number, number];
-  const d = new Date(Date.UTC(y, m - 1 + months, day));
-  return d.toISOString().slice(0, 10);
-}
-
-const monthName = (date: string) =>
-  new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(`${date.slice(0, 7)}-15T00:00:00Z`),
-  );
-
-async function record(
-  page: Page,
-  kind: 'Expense' | 'Income',
-  amount: string,
-  category: string,
-  date: string,
-) {
-  await page.getByRole('button', { name: 'Add transaction' }).last().click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByText(kind, { exact: true }).click();
-  await dialog.getByLabel('Amount (BDT)').fill(amount);
-  await dialog.getByLabel('Description').fill(`${category} ${date}`);
-  await dialog.getByLabel('Date').fill(date);
-  await dialog.getByRole('combobox', { name: 'Account' }).selectOption({ label: 'Cash' });
-  await dialog.getByRole('combobox', { name: 'Category' }).selectOption({ label: category });
-  await dialog.getByRole('button', { name: 'Record transaction' }).click();
-  await expect(dialog).toBeHidden();
-}
+import { expect, test } from '@playwright/test';
+import {
+  completeOnboarding,
+  dhakaDate,
+  monthName,
+  recordDated as record,
+  signInWithEmail,
+  uniqueEmail,
+} from './support';
 
 test('savings calculator: starts from your money, compares with your saving, creates a goal', async ({
   page,

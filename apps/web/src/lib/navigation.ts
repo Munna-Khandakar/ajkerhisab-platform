@@ -110,7 +110,7 @@ export const navigation: NavGroup[] = [
           b('/tools', 'nav.calculators.all'),
           b('/tools/tax', 'nav.calculators.tax'),
           r('/tools/savings', 'nav.calculators.savings'),
-          b('/tools/loan', 'nav.calculators.loan'),
+          r('/tools/loan', 'nav.calculators.loan'),
         ],
       },
       { ...b('/connect', 'nav.aiConnect'), icon: 'sparkles' },

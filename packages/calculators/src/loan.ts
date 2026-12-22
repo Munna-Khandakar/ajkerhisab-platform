@@ -5,6 +5,11 @@ export interface LoanInput {
   /** Nominal annual percentage in basis points: 950 = 9.50%. */
   annualRateBps: number;
   months: number;
+  /**
+   * Paid on top of the regular EMI every month (an early-repayment what-if). The EMI itself is
+   * unchanged; the loan just ends sooner. Defaults to zero.
+   */
+  extraPayment?: Money;
 }
 export interface LoanPayment {
   month: number;
@@ -15,7 +20,7 @@ export interface LoanPayment {
 }
 
 /** Fixed nominal rate, monthly reducing balance; excludes fees, insurance and day-count accrual. */
-export function calculateLoan({ principal, annualRateBps, months }: LoanInput) {
+export function calculateLoan({ principal, annualRateBps, months, extraPayment }: LoanInput) {
   if (
     principal.currency !== 'BDT' ||
     principal.minor <= 0n ||
@@ -26,6 +31,9 @@ export function calculateLoan({ principal, annualRateBps, months }: LoanInput) {
     throw new RangeError('annualRateBps must be an integer between 0 and 10000');
   if (!Number.isInteger(months) || months < 1 || months > 360)
     throw new RangeError('months must be an integer between 1 and 360');
+  const extra = extraPayment?.minor ?? 0n;
+  if (extraPayment && (extraPayment.currency !== 'BDT' || extra < 0n))
+    throw new RangeError('Expected a non-negative BDT extra payment');
   // r = annualRateBps / 120000. Evaluate P*r*(1+r)^n/((1+r)^n-1)
   // as an exact ratio; round the regular payment UP to the next poisha.
   const rate = BigInt(annualRateBps);
@@ -48,7 +56,8 @@ export function calculateLoan({ principal, annualRateBps, months }: LoanInput) {
     // actual balance; totals come from the schedule, never rounded EMI × term.
     const interest = divRound(balance * rate, denominator, 'half-even');
     const due = balance + interest;
-    const payment = month === months || monthly > due ? due : monthly;
+    const planned = monthly + extra;
+    const payment = month === months || planned > due ? due : planned;
     const repaid = payment - interest;
     balance -= repaid;
     total += payment;

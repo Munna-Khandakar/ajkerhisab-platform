@@ -28,8 +28,10 @@ test('new user: sign in, onboard, explore features, review activity and settings
   await expect(restaurant.getByText('We’ll let you know')).toBeVisible();
 
   // An unbuilt page is honest about it.
-  await page.goto('/tools/loan');
-  await expect(page.getByRole('heading', { name: 'Loan Calculator is being built' })).toBeVisible();
+  await page.goto('/tools/tax');
+  await expect(
+    page.getByRole('heading', { name: 'Income Tax Calculator is being built' }),
+  ).toBeVisible();
 
   // Activity log
   await navigate(page, 'Activity log');

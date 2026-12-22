@@ -90,6 +90,11 @@ export function windowNet(
   return { totalNet: total.toString(), months: window.months };
 }
 
+/** Income minus expenses per month over a window, rounded down (floor) to the poisha. */
+export function monthlyAverage(totalNet: string, months: number): string {
+  return divRound(BigInt(totalNet), BigInt(months), 'floor').toString();
+}
+
 export interface PaceCheck {
   /** Income minus expenses per month over the window, rounded down (floor) to the poisha. */
   average: string;
@@ -110,7 +115,7 @@ export function paceCheck(input: {
   remaining: string;
   thisMonth: string;
 }): PaceCheck {
-  const average = divRound(BigInt(input.totalNet), BigInt(input.windowMonths), 'floor');
+  const average = BigInt(monthlyAverage(input.totalNet, input.windowMonths));
   const monthly = BigInt(input.monthly);
   const remaining = BigInt(input.remaining);
   let reachMonth: string | null = null;

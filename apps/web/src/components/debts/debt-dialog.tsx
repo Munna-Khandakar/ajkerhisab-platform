@@ -25,7 +25,7 @@ import {
   Select,
 } from '@ajkerhisab/ui';
 import { api, ApiRequestError } from '@/lib/client-api';
-import { parseTransactionAmount } from '@/lib/money';
+import { amountInputValue, parseTransactionAmount } from '@/lib/money';
 import { keys, newIdempotencyKey } from '@/lib/queries';
 import { todayDhaka } from '../accounts/shared';
 import { useSession } from '../app-providers';
@@ -50,32 +50,53 @@ export function DebtDialog({
   onOpenChange,
   debt,
   direction,
+  prefill,
+  onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   debt?: Debt;
   /** Preselected type when recording. */
   direction?: DebtDirection;
+  /** Starting values for a new debt (the loan calculator's plan). Nothing is saved until Save. */
+  prefill?: DebtPrefill;
+  onCreated?: (debt: Debt) => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto">
         {open ? (
-          <DebtForm debt={debt} direction={direction} onDone={() => onOpenChange(false)} />
+          <DebtForm
+            debt={debt}
+            direction={direction}
+            prefill={prefill}
+            onDone={(saved) => {
+              onOpenChange(false);
+              if (!debt) onCreated?.(saved);
+            }}
+          />
         ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
+export interface DebtPrefill {
+  /** Minor units. */
+  amount: string;
+  dueDate: string;
+}
+
 function DebtForm({
   debt,
   direction: preset,
+  prefill,
   onDone,
 }: {
   debt?: Debt;
   direction?: DebtDirection;
-  onDone: () => void;
+  prefill?: DebtPrefill;
+  onDone: (saved: Debt) => void;
 }) {
   const tr = useT();
   const { workspace } = useSession();
@@ -90,10 +111,10 @@ function DebtForm({
   const [name, setName] = useState(debt?.name ?? '');
   const [counterparty, setCounterparty] = useState(debt?.counterparty ?? '');
   const [opening, setOpening] = useState<DebtOpening>('moved');
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(prefill ? amountInputValue(prefill.amount) : '');
   const [accountId, setAccountId] = useState('');
   const [startDate, setStartDate] = useState(today);
-  const [dueDate, setDueDate] = useState(debt?.dueDate ?? '');
+  const [dueDate, setDueDate] = useState(debt?.dueDate ?? prefill?.dueDate ?? '');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Errors>({});
 
@@ -118,12 +139,12 @@ function DebtForm({
         headers: { 'Idempotency-Key': last.current.key },
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       // A new debt moves money (balances, net worth); an edit only changes the list.
       await qc.invalidateQueries({
         queryKey: debt ? keys.debts(workspace.id) : keys.finance(workspace.id),
       });
-      onDone();
+      onDone(saved);
     },
     onError: (error) => {
       const known = error instanceof ApiRequestError ? SERVER_ERRORS[error.code ?? ''] : undefined;
