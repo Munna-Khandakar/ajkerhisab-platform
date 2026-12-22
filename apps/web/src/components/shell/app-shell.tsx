@@ -45,6 +45,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={cn(
           'min-h-dvh lg:grid',
           collapsed ? 'lg:grid-cols-[76px_1fr]' : 'lg:grid-cols-[272px_1fr]',
+          'print:block!',
         )}
       >
         <a
@@ -53,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           {tr('common.skipToContent')}
         </a>
-        <aside className="glass sticky top-0 hidden h-dvh rounded-none border-0 border-r border-line lg:block">
+        <aside className="glass sticky top-0 hidden h-dvh rounded-none print:hidden! border-0 border-r border-line lg:block">
           <SidebarContent collapsed={collapsed} onToggleCollapse={toggleCollapse} />
         </aside>
         <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>

@@ -2,15 +2,18 @@
  * CSV for exports and imports (RFC 4180). Writing: CRLF line endings. Every field is quoted and inner quotes
  * are doubled. Text that a spreadsheet would read as a formula (starting with =, +, -, @, tab
  * or carriage return) gets a leading apostrophe, so opening an export can never run one
- * (SECURITY.md: formula injection). Amounts are plain decimals and never start with those.
+ * (SECURITY.md: formula injection). Amounts are plain decimals; a negative one (`-20.00`) is
+ * left as a number.
  */
 
 const FORMULA_START = /^[=+\-@\t\r]/;
+/** A plain decimal such as `-20.00`: a negative number, never a formula, so left as it is. */
+const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
 
 /** One field: quoted, quotes doubled, formula-looking text neutralized. */
 export function csvField(value: string | null | undefined): string {
   let text = value ?? '';
-  if (FORMULA_START.test(text)) text = `'${text}`;
+  if (FORMULA_START.test(text) && !PLAIN_NUMBER.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
 

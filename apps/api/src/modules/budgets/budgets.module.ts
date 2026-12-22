@@ -8,5 +8,6 @@ import { BudgetsService } from './budgets.service.js';
   imports: [WorkspacesModule, FeaturesModule],
   controllers: [BudgetsController],
   providers: [BudgetsService],
+  exports: [BudgetsService],
 })
 export class BudgetsModule {}

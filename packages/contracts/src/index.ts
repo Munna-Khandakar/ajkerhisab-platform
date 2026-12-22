@@ -17,3 +17,4 @@ export * from './goals.js';
 export * from './recurring.js';
 export * from './bills.js';
 export * from './debts.js';
+export * from './reports.js';

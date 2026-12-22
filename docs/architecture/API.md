@@ -261,6 +261,25 @@ The bill row is locked for payments, edits and closing, so concurrent payments c
 amount. Category and payee are checked like a transaction's (404 `*_not_found`, 422 `*_archived`,
 400 `category_kind_mismatch`).
 
+### Personal Finance: reports (Phase 4)
+
+All under `/v1/workspaces/:workspaceId/reports`, `finance.read`, gated by `personal-finance`
+(FR-REP-*). Nothing is stored: every figure is a sum of journal lines, so reports reconcile with
+`/summary` and the journal (`reports.e2e-spec.ts`). A range is `from` and `to` (YYYY-MM, both
+included, at most 24 months; `from` after `to` or a longer range → 400); a range ending after this
+month (Asia/Dhaka) → 400 `future_month`. Each response carries `firstMonth`, the month of the
+earliest entry (null when empty), for period pickers.
+
+| Method | Path                        | Description                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/cashflow?from=&to=`       | `{ months, totals }`, every month of the range: `income`, `expenses` (net of refunds), `net`, and `cashIn` / `cashOut` / `netCash`: per entry, its net change to liquid accounts (transfers between them cancel; loan principal and card payments count; opening balances don't; a reversed entry and its reversal in the same month are left out of the gross). `netCash` equals the summary's `netCashFlow` |
+| GET    | `/spending?from=&to=&kind=` | `kind` `expense` (default) or `income`. `{ total, categories }`: main categories with a non-zero amount, largest first, each with `amount` (subcategories included), `own`, `shareBp` (basis points, half up; null when not meaningful) and `subcategories`. Split lines count in their own categories; refunds and reversals are subtracted                                                                  |
+| GET    | `/networth?from=&to=`       | `{ points, accounts }`: per month, `liquid`, `assets`, `liabilities`, `netWorth` at month end (today for this month); `accounts`: every asset and liability account, debts included, on the last point's date (archived ones only while they hold a balance), in natural sign                                                                                                                                 |
+| GET    | `/budgets?from=&to=`        | Budget performance: `{ months, categories }`. Per month: `budgetCount`, `overCount`, `overallLimit` (or null), `spent` (all expenses net of refunds). Per budgeted category: `budgetedMonths`, summed `limit` and `spent` (subcategories included), `overMonths`. The same figures as `GET /budgets` month by month                                                                                           |
+| GET    | `/savings?from=&to=`        | Savings progress: `{ months, totals, goals }`: net allocations per month and per goal within the range, `savedAtEnd` (allocations on or before the last day), `percentAtEnd` (rounded down). Goals with any allocation by then, or still active. Allocations are virtual: never income, expense or cash flow                                                                                                  |
+| GET    | `/debts?from=&to=`          | Debt summary: `{ totals, debts }` for debts started by the range's end (cancelled ones left out): `outstandingAtEnd`, and within the range `principalInPeriod` and `interestInPeriod` (reversed repayments net out); `status` on the last day. Interest equals what Spending shows for the interest category                                                                                                  |
+| GET    | `/:report/export?from=&to=` | `cashflow`, `spending` (with `kind`), `networth`, `budgets`, `savings` or `debts` as CSV (UTF-8 BOM, CRLF, plain decimals, formula-safe text; `no-store`; `Content-Disposition` names the range). Audited as `reports.exported` with the report name and range, never amounts                                                                                                                                 |
+
 ### Personal Finance: debt and lending (Phase 4)
 
 All under `/v1/workspaces/:workspaceId/debts`, gated by `personal-finance` (FR-DEBT-*). Each debt

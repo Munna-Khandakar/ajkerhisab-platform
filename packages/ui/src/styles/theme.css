@@ -69,6 +69,9 @@
   --color-danger: var(--ah-danger);
   --color-chart-1: var(--ah-chart-1);
   --color-chart-2: var(--ah-chart-2);
+  --color-chart-in: var(--ah-chart-in);
+  --color-chart-out: var(--ah-chart-out);
+  --color-chart-grid: var(--ah-chart-grid);
 
   --radius-sm: var(--ah-radius-sm);
   --radius-md: var(--ah-radius-md);

@@ -104,3 +104,7 @@ the dashboard remains upright and readable.
   Content stays visible without JavaScript, and reduced motion disables these effects.
 - Colors, outlines, charts and shadows derive from shared UI tokens. No new animation
   framework, image runtime, or external browser font service is required.
+- Report charts are hand-drawn SVG (no chart library). Two-series charts use `chart-in`
+  (green) and `chart-out` (orange), checked for colour-blind separation, lightness and
+  contrast on the light and dark card surfaces; single series use `chart-1`. Each chart has a
+  hover tooltip and the same figures in a table, which is the keyboard and screen-reader view.

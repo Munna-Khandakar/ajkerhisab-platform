@@ -38,7 +38,7 @@ export function Topbar({
   const parent = page ? findParent(page.href) : undefined;
 
   return (
-    <header className="glass sticky top-0 z-30 flex min-h-16 items-center gap-3 rounded-none border-0 border-b border-line px-4 lg:px-6">
+    <header className="glass sticky top-0 z-30 flex print:hidden min-h-16 items-center gap-3 rounded-none border-0 border-b border-line px-4 lg:px-6">
       <Button
         variant="ghost"
         size="icon"

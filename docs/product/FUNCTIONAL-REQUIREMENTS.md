@@ -223,14 +223,14 @@ The last three are prototype-only. Production replaces them with a guest demo st
 
 ### 3.12 Reports — `#reports*`
 
-| ID         | Requirement                                        | Acceptance criteria                                                            |
-| ---------- | -------------------------------------------------- | ------------------------------------------------------------------------------ |
-| FR-REP-001 | Income vs expenses, monthly and yearly cash flow   | Excludes transfers, card payments, principal, opening balances and allocations |
-| FR-REP-002 | Spending by category                               | Uses split lines, net of refunds                                               |
-| FR-REP-003 | Account balances and net worth                     | Assets − liabilities, by date                                                  |
-| FR-REP-004 | Budget performance, savings progress, debt summary | —                                                                              |
-| FR-REP-005 | Export                                             | CSV (and print-friendly) per report                                            |
-| FR-REP-006 | Reconciliation                                     | Automated test: report totals = ledger sums for seeded scenarios               |
+| ID         | Requirement                                        | Acceptance criteria                                                                                                                           |
+| ---------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-REP-001 | Income vs expenses, monthly and yearly cash flow   | Excludes transfers, card payments, principal, opening balances and allocations. Implemented (P4-06): plus money in and out of liquid accounts |
+| FR-REP-002 | Spending by category                               | Uses split lines, net of refunds. Implemented: subcategories roll up; income by source too                                                    |
+| FR-REP-003 | Account balances and net worth                     | Assets − liabilities, by date. Implemented: month-end series and balances per account                                                         |
+| FR-REP-004 | Budget performance, savings progress, debt summary | Implemented (P4-06b): one report page for a period, plus Overview panels; CSV for each                                                        |
+| FR-REP-005 | Export                                             | CSV (and print-friendly) per report. Implemented for cash flow, spending and net worth                                                        |
+| FR-REP-006 | Reconciliation                                     | Automated test: report totals = ledger sums for seeded scenarios. Implemented (`reports.e2e-spec.ts`)                                         |
 
 ### 3.13 Calculators — `#tools*`, marketing `#calculators`
 

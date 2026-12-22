@@ -27,9 +27,9 @@ test('new user: sign in, onboard, explore features, review activity and settings
   await restaurant.getByRole('button', { name: 'Notify me' }).click();
   await expect(restaurant.getByText('We’ll let you know')).toBeVisible();
 
-  // An unbuilt Personal Finance page is honest about it.
-  await page.goto('/reports/cashflow');
-  await expect(page.getByRole('heading', { name: 'Cash flow is being built' })).toBeVisible();
+  // An unbuilt page is honest about it.
+  await page.goto('/tools/loan');
+  await expect(page.getByRole('heading', { name: 'Loan Calculator is being built' })).toBeVisible();
 
   // Activity log
   await navigate(page, 'Activity log');

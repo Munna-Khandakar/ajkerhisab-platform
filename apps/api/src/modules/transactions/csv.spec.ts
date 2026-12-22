@@ -24,6 +24,13 @@ describe('csvField', () => {
   it('neutralizes a formula even when it carries quotes', () => {
     expect(csvField('=HYPERLINK("x")')).toBe(`"'=HYPERLINK(""x"")"`);
   });
+
+  it('leaves a negative amount as a number, but not a formula that starts like one', () => {
+    expect(csvField('-20.00')).toBe('"-20.00"');
+    expect(csvField('-170')).toBe('"-170"');
+    expect(csvField('-2+3')).toBe(`"'-2+3"`);
+    expect(csvField('-1.5e3')).toBe(`"'-1.5e3"`);
+  });
 });
 
 describe('csvRow', () => {

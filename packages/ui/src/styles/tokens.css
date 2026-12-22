@@ -54,6 +54,9 @@
   --ah-chart-grid: #dce8dd;
   --ah-chart-1: #258663;
   --ah-chart-2: #a9cda2;
+  /* Two-series charts (income vs expenses): validated for colour-blind separation. */
+  --ah-chart-in: #258663;
+  --ah-chart-out: #f47230;
 
   /* Shape and type */
   --ah-radius-sm: 10px;
@@ -110,4 +113,6 @@
   --ah-chart-grid: #343942;
   --ah-chart-1: #72cba4;
   --ah-chart-2: #758094;
+  --ah-chart-in: #3aa57e;
+  --ah-chart-out: #e76624;
 }

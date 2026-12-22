@@ -7,6 +7,13 @@ import type {
   AccountGroup,
   AccountList,
   BudgetList,
+  BudgetReport,
+  DebtReport,
+  SavingsReport,
+  CashflowReport,
+  CategoryKind,
+  NetworthReport,
+  SpendingReport,
   DebtDirection,
   DebtList,
   DebtMovementList,
@@ -65,6 +72,9 @@ export const keys = {
     ['workspace', id, 'finance', 'bills', view] as const,
   billPayments: (id: string, billId: string) =>
     ['workspace', id, 'finance', 'bills', billId, 'payments'] as const,
+  /** Under `finance`: every report is a sum of journal lines. */
+  report: (id: string, name: string, query: string) =>
+    ['workspace', id, 'finance', 'reports', name, query] as const,
   /** Under `finance`: recording or repaying a debt posts journal entries. */
   debts: (id: string) => ['workspace', id, 'finance', 'debts'] as const,
   debtList: (id: string, direction: DebtDirection | 'all', includeClosed: boolean) =>
@@ -281,6 +291,36 @@ export function useBillPayments(workspaceId: string, billId: string | null) {
     enabled: billId !== null,
   });
 }
+
+function useReport<T>(workspaceId: string, name: string, params: URLSearchParams) {
+  const query = params.toString();
+  return useQuery({
+    queryKey: keys.report(workspaceId, name, query),
+    queryFn: () => api<T>(`/workspaces/${workspaceId}/reports/${name}?${query}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export const useCashflowReport = (workspaceId: string, range: { from: string; to: string }) =>
+  useReport<CashflowReport>(workspaceId, 'cashflow', new URLSearchParams(range));
+
+export const useSpendingReport = (
+  workspaceId: string,
+  range: { from: string; to: string },
+  kind: CategoryKind = 'expense',
+) => useReport<SpendingReport>(workspaceId, 'spending', new URLSearchParams({ ...range, kind }));
+
+export const useNetworthReport = (workspaceId: string, range: { from: string; to: string }) =>
+  useReport<NetworthReport>(workspaceId, 'networth', new URLSearchParams(range));
+
+export const useBudgetReport = (workspaceId: string, range: { from: string; to: string }) =>
+  useReport<BudgetReport>(workspaceId, 'budgets', new URLSearchParams(range));
+
+export const useSavingsReport = (workspaceId: string, range: { from: string; to: string }) =>
+  useReport<SavingsReport>(workspaceId, 'savings', new URLSearchParams(range));
+
+export const useDebtReport = (workspaceId: string, range: { from: string; to: string }) =>
+  useReport<DebtReport>(workspaceId, 'debts', new URLSearchParams(range));
 
 export function useDebts(
   workspaceId: string,

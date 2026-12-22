@@ -92,13 +92,14 @@ export const navigation: NavGroup[] = [
     label: 'nav.insights',
     items: [
       {
-        ...b('/reports', 'nav.reports'),
+        ...r('/reports', 'nav.reports'),
         icon: 'chart',
         children: [
-          b('/reports', 'nav.reports.overview'),
-          b('/reports/cashflow', 'nav.reports.cashflow'),
-          b('/reports/spending', 'nav.reports.spending'),
-          b('/reports/networth', 'nav.reports.networth'),
+          r('/reports', 'nav.reports.overview'),
+          r('/reports/cashflow', 'nav.reports.cashflow'),
+          r('/reports/spending', 'nav.reports.spending'),
+          r('/reports/networth', 'nav.reports.networth'),
+          r('/reports/planning', 'nav.reports.planning'),
         ],
       },
       {

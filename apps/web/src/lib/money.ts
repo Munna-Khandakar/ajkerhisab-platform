@@ -1,6 +1,6 @@
 import { formatMoney, fromMinorString, safeParseMoney } from '@ajkerhisab/money';
 import { statementBalanceSchema, transactionAmountSchema } from '@ajkerhisab/contracts';
-import type { Locale } from '@ajkerhisab/i18n';
+import { localizeDigits, type Locale } from '@ajkerhisab/i18n';
 
 /** Display an API amount (integer minor-unit string) as BDT, e.g. "৳১২,৩৪,৫৬৭.৫০". */
 export function formatBdt(minor: string, locale: Locale): string {
@@ -51,4 +51,32 @@ export function parseStatementBalance(text: string): string | null {
   if (minor === null) return null;
   const signed = negative && minor !== '0' ? `-${minor}` : minor;
   return statementBalanceSchema.safeParse(signed).success ? signed : null;
+}
+
+const COMPACT_UNITS: { size: bigint; en: string; bn: string }[] = [
+  { size: 10_000_000n, en: ' Cr', bn: ' কোটি' },
+  { size: 100_000n, en: ' L', bn: ' লাখ' },
+  { size: 1_000n, en: 'K', bn: ' হাজার' },
+];
+
+/**
+ * A short label for chart axes in Bangladeshi units: "৳1.5 L" (lakh), "৳2 Cr" (crore), "৳12K".
+ * Display only, never an amount to rely on: whole taka (poisha truncated toward zero), then one
+ * decimal rounded half up, in exact integer arithmetic.
+ */
+export function compactBdt(minor: string, locale: Locale): string {
+  const value = BigInt(minor);
+  const sign = value < 0n ? '−' : '';
+  const taka = (value < 0n ? -value : value) / 100n;
+  const unit = COMPACT_UNITS.find((u) => taka >= u.size);
+  let text: string;
+  if (!unit) {
+    text = taka.toString();
+  } else {
+    const tenths = (taka * 20n + unit.size) / (2n * unit.size);
+    const whole = tenths / 10n;
+    const fraction = tenths % 10n;
+    text = `${whole}${fraction === 0n ? '' : `.${fraction}`}${unit[locale]}`;
+  }
+  return `${sign}৳${localizeDigits(text, locale)}`;
 }

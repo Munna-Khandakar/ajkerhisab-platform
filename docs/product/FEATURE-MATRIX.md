@@ -59,7 +59,7 @@
 | Accounts       | Types: cash, bank, bKash, Nagad, Rocket, card, savings, other | Tested                                                              |
 |                | Opening balances (against equity, never income)               | Tested                                                              |
 |                | Groups (defaults, CRUD, assign)                               | Tested                                                              |
-|                | Details, history, balance history                             | Tested (running balance per posting; charts come with reports)      |
+|                | Details, history, balance history                             | Tested (running balance per posting; balance history in Net worth)  |
 |                | Archive                                                       | Tested                                                              |
 |                | Reconcile (statement comparison)                              | Tested (difference on any date, matching checkpoints only)          |
 | Transactions   | Income and expense                                            | Tested (create, list by month, details, edit as correction)         |
@@ -79,11 +79,11 @@
 | Bills          | Bills and subscriptions, partial payments, reminders          | Tested (partial/full, next once, reverse reopens; no notifications) |
 | Recurring      | Templates, anchored recurrence, safe generation               | Tested (record or skip when due, month-end anchor, no duplicates)   |
 | Debt & lending | Borrowed and lent, repayments, interest, settlement           | Tested (moved or existing, interest separate, reverse, cancel)      |
-| Reports        | Income vs expenses, cash flow                                 | Not started                                                         |
-|                | Spending by category                                          | Not started                                                         |
-|                | Balances and net worth                                        | Not started                                                         |
-|                | Budget, savings and debt summaries                            | Not started                                                         |
-|                | Export                                                        | Not started                                                         |
+| Reports        | Income vs expenses, cash flow                                 | Tested (monthly; last 12 months, calendar or fiscal year)           |
+|                | Spending by category                                          | Tested (subcategories roll up; income by source too)                |
+|                | Balances and net worth                                        | Tested (month-end series; debts and archived accounts included)     |
+|                | Budget, savings and debt summaries                            | Tested (per period; matches Budgets, goals and debts pages)         |
+|                | Export                                                        | Tested (CSV per report, audited; print layout)                      |
 
 ## Calculators and localization
 

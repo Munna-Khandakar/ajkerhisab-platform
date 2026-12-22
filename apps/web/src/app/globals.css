@@ -3,3 +3,18 @@
 
 /* Scan shared component source for class names. */
 @source '../../../../packages/ui/src';
+
+/* Print-friendly reports (FR-REP-005): no app chrome, flat cards, black on white. */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .glass {
+    background: #fff !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    border-color: #ccc !important;
+  }
+}
