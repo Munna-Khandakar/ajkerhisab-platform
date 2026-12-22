@@ -1,4 +1,5 @@
 import {
+  Bell,
   ArrowLeftRight,
   Calculator,
   CalendarDays,
@@ -33,5 +34,6 @@ export const navIcons: Record<NavIcon, LucideIcon> = {
   layers: Layers,
   puzzle: Puzzle,
   history: History,
+  bell: Bell,
   settings: Settings,
 };

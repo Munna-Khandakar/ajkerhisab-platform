@@ -40,9 +40,9 @@
 |                      | Invitations, multiple members                                                 | Not started (not in V1)                                                           |
 | Feature availability | Catalog, server enforcement, Explore Features, Notify me                      | Tested                                                                            |
 | App shell            | Nested navigation, breadcrumbs, ⌘K search, theme, language, responsive drawer | Tested                                                                            |
-|                      | Notifications                                                                 | Not started (P4-08)                                                               |
+|                      | Notifications                                                                 | Tested (in-app: bills, scheduled transactions, debts, budgets; read per member)   |
 | Themes               | Light green glass, charcoal dark, follows device                              | Tested                                                                            |
-| Activity / audit log | Append-only, redacted, workspace activity page                                | Tested                                                                            |
+| Activity / audit log | Append-only, redacted, workspace activity page                                | Tested (filters: area, who, dates)                                                |
 | Settings             | Profile, preferences, sessions, sign-in methods, data                         | Tested                                                                            |
 | Security baseline    | CSRF (Origin), CORS, headers, rate limits, request ids                        | Tested (CSP pending, Phase 7)                                                     |
 
@@ -76,7 +76,7 @@
 |                | Tags                                                          | Tested (5 defaults, colour, archive and restore)                           |
 | Budgets        | Monthly and category budgets, progress, history               | Tested (overall + category, subcategories included, copy)                  |
 | Savings goals  | Goals, allocations, estimates, lifecycle                      | Tested (virtual, append-only history, pace, linked warning)                |
-| Bills          | Bills and subscriptions, partial payments, reminders          | Tested (partial/full, next once, reverse reopens; no notifications)        |
+| Bills          | Bills and subscriptions, partial payments, reminders          | Tested (partial/full, next once, reverse reopens; in-app reminders)        |
 | Recurring      | Templates, anchored recurrence, safe generation               | Tested (record or skip when due, month-end anchor, no duplicates)          |
 | Debt & lending | Borrowed and lent, repayments, interest, settlement           | Tested (moved or existing, interest separate, reverse, cancel)             |
 | Reports        | Income vs expenses, cash flow                                 | Tested (monthly; last 12 months, calendar or fiscal year)                  |

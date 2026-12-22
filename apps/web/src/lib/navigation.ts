@@ -40,6 +40,7 @@ export type NavIcon =
   | 'layers'
   | 'puzzle'
   | 'history'
+  | 'bell'
   | 'settings';
 
 const b = (href: string, label: MessageKey): NavLeaf => ({ href, label, status: 'building' });
@@ -130,6 +131,7 @@ export const navigation: NavGroup[] = [
         ],
       },
       { href: '/features', label: 'nav.exploreFeatures', icon: 'puzzle', status: 'ready' },
+      { href: '/notifications', label: 'nav.notifications', icon: 'bell', status: 'ready' },
       { href: '/activity', label: 'nav.activity', icon: 'history', status: 'ready' },
       { href: '/settings', label: 'nav.settings', icon: 'settings', status: 'ready' },
     ],

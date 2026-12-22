@@ -52,6 +52,11 @@ export class WorkspacesController {
     @CurrentUser() user: AuthUser,
     @Query({ schema: auditQuerySchema }) query: AuditQuery,
   ) {
-    return this.audit.listForWorkspace(ws.id, user.id, query.cursor, query.limit);
+    return this.audit.listForWorkspace(ws.id, user.id, query.cursor, query.limit, {
+      area: query.area,
+      actor: query.actor,
+      from: query.from,
+      to: query.to,
+    });
   }
 }

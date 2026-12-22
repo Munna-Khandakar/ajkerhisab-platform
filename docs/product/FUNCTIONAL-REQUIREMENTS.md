@@ -268,13 +268,13 @@ The last three are prototype-only. Production replaces them with a guest demo st
 
 ### 3.15 Settings and activity — `#settings`, `#activity`
 
-| ID           | Requirement   | Acceptance criteria                                                          |
-| ------------ | ------------- | ---------------------------------------------------------------------------- |
-| FR-SET-001   | Profile       | Name, email (read-only from identity), language, theme                       |
-| FR-SET-002   | Preferences   | Language (bn/en), theme (light/dark/system), number format                   |
-| FR-SET-003   | Data          | Export, import, delete account                                               |
-| FR-ACT-001   | Activity log  | Workspace audit events, filterable, paginated, without sensitive values      |
-| FR-NOTIF-001 | Notifications | In-app list (bills due, pending AI drafts). External channels to be decided. |
+| ID           | Requirement   | Acceptance criteria                                                                                                                                                                                                                                        |
+| ------------ | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR-SET-001   | Profile       | Name, email (read-only from identity), language, theme                                                                                                                                                                                                     |
+| FR-SET-002   | Preferences   | Language (bn/en), theme (light/dark/system), number format                                                                                                                                                                                                 |
+| FR-SET-003   | Data          | Export, import, delete account                                                                                                                                                                                                                             |
+| FR-ACT-001   | Activity log  | Workspace audit events, filterable, paginated, without sensitive values. Implemented: filters by area, who and dates (P4-08).                                                                                                                              |
+| FR-NOTIF-001 | Notifications | In-app list (bills due, pending AI drafts). External channels to be decided. Implemented (P4-08): bills overdue or due within 3 days, scheduled transactions due, overdue debts, overspent budgets; read marks per member. AI drafts join with AI Connect. |
 
 ### 3.16 Localization
 

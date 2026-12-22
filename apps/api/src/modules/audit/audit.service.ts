@@ -1,15 +1,24 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { AuditEvent, AuditEventPage } from '@ajkerhisab/contracts';
+import {
+  activityAreaPrefixes,
+  type ActivityArea,
+  type AuditEvent,
+  type AuditEventPage,
+} from '@ajkerhisab/contracts';
 import {
   and,
   auditEvents,
   desc,
   eq,
+  gte,
   isNull,
   lt,
+  ne,
   or,
+  sql,
   type DatabaseHandle,
   type Database,
+  type SQL,
 } from '@ajkerhisab/db';
 import { redactRecord } from '../../common/redact.js';
 import { DATABASE } from '../database/database.module.js';
@@ -26,6 +35,41 @@ export interface AuditInput {
 }
 
 /** Cursor = "<ISO time>|<uuid>"; stable ordering by (occurred_at, id) descending. */
+export interface ActivityFilter {
+  area?: ActivityArea;
+  actor?: 'you' | 'others';
+  /** Inclusive YYYY-MM-DD days, Asia/Dhaka (UTC+6, no daylight saving). */
+  from?: string;
+  to?: string;
+}
+
+/** Filters for the activity log (FR-ACT-001), as SQL conditions. */
+function activityConditions(filter: ActivityFilter, viewerUserId: string): SQL[] {
+  const conditions: SQL[] = [];
+  if (filter.area) {
+    // Prefixes are fixed in code; `_` is escaped so it matches only itself.
+    const prefixes = activityAreaPrefixes[filter.area].map(
+      (p) => sql`${auditEvents.action} like ${p.replaceAll('_', '\\_') + '%'}`,
+    );
+    conditions.push(or(...prefixes)!);
+  }
+  if (filter.actor === 'you') conditions.push(eq(auditEvents.actorUserId, viewerUserId));
+  if (filter.actor === 'others') {
+    conditions.push(
+      or(isNull(auditEvents.actorUserId), ne(auditEvents.actorUserId, viewerUserId))!,
+    );
+  }
+  if (filter.from) {
+    conditions.push(gte(auditEvents.occurredAt, new Date(`${filter.from}T00:00:00+06:00`)));
+  }
+  if (filter.to) {
+    const next = new Date(`${filter.to}T00:00:00+06:00`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    conditions.push(lt(auditEvents.occurredAt, next));
+  }
+  return conditions;
+}
+
 function decodeCursor(cursor: string | undefined): { at: Date; id: string } | null {
   if (!cursor) return null;
   const [at, id] = cursor.split('|');
@@ -77,11 +121,15 @@ export class AuditService {
     viewerUserId: string,
     cursor: string | undefined,
     limit: number,
+    filter: ActivityFilter = {},
   ): Promise<AuditEventPage> {
     const after = decodeCursor(cursor);
-    const scope = or(
-      eq(auditEvents.workspaceId, workspaceId),
-      and(isNull(auditEvents.workspaceId), eq(auditEvents.actorUserId, viewerUserId)),
+    const scope = and(
+      or(
+        eq(auditEvents.workspaceId, workspaceId),
+        and(isNull(auditEvents.workspaceId), eq(auditEvents.actorUserId, viewerUserId)),
+      ),
+      ...activityConditions(filter, viewerUserId),
     );
     const page = after
       ? and(

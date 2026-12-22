@@ -1,12 +1,15 @@
 'use client';
 
-import { Menu, Moon, Plus, Search, Sun } from 'lucide-react';
+import { Bell, Menu, Moon, Plus, Search, Sun } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
-import { Button } from '@ajkerhisab/ui';
+import { Button, buttonVariants, cn } from '@ajkerhisab/ui';
 import { findParent, findSection } from '@/lib/navigation';
+import { useNotifications } from '@/lib/queries';
 import { useCanWriteFinance } from '../accounts/shared';
 import { useSession } from '../app-providers';
+import { formatInteger } from '@ajkerhisab/i18n';
 import { useLocale, useT } from '../i18n-provider';
 import { useTransactionDialogs } from '../transactions/transaction-dialogs';
 import { useUpdateProfile } from '../use-preferences';
@@ -30,7 +33,9 @@ export function Topbar({
   const canWrite = useCanWriteFinance();
   const locale = useLocale();
   const pathname = usePathname();
-  const { me } = useSession();
+  const { me, workspace } = useSession();
+  const notifications = useNotifications(workspace.id);
+  const unread = notifications.data?.unreadCount ?? 0;
   const update = useUpdateProfile();
   const theme = useSyncExternalStore(subscribeTheme, getTheme, () => 'light' as const);
 
@@ -97,6 +102,25 @@ export function Topbar({
         >
           {locale === 'bn' ? 'EN' : 'বাংলা'}
         </Button>
+        <Link
+          href="/notifications"
+          className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'relative')}
+          aria-label={
+            unread > 0
+              ? tr('notifications.bellUnread', { count: formatInteger(unread, locale) })
+              : tr('notifications.bell')
+          }
+        >
+          <Bell />
+          {unread > 0 ? (
+            <span
+              aria-hidden
+              className="absolute -top-0.5 -right-0.5 grid min-w-4.5 place-items-center rounded-full bg-danger px-1 text-[10px] leading-4.5 font-bold text-white"
+            >
+              {unread > 9 ? '9+' : formatInteger(unread, locale)}
+            </span>
+          ) : null}
+        </Link>
         <Button
           variant="ghost"
           size="icon"

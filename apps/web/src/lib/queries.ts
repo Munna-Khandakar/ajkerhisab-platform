@@ -3,6 +3,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type {
   Account,
+  NotificationList,
   DashboardLayout,
   InsightList,
   PayeeReport,
@@ -95,6 +96,8 @@ export const keys = {
   dashboardLayout: (id: string) => ['workspace', id, 'dashboard-layout'] as const,
   /** Under `finance`: insights follow every financial write. */
   insights: (id: string) => ['workspace', id, 'finance', 'insights'] as const,
+  /** Under `finance`: reminders follow every financial write. */
+  notifications: (id: string) => ['workspace', id, 'finance', 'notifications'] as const,
   sessions: ['me', 'sessions'] as const,
   methods: ['me', 'sign-in-methods'] as const,
 };
@@ -331,6 +334,15 @@ export const useDebtReport = (workspaceId: string, range: { from: string; to: st
 
 export const usePayeeReport = (workspaceId: string, range: { from: string; to: string }) =>
   useReport<PayeeReport>(workspaceId, 'payees', new URLSearchParams(range));
+
+/** Live reminders with this member's read marks (FR-NOTIF-001); refreshed every few minutes. */
+export function useNotifications(workspaceId: string) {
+  return useQuery({
+    queryKey: keys.notifications(workspaceId),
+    queryFn: () => api<NotificationList>(`/workspaces/${workspaceId}/notifications`),
+    refetchInterval: 5 * 60_000,
+  });
+}
 
 export function useDashboardLayout(workspaceId: string) {
   return useQuery({

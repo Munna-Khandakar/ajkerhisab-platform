@@ -1,6 +1,6 @@
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import type { MeResponse, WorkspaceSummary } from '@ajkerhisab/contracts';
 import { ApiRequestError } from '@/lib/client-api';
@@ -21,8 +21,20 @@ export function useSession(): SessionValue {
   return value;
 }
 
+/** Matches every workspace's notification list: ['workspace', id, 'finance', 'notifications']. */
+const isNotificationsKey = (key: readonly unknown[]) =>
+  key[0] === 'workspace' && key[2] === 'finance' && key[3] === 'notifications';
+
 function makeQueryClient() {
-  return new QueryClient({
+  const client: QueryClient = new QueryClient({
+    // Reminders come from bills, schedules, debts, budgets and the ledger, so any successful
+    // change can add or settle one. Refresh the bell after every write instead of in each dialog.
+    mutationCache: new MutationCache({
+      // Not awaited: a save shouldn't wait for the bell to refetch.
+      onSuccess: () => {
+        void client.invalidateQueries({ predicate: (query) => isNotificationsKey(query.queryKey) });
+      },
+    }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,
@@ -33,6 +45,7 @@ function makeQueryClient() {
       },
     },
   });
+  return client;
 }
 
 /** Client context for signed-in pages. One QueryClient per browser tab, never shared across users. */

@@ -1,9 +1,10 @@
 'use client';
 
 import { useInfiniteQuery } from '@tanstack/react-query';
-import type { AuditEventPage } from '@ajkerhisab/contracts';
+import { useState } from 'react';
+import { activityAreas, type ActivityArea, type AuditEventPage } from '@ajkerhisab/contracts';
 import { formatDate, isMessageKey } from '@ajkerhisab/i18n';
-import { Button, Card } from '@ajkerhisab/ui';
+import { Button, Card, Input, Label, Select } from '@ajkerhisab/ui';
 import { api } from '@/lib/client-api';
 import { keys } from '@/lib/queries';
 import { useSession } from '../app-providers';
@@ -14,13 +15,23 @@ export function ActivityLog() {
   const tr = useT();
   const locale = useLocale();
   const { workspace } = useSession();
+  const [area, setArea] = useState<ActivityArea | ''>('');
+  const [actor, setActor] = useState<'' | 'you' | 'others'>('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const badRange = Boolean(from && to && from > to);
+  const filter = { area, actor, from, to };
+  const filtered = Boolean(area || actor || from || to);
   const query = useInfiniteQuery({
-    queryKey: keys.activity(workspace.id),
+    queryKey: [...keys.activity(workspace.id), filter],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) =>
-      api<AuditEventPage>(
-        `/workspaces/${workspace.id}/activity?limit=30${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
-      ),
+    enabled: !badRange,
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: '30' });
+      for (const [k, v] of Object.entries(filter)) if (v) params.set(k, v);
+      if (pageParam) params.set('cursor', pageParam);
+      return api<AuditEventPage>(`/workspaces/${workspace.id}/activity?${params}`);
+    },
     getNextPageParam: (last) => last.nextCursor,
   });
   const events = query.data?.pages.flatMap((p) => p.events) ?? [];
@@ -37,13 +48,72 @@ export function ActivityLog() {
   return (
     <>
       <PageHeader title={tr('activity.title')} subtitle={tr('activity.subtitle')} />
-      {query.isPending ? (
+      <div
+        className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,12rem))_auto] lg:items-end"
+        role="group"
+        aria-label={tr('activity.filters')}
+      >
+        <Label>
+          {tr('activity.area')}
+          <Select value={area} onChange={(e) => setArea(e.target.value as ActivityArea | '')}>
+            <option value="">{tr('activity.areaAll')}</option>
+            {activityAreas.map((a) => (
+              <option key={a} value={a}>
+                {tr(`activity.area.${a}`)}
+              </option>
+            ))}
+          </Select>
+        </Label>
+        <Label>
+          {tr('activity.actor')}
+          <Select value={actor} onChange={(e) => setActor(e.target.value as '' | 'you' | 'others')}>
+            <option value="">{tr('activity.actorAll')}</option>
+            <option value="you">{tr('activity.actorYou')}</option>
+            <option value="others">{tr('activity.actorOthers')}</option>
+          </Select>
+        </Label>
+        <Label>
+          {tr('activity.from')}
+          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Label>
+        <Label>
+          {tr('activity.to')}
+          <Input
+            type="date"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            aria-invalid={badRange || undefined}
+            aria-describedby={badRange ? 'activity-range-error' : undefined}
+          />
+        </Label>
+        {filtered ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setArea('');
+              setActor('');
+              setFrom('');
+              setTo('');
+            }}
+          >
+            {tr('activity.clear')}
+          </Button>
+        ) : null}
+        {badRange ? (
+          <p id="activity-range-error" className="text-sm text-danger sm:col-span-2 lg:col-span-5">
+            {tr('activity.badRange')}
+          </p>
+        ) : null}
+      </div>
+      {badRange ? null : query.isPending ? (
         <LoadingCards count={1} />
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : events.length === 0 ? (
         <Card>
-          <p className="text-muted-foreground">{tr('activity.empty')}</p>
+          <p className="text-muted-foreground">
+            {filtered ? tr('activity.emptyFiltered') : tr('activity.empty')}
+          </p>
         </Card>
       ) : (
         <Card className="p-0">

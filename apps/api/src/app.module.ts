@@ -22,6 +22,7 @@ import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { OrganizeModule } from './modules/organize/organize.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { SummaryModule } from './modules/summary/summary.module.js';
 import { TransactionsModule } from './modules/transactions/transactions.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -57,6 +58,7 @@ import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
     SummaryModule,
     ReportsModule,
     DashboardModule,
+    NotificationsModule,
     BudgetsModule,
     GoalsModule,
     RecurringModule,
