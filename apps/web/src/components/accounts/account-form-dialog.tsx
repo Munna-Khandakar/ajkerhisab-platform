@@ -43,6 +43,8 @@ interface FormValues {
  * Add or edit an account. Create sends an Idempotency-Key: retrying the same submission (for
  * example after a dropped connection) can never create the account twice.
  */
+const DEPOSIT_HINT_TYPES: readonly AccountType[] = ['bank', 'savings', 'other_asset'];
+
 export function AccountFormDialog({
   open,
   onOpenChange,
@@ -98,6 +100,8 @@ function AccountForm({
     },
   });
   const type = useWatch({ control: form.control, name: 'type' });
+  // Locked deposits (DPS, FDR, sanchayapatra) belong in Other asset: net worth, not liquid balance.
+  const showDepositHint = !editing && DEPOSIT_HINT_TYPES.includes(type);
   const errors = form.formState.errors;
 
   const save = useMutation({
@@ -186,7 +190,11 @@ function AccountForm({
 
       <Label>
         {tr('accounts.form.type')}
-        <Select disabled={editing} {...form.register('type')}>
+        <Select
+          disabled={editing}
+          aria-describedby={showDepositHint ? 'account-deposit-hint' : undefined}
+          {...form.register('type')}
+        >
           {accountTypes.map((t) => (
             <option key={t} value={t}>
               {tr(`accounts.type.${t}`)}
@@ -194,6 +202,11 @@ function AccountForm({
           ))}
         </Select>
       </Label>
+      {showDepositHint ? (
+        <p id="account-deposit-hint" className="-mt-2 text-xs text-muted-foreground">
+          {tr('accounts.form.depositHint')}
+        </p>
+      ) : null}
 
       {editing ? (
         <p className="text-xs text-muted-foreground">{tr('accounts.form.typeLocked')}</p>

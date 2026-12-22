@@ -204,7 +204,13 @@ export function CashflowReportPage() {
 
 /* ------------------------------------------------------------------ Spending */
 
-function SpendingBars({ groups, limit }: { groups: readonly SpendingGroup[]; limit?: number }) {
+export function SpendingBars({
+  groups,
+  limit,
+}: {
+  groups: readonly SpendingGroup[];
+  limit?: number;
+}) {
   const tr = useT();
   const locale = useLocale();
   const shown = limit ? groups.slice(0, limit) : groups;

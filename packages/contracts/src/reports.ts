@@ -270,3 +270,22 @@ export const debtReportSchema = z.object({
   debts: z.array(debtReportItemSchema),
 });
 export type DebtReport = z.infer<typeof debtReportSchema>;
+
+/** Spending by payee (dashboard widget): refunds and reversals count for the original's payee. */
+export const payeeReportItemSchema = z.object({
+  /** Null: spending without a payee. */
+  payeeId: uuidSchema.nullable(),
+  name: z.string().nullable(),
+  archived: z.boolean(),
+  amount: moneyMinorSchema,
+});
+export type PayeeReportItem = z.infer<typeof payeeReportItemSchema>;
+
+export const payeeReportSchema = z.object({
+  ...reportBase,
+  /** Equals the spending report's total for the same range. */
+  total: moneyMinorSchema,
+  /** Largest first; payees whose net spending is zero are left out. */
+  payees: z.array(payeeReportItemSchema),
+});
+export type PayeeReport = z.infer<typeof payeeReportSchema>;

@@ -66,6 +66,11 @@ export const workspaceMembers = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     role: workspaceRole().notNull(),
+    /**
+     * This member's dashboard widgets for this workspace (FR-DASH-003): `[{ id, visible }]` in
+     * order. Null: the default layout. Validated by the API, never trusted as stored.
+     */
+    dashboardLayout: jsonb(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

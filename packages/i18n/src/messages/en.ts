@@ -144,7 +144,7 @@ export const en = {
   'dashboard.checklist.dismiss': 'Hide checklist',
   'dashboard.checklist.profile': 'Create your private workspace',
   'dashboard.checklist.goals': 'Choose your goals',
-  'dashboard.checklist.features': 'Explore what’s available and coming soon',
+  'dashboard.checklist.features': 'Explore Features and ask to hear when one is ready',
   'dashboard.checklist.account': 'Add your first account (cash, bank, bKash…)',
   'dashboard.checklist.transaction': 'Record your first transaction',
   'dashboard.checklist.budget': 'Set a monthly budget',
@@ -160,7 +160,66 @@ export const en = {
   'dashboard.kpi.expensesHint': 'Recorded spending, net of refunds',
   'dashboard.kpi.netCashFlow': 'Net cash flow',
   'dashboard.kpi.netCashFlowHint': 'Money in minus money out of your liquid balance',
-  'dashboard.goals': 'Your goals',
+  'dashboard.more': 'Details',
+  'dashboard.widget.insights': 'Insights',
+  'dashboard.widget.trend': 'Income & expenses',
+  'dashboard.widget.spending': 'Spending breakdown',
+  'dashboard.widget.pace': 'Spending pace',
+  'dashboard.widget.recent': 'Recent transactions',
+  'dashboard.widget.payees': 'Top payees',
+  'dashboard.insights.subtitle':
+    'This month, from fixed rules over your records. Never a guess by AI.',
+  'dashboard.insights.empty': 'Nothing needs your attention this month.',
+  'dashboard.insights.all': 'Show all {count}',
+  'dashboard.insights.fewer': 'Show fewer',
+  'dashboard.insights.tone.warning': 'Needs attention',
+  'dashboard.insights.tone.info': 'Note',
+  'dashboard.insights.tone.good': 'Good news',
+  'dashboard.insight.budgetPace':
+    'At this pace you’ll spend {projected} by the end of the month, over your {limit} budget.',
+  'dashboard.insight.overallOver': 'You’ve spent {spent} this month, over your {limit} budget.',
+  'dashboard.insight.categoryOver': '{name} is over budget: {spent} of {limit}.',
+  'dashboard.insight.categoryNear': '{name} has used {percent}% of its budget.',
+  'dashboard.insight.billsOverdue': 'Overdue bills: {count}, {amount} still to pay.',
+  'dashboard.insight.billsDue': 'Bills due in the next 3 days: {count}, {amount} in all.',
+  'dashboard.insight.debtsOverdueOwe':
+    'Debts past their due date: {count}, {amount} you still owe.',
+  'dashboard.insight.debtsOverdueOwed':
+    'Money owed to you past its due date: {count}, {amount} in all.',
+  'dashboard.insight.spendingUp':
+    'Spending in the first {day} days is {percent}% higher than the same days last month ({current} against {previous}).',
+  'dashboard.insight.spendingDown':
+    'Spending in the first {day} days is {percent}% lower than the same days last month ({current} against {previous}).',
+  'dashboard.insight.goalBehind':
+    '{name} needs {needed} a month to reach its target on time; lately you’ve set aside {pace} a month.',
+  'dashboard.insight.goalBehindNone':
+    '{name} needs {needed} a month to reach its target on time; nothing was set aside in the last 3 months.',
+  'dashboard.insight.goalOverdue': '{name} passed its target date with {remaining} still to save.',
+  'dashboard.spending.empty': 'No spending recorded this month.',
+  'dashboard.pace.subtitle': 'Overall budget used against the month gone',
+  'dashboard.pace.empty': 'Set an overall monthly budget to compare spending with the month.',
+  'dashboard.pace.used': 'Budget used',
+  'dashboard.pace.elapsed': 'Month gone',
+  'dashboard.pace.ahead':
+    'Spending is ahead of the month so far. This is a simple comparison, not a prediction.',
+  'dashboard.pace.onTrack':
+    'Spending is at or below the month so far. This is a simple comparison, not a prediction.',
+  'dashboard.recent.subtitle': 'Latest recorded',
+  'dashboard.recent.empty': 'No transactions yet.',
+  'dashboard.payees.more': 'Payees',
+  'dashboard.payees.empty': 'Add payees to your spending to see where it goes.',
+  'dashboard.customize.open': 'Customise',
+  'dashboard.customize.title': 'Customise dashboard',
+  'dashboard.customize.subtitle':
+    'Choose what to show and in which order. Only your own dashboard changes.',
+  'dashboard.customize.up': 'Move up: {name}',
+  'dashboard.customize.down': 'Move down: {name}',
+  'dashboard.customize.moved': '{name} moved to position {position} of {total}',
+  'dashboard.customize.reset': 'Reset to default',
+  'dashboard.customize.save': 'Save dashboard',
+  'dashboard.customize.failed': 'Couldn’t save your dashboard. Try again.',
+  'dashboard.customize.noneTitle': 'All widgets are hidden',
+  'dashboard.customize.noneBody': 'Choose the information you want on your dashboard.',
   'dashboard.budgets.title': 'Monthly budgets',
   'dashboard.budgets.subtitle': 'Plan vs actual',
   'dashboard.budgets.empty': 'No budgets for this month yet.',
@@ -181,8 +240,8 @@ export const en = {
   'dashboard.debts.subtitle': 'Outstanding principal',
   'dashboard.debts.borrowed': 'You owe',
   'dashboard.debts.lent': 'Owed to you',
+  'dashboard.debts.empty': 'No open debts or money lent.',
   'dashboard.debts.more': 'Details',
-  'dashboard.workspace': 'Workspace',
 
   'building.title': '{page} is being built',
   'building.body':
@@ -328,6 +387,8 @@ export const en = {
   'accounts.form.create': 'Create account',
   'accounts.form.invalidAmount': 'Enter a valid amount, e.g. 1,250.50',
   'accounts.form.futureDate': 'The date can’t be in the future.',
+  'accounts.form.depositHint':
+    'Liquid balance counts cash, bank, wallet and savings accounts. Record locked deposits such as DPS, FDR or sanchayapatra as “Other asset”: they count in net worth, not in liquid balance.',
   'accounts.form.typeLocked':
     'Type, currency and opening balance can’t change after an account is created.',
   'accounts.detail.history': 'History',

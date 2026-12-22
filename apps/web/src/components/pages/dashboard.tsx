@@ -1,10 +1,10 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Circle, Hourglass, X } from 'lucide-react';
+import { CheckCircle2, Circle, SlidersHorizontal, X } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
-import type { FinancialSummary, WorkspaceDetail } from '@ajkerhisab/contracts';
+import { useState, type ReactNode } from 'react';
+import type { DashboardWidgetId, FinancialSummary, WorkspaceDetail } from '@ajkerhisab/contracts';
 import { Badge, Button, Card, CardDescription, CardTitle, cn, Skeleton } from '@ajkerhisab/ui';
 import { api } from '@/lib/client-api';
 import {
@@ -12,7 +12,9 @@ import {
   useAccounts,
   useBills,
   useBudgets,
+  useDashboardLayout,
   useDebts,
+  useFeatures,
   useGoals,
   useRecurring,
   useSummary,
@@ -28,6 +30,16 @@ import { useT } from '../i18n-provider';
 import { KpiGrid } from '../kpis';
 import { MonthNav } from '../month-nav';
 import { ErrorState, LoadingCards, PageHeader } from '../states';
+import { CustomizeDialog } from '../dashboard/customize-dialog';
+import {
+  InsightsWidget,
+  PaceWidget,
+  PayeesWidget,
+  RecentWidget,
+  SpendingWidget,
+  TrendWidget,
+  WidgetCard,
+} from '../dashboard/widgets';
 
 export function Dashboard() {
   const tr = useT();
@@ -41,6 +53,7 @@ export function Dashboard() {
   const summary = useSummary(workspace.id, month);
   const currentBudgets = useBudgets(workspace.id, thisMonth);
   const goals = useGoals(workspace.id);
+  const features = useFeatures(workspace.id);
   const qc = useQueryClient();
   const dismiss = useMutation({
     mutationFn: () =>
@@ -55,7 +68,11 @@ export function Dashboard() {
   const checklist = [
     { key: 'dashboard.checklist.profile', done: true },
     { key: 'dashboard.checklist.goals', done: (detail.data?.settings.objectives.length ?? 0) > 0 },
-    { key: 'dashboard.checklist.features', done: false, href: '/features' },
+    {
+      key: 'dashboard.checklist.features',
+      done: (features.data ?? []).some((f) => f.interested),
+      href: '/features',
+    },
     {
       key: 'dashboard.checklist.account',
       done: (accounts.data?.accounts.length ?? 0) > 0,
@@ -99,12 +116,44 @@ export function Dashboard() {
     </div>
   ) : null;
 
+  const layout = useDashboardLayout(workspace.id);
+  const [customizing, setCustomizing] = useState(false);
+  const widget: Record<DashboardWidgetId, ReactNode> = {
+    insights: <InsightsWidget />,
+    trend: <TrendWidget month={month} />,
+    spending: <SpendingWidget month={month} />,
+    budgets: <BudgetsPanel month={month} />,
+    pace: <PaceWidget month={month} />,
+    accounts: <AccountsPanel accounts={accounts} />,
+    recent: <RecentWidget />,
+    bills: <BillsPanel />,
+    goals: <GoalsPanel />,
+    debts: <DebtsPanel />,
+    recurring: <RecurringPanel />,
+    payees: <PayeesWidget month={month} />,
+  };
+  const shown = layout.data?.widgets.filter((w) => w.visible) ?? [];
+
   return (
     <>
       <PageHeader
         title={tr('dashboard.greeting', { name: firstName })}
         subtitle={tr('dashboard.subtitle')}
-        actions={monthControls}
+        actions={
+          hasAccounts ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {monthControls}
+              <Button
+                variant="secondary"
+                disabled={!layout.data}
+                onClick={() => setCustomizing(true)}
+              >
+                <SlidersHorizontal />
+                {tr('dashboard.customize.open')}
+              </Button>
+            </div>
+          ) : null
+        }
       />
       {hasAccounts ? (
         summary.isPending ? (
@@ -126,9 +175,12 @@ export function Dashboard() {
       ) : detail.isError ? (
         <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           {!detail.data.settings.checklistDismissed && (
-            <Card className="grid content-start gap-4" aria-labelledby="checklist-title">
+            <Card
+              className="grid content-start gap-4 lg:col-span-2"
+              aria-labelledby="checklist-title"
+            >
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <CardTitle id="checklist-title">{tr('dashboard.checklist.title')}</CardTitle>
@@ -158,13 +210,11 @@ export function Dashboard() {
                   style={{ width: `${(done / checklist.length) * 100}%` }}
                 />
               </div>
-              <ul className="grid gap-2">
+              <ul className="grid gap-2 sm:grid-cols-2">
                 {checklist.map((item) => (
                   <li key={item.key} className="flex items-center gap-3 text-sm">
                     {item.done ? (
                       <CheckCircle2 aria-hidden className="size-5 text-success" />
-                    ) : 'pending' in item ? (
-                      <Hourglass aria-hidden className="size-5 text-subtle" />
                     ) : (
                       <Circle aria-hidden className="size-5 text-subtle" />
                     )}
@@ -180,50 +230,63 @@ export function Dashboard() {
                         {tr(item.key)}
                       </span>
                     )}
-                    {'pending' in item ? <Badge className="ml-auto">{tr('nav.soon')}</Badge> : null}
                     <span className="sr-only">{item.done ? '✓' : ''}</span>
                   </li>
                 ))}
               </ul>
             </Card>
           )}
-          <div className="grid content-start gap-4">
-            <AccountsPanel accounts={accounts} />
-            {hasAccounts ? <BudgetsPanel month={month} /> : null}
-            {hasAccounts ? <GoalsPanel /> : null}
-            {hasAccounts ? <BillsPanel /> : null}
-            {hasAccounts ? <DebtsPanel /> : null}
-            {hasAccounts ? <RecurringPanel /> : null}
-            <Card className="grid gap-2">
-              <CardTitle>{tr('dashboard.goals')}</CardTitle>
-              <div className="flex flex-wrap gap-1.5">
-                {detail.data.settings.objectives.map((o) => (
-                  <Badge key={o} tone="success">
-                    {tr(`onboarding.goal.${o}`)}
-                  </Badge>
-                ))}
-              </div>
-            </Card>
-            <Card className="grid gap-1">
-              <CardTitle>{tr('dashboard.workspace')}</CardTitle>
-              <p className="font-semibold">{detail.data.name}</p>
-              <CardDescription>{tr('nav.workspaceMeta')}</CardDescription>
-            </Card>
-          </div>
           {accounts.isSuccess && !hasAccounts ? (
+            <>
+              <Card className="grid justify-items-start gap-3 lg:col-span-2">
+                <CardTitle>{tr('dashboard.empty.title')}</CardTitle>
+                <CardDescription className="max-w-2xl">
+                  {tr('dashboard.empty.body')}
+                </CardDescription>
+                <Link
+                  href="/accounts"
+                  className="text-sm font-semibold underline-offset-4 hover:underline"
+                >
+                  {tr('dashboard.checklist.account')}
+                </Link>
+              </Card>
+              <AccountsPanel accounts={accounts} />
+            </>
+          ) : !hasAccounts ? null : layout.isError ? (
+            <div className="lg:col-span-2">
+              <ErrorState error={layout.error} onRetry={() => void layout.refetch()} />
+            </div>
+          ) : !layout.data ? (
+            <div className="lg:col-span-2">
+              <LoadingCards count={2} />
+            </div>
+          ) : shown.length === 0 ? (
             <Card className="grid justify-items-start gap-3 lg:col-span-2">
-              <CardTitle>{tr('dashboard.empty.title')}</CardTitle>
-              <CardDescription className="max-w-2xl">{tr('dashboard.empty.body')}</CardDescription>
-              <Link
-                href="/accounts"
-                className="text-sm font-semibold underline-offset-4 hover:underline"
-              >
-                {tr('dashboard.checklist.account')}
-              </Link>
+              <CardTitle>{tr('dashboard.customize.noneTitle')}</CardTitle>
+              <CardDescription>{tr('dashboard.customize.noneBody')}</CardDescription>
+              <Button variant="secondary" onClick={() => setCustomizing(true)}>
+                <SlidersHorizontal />
+                {tr('dashboard.customize.open')}
+              </Button>
             </Card>
-          ) : null}
+          ) : (
+            shown.map((w) => (
+              <div
+                key={w.id}
+                className={cn(
+                  'grid min-w-0',
+                  (w.id === 'insights' || w.id === 'trend') && 'lg:col-span-2',
+                )}
+              >
+                {widget[w.id]}
+              </div>
+            ))
+          )}
         </div>
       )}
+      {layout.data ? (
+        <CustomizeDialog open={customizing} onOpenChange={setCustomizing} layout={layout.data} />
+      ) : null}
     </>
   );
 }
@@ -370,39 +433,36 @@ function DebtsPanel() {
   const { workspace } = useSession();
   const debts = useDebts(workspace.id);
   const summary = debts.data?.summary;
-  if (debts.isError) {
-    return <ErrorState error={debts.error} onRetry={() => void debts.refetch()} />;
-  }
-  if (!summary || summary.borrowedCount + summary.lentCount === 0) return null;
   return (
-    <Card className="grid gap-3" aria-labelledby="dash-debts">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <CardTitle id="dash-debts">{tr('dashboard.debts.title')}</CardTitle>
-          <CardDescription>{tr('dashboard.debts.subtitle')}</CardDescription>
-        </div>
-        <Link
-          href="/debt"
-          className="shrink-0 text-sm font-semibold underline-offset-4 hover:underline"
-        >
-          {tr('dashboard.debts.more')}
-        </Link>
-      </div>
-      <dl className="grid grid-cols-2 gap-3 text-sm">
-        <div className="grid gap-0.5">
-          <dt className="text-xs text-muted-foreground">{tr('dashboard.debts.borrowed')}</dt>
-          <dd className="font-semibold">
-            <Money minor={summary.borrowed} />
-          </dd>
-        </div>
-        <div className="grid gap-0.5">
-          <dt className="text-xs text-muted-foreground">{tr('dashboard.debts.lent')}</dt>
-          <dd className="font-semibold">
-            <Money minor={summary.lent} />
-          </dd>
-        </div>
-      </dl>
-    </Card>
+    <WidgetCard
+      id="debts"
+      title={tr('dashboard.debts.title')}
+      subtitle={tr('dashboard.debts.subtitle')}
+      more={{ href: '/debt', label: tr('dashboard.debts.more') }}
+    >
+      {debts.isError ? (
+        <ErrorState error={debts.error} onRetry={() => void debts.refetch()} />
+      ) : !summary ? (
+        <Skeleton className="h-12" />
+      ) : summary.borrowedCount + summary.lentCount === 0 ? (
+        <p className="text-sm text-muted-foreground">{tr('dashboard.debts.empty')}</p>
+      ) : (
+        <dl className="grid grid-cols-2 gap-3 text-sm">
+          <div className="grid gap-0.5">
+            <dt className="text-xs text-muted-foreground">{tr('dashboard.debts.borrowed')}</dt>
+            <dd className="font-semibold">
+              <Money minor={summary.borrowed} />
+            </dd>
+          </div>
+          <div className="grid gap-0.5">
+            <dt className="text-xs text-muted-foreground">{tr('dashboard.debts.lent')}</dt>
+            <dd className="font-semibold">
+              <Money minor={summary.lent} />
+            </dd>
+          </div>
+        </dl>
+      )}
+    </WidgetCard>
   );
 }
 

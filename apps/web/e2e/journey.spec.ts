@@ -11,7 +11,7 @@ test('new user: sign in, onboard, explore features, review activity and settings
   // Dashboard
   await expect(page.getByRole('heading', { name: 'Welcome, Rahim' })).toBeVisible();
   await expect(page.getByText('Getting started')).toBeVisible();
-  await expect(page.getByText('Control my spending')).toBeVisible();
+  await expect(page.getByText('Choose your goals')).toHaveClass(/line-through/);
 
   // Explore Features: AI Connect can be turned on; Coming Soon features take interest.
   await navigate(page, 'Explore Features');

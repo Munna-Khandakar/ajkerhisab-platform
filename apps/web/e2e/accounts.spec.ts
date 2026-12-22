@@ -29,7 +29,12 @@ test('accounts: onboarding balances, add, details, edit, archive and groups', as
   await page.getByRole('button', { name: 'Add account' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Account name').fill('City Bank');
+  // Cash needs no hint; bank, savings and other assets say where locked deposits go.
+  await expect(dialog.getByText(/DPS, FDR or sanchayapatra/)).toHaveCount(0);
   await dialog.getByRole('combobox', { name: 'Account type' }).selectOption('bank');
+  await expect(dialog.getByRole('combobox', { name: 'Account type' })).toHaveAccessibleDescription(
+    /Record locked deposits such as DPS, FDR or sanchayapatra as “Other asset”/,
+  );
   await dialog.getByLabel('Opening balance (BDT)').fill('12.345');
   await dialog.getByRole('button', { name: 'Create account' }).click();
   await expect(dialog.getByText('Enter a valid amount')).toBeVisible();

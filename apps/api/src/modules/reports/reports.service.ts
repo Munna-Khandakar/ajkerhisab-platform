@@ -8,6 +8,7 @@ import {
   type CategoryKind,
   type NetworthAccount,
   type NetworthReport,
+  type PayeeReport,
   type ReportName,
   type ReportRange,
   type SavingsReport,
@@ -55,6 +56,60 @@ export class ReportsService {
   async debts(workspaceId: string, range: ReportRange): Promise<DebtReport> {
     const report = await this.planning.debtReport(workspaceId, range, this.bounds(range));
     return { ...report, firstMonth: await this.firstMonth(workspaceId) };
+  }
+
+  /**
+   * Spending by payee: the spending report's lines, each credited to its entry's payee. A refund
+   * counts for its original's payee unless it names its own, and a reversal for the payee of what
+   * it reverses, so the payees (with "no payee") add up to the spending total.
+   */
+  async payees(workspaceId: string, range: ReportRange): Promise<PayeeReport> {
+    const { start, next } = this.bounds(range);
+    const rows = await this.database.db.execute<{
+      payee_id: string | null;
+      name: string | null;
+      archived: boolean | null;
+      amount: string;
+    }>(sql`
+      with spent as (
+        select case when e.kind = 'reversal' then coalesce(r.payee_id, ro.payee_id)
+                    else coalesce(e.payee_id, o.payee_id) end as payee_id,
+               l.amount
+          from journal_lines l
+          join journal_entries e on e.workspace_id = l.workspace_id and e.id = l.entry_id
+          join categories c on c.workspace_id = l.workspace_id and c.ledger_account_id = l.ledger_account_id
+          left join journal_entries o on o.workspace_id = e.workspace_id and o.id = e.refund_of_entry_id
+          left join journal_entries r on r.workspace_id = e.workspace_id and r.id = e.reverses_entry_id
+          left join journal_entries ro on ro.workspace_id = r.workspace_id and ro.id = r.refund_of_entry_id
+         where l.workspace_id = ${workspaceId}
+           and c.kind = 'expense'
+           and e.entry_date >= ${start}::date and e.entry_date < ${next}::date
+      )
+      select s.payee_id, p.name, p.archived_at is not null as archived, sum(s.amount)::text as amount
+        from spent s
+        left join payees p on p.workspace_id = ${workspaceId} and p.id = s.payee_id
+       group by s.payee_id, p.name, p.archived_at`);
+    let total = 0n;
+    const payees = rows.rows
+      .map((r) => ({ ...r, value: BigInt(r.amount) }))
+      .filter((r) => {
+        total += r.value;
+        return r.value !== 0n;
+      })
+      .sort((a, b) => (a.value === b.value ? 0 : a.value > b.value ? -1 : 1))
+      .map((r) => ({
+        payeeId: r.payee_id,
+        name: r.name,
+        archived: r.archived ?? false,
+        amount: r.amount,
+      }));
+    return {
+      from: range.from,
+      to: range.to,
+      firstMonth: await this.firstMonth(workspaceId),
+      total: total.toString(),
+      payees,
+    };
   }
 
   async cashflow(workspaceId: string, range: ReportRange): Promise<CashflowReport> {

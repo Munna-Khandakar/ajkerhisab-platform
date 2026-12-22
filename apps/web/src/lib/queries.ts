@@ -3,6 +3,9 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type {
   Account,
+  DashboardLayout,
+  InsightList,
+  PayeeReport,
   AccountEntryPage,
   AccountGroup,
   AccountList,
@@ -88,6 +91,10 @@ export const keys = {
     ['workspace', id, 'finance', 'transactions', ...(filter ? [filter] : [])] as const,
   transaction: (id: string, transactionId: string) =>
     ['workspace', id, 'finance', 'transaction', transactionId] as const,
+  /** The signed-in member's own widget layout: a preference, not ledger data. */
+  dashboardLayout: (id: string) => ['workspace', id, 'dashboard-layout'] as const,
+  /** Under `finance`: insights follow every financial write. */
+  insights: (id: string) => ['workspace', id, 'finance', 'insights'] as const,
   sessions: ['me', 'sessions'] as const,
   methods: ['me', 'sign-in-methods'] as const,
 };
@@ -321,6 +328,24 @@ export const useSavingsReport = (workspaceId: string, range: { from: string; to:
 
 export const useDebtReport = (workspaceId: string, range: { from: string; to: string }) =>
   useReport<DebtReport>(workspaceId, 'debts', new URLSearchParams(range));
+
+export const usePayeeReport = (workspaceId: string, range: { from: string; to: string }) =>
+  useReport<PayeeReport>(workspaceId, 'payees', new URLSearchParams(range));
+
+export function useDashboardLayout(workspaceId: string) {
+  return useQuery({
+    queryKey: keys.dashboardLayout(workspaceId),
+    queryFn: () => api<DashboardLayout>(`/workspaces/${workspaceId}/dashboard/layout`),
+  });
+}
+
+/** Insights for the current month (Asia/Dhaka), whatever month the dashboard shows. */
+export function useInsights(workspaceId: string) {
+  return useQuery({
+    queryKey: keys.insights(workspaceId),
+    queryFn: () => api<InsightList>(`/workspaces/${workspaceId}/dashboard/insights`),
+  });
+}
 
 export function useDebts(
   workspaceId: string,

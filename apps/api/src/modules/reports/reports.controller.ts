@@ -49,6 +49,16 @@ export class ReportsController {
     return this.reports.spending(ws.id, { from: query.from, to: query.to }, query.kind);
   }
 
+  /** Spending by payee (dashboard widget); no CSV export. */
+  @Get('payees')
+  @RequirePermission('finance.read')
+  payees(
+    @CurrentWorkspace() ws: WorkspaceContext,
+    @Query({ schema: reportRangeSchema }) query: ReportRange,
+  ) {
+    return this.reports.payees(ws.id, query);
+  }
+
   @Get('networth')
   @RequirePermission('finance.read')
   networth(
