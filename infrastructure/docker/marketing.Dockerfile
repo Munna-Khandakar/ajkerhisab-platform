@@ -17,7 +17,7 @@ COPY --from=prune /repo/out/json/ .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile
 COPY --from=prune /repo/out/full/ .
 # PUBLIC_* values are embedded in the static files. Never pass secrets.
-ARG PUBLIC_SITE_URL=https://www.ajkerhisab.com
+ARG PUBLIC_SITE_URL=https://ajkerhisab.com
 ARG PUBLIC_APP_URL=https://app.ajkerhisab.com
 # "true" for staging: every page noindex and robots.txt disallows everything.
 ARG PUBLIC_NOINDEX=false

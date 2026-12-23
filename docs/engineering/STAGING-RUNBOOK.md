@@ -177,7 +177,7 @@ http://0.0.0.0:4000`. Then:
 3. Watch Paths: the **Marketing** list from DEPLOYMENT.md.
 4. Environment tab → the **Build Time Arguments** box, not the environment variables box (no
    runtime environment needed). Values typed in the wrong box are ignored and the site is built
-   with the production defaults (canonical `www`, links to `app.ajkerhisab.com`):
+   with the production defaults (canonical `ajkerhisab.com`, links to `app.ajkerhisab.com`):
 
    ```dotenv
    PUBLIC_SITE_URL=https://staging.ajkerhisab.com
