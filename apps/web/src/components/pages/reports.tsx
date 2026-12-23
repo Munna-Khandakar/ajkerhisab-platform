@@ -641,6 +641,7 @@ export function ReportsOverviewPage() {
                 <LoadingCards count={1} />
               ) : (
                 <BarChart
+                  withTable
                   title={tr('reports.overview.trend')}
                   months={trend.data.months.map((m) => m.month)}
                   series={[

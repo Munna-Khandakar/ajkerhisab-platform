@@ -23,7 +23,11 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <Card className="grid min-w-0 content-start gap-4 break-inside-avoid" aria-labelledby={id}>
+    <Card
+      role="region"
+      className="grid min-w-0 content-start gap-4 break-inside-avoid"
+      aria-labelledby={id}
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="grid gap-1">
           <CardTitle id={id}>{title}</CardTitle>

@@ -757,6 +757,8 @@ export const en = {
   'goals.allocation.note': 'Note (optional)',
   'goals.allocation.save': 'Save',
   'goals.allocation.tooMuch': 'You can’t withdraw more than this goal has saved.',
+  'goals.allocation.tooMuchOnDate':
+    'You can’t withdraw more than this goal had saved on that date, counting later withdrawals.',
   'goals.allocation.futureDate': 'The date can’t be in the future.',
   'goals.allocation.notActive':
     'This goal can’t take savings right now. Reopen or restore it first.',
@@ -1037,6 +1039,8 @@ export const en = {
     'When a repeating bill is paid in full or closed, the next one is created. Dates on the 29th–31st use the last day of shorter months.',
   'bills.form.required': 'Choose one.',
   'bills.form.belowPaid': 'The amount can’t be less than what is already paid.',
+  'bills.form.nextExists':
+    'The next bill was already created. Change the date or frequency on that bill instead.',
   'bills.form.save': 'Save bill',
   'bills.payTitle': 'Record bill payment',
   'bills.paySubtitle': '{name} · {outstanding} outstanding',

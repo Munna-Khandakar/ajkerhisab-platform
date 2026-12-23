@@ -251,6 +251,12 @@ describe('payments', () => {
     ).body as BillPaymentList;
     expect(payments.payments.map((p) => p.status)).toEqual(['reversed']);
 
+    // Its schedule can't change while the next bill (made on the old schedule) exists.
+    const billPath = `${base(s.user)}/bills/${bill.id}`;
+    const moved = await as(s.user).patch(billPath, { frequency: 'weekly' }).expect(422);
+    expect(moved.body.code).toBe('next_bill_exists');
+    await as(s.user).patch(billPath, { name: 'Internet (fibre)' }).expect(200);
+
     // Paying again settles it, and the existing next bill stays the only one.
     const again = (await pay(s, bill.id, { amount: '120000' }).expect(201)).body as PayBillResult;
     expect(again.nextBill).toBeNull();
@@ -468,8 +474,10 @@ describe('authorization and isolation', () => {
         )
         .expect(404);
     }
+    await asB.post(`${base(a.user)}/bills`, internet(a)).expect(404);
     await asB.post(`${base(b.user)}/bills`, internet(b, { categoryId: a.expense.id })).expect(404);
     const own = await createBill(b);
+    await asB.patch(`${base(b.user)}/bills/${own.id}`, { categoryId: a.expense.id }).expect(404);
     await asB
       .post(
         `${base(b.user)}/bills/${own.id}/pay`,

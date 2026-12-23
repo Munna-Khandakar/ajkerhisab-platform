@@ -103,7 +103,7 @@ export function BillsPage() {
             ]}
           />
 
-          <Card className="grid min-w-0 gap-3" aria-labelledby="bills-list">
+          <Card role="region" className="grid min-w-0 gap-3" aria-labelledby="bills-list">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <CardTitle id="bills-list">{tr('bills.title')}</CardTitle>
               <div className="flex gap-1" role="group" aria-label={tr('bills.view.label')}>

@@ -24,7 +24,7 @@ export interface InsightInput {
   /** Open debts. */
   debts: readonly Debt[];
   goals: readonly Goal[];
-  /** Expenses net of refunds from the 1st to today, and over the same days last month. */
+  /** Expenses net of refunds over equal windows: this month from the 1st (see currentWindow) and the same days last month. */
   spending: { current: bigint; previous: bigint };
 }
 
@@ -44,6 +44,17 @@ export function previousWindow(today: string): { start: string; end: string } {
   const last = monthRange(addDays(start, -1).slice(0, 7));
   const day = Math.min(monthProgress(today).day, Number(last.end.slice(8)));
   return { start: last.start, end: `${last.start.slice(0, 8)}${String(day).padStart(2, '0')}` };
+}
+
+/**
+ * This month's comparison window, the same number of days as {@link previousWindow}: on the
+ * 29th–31st after a shorter month it stops at that month's length (e.g. 1–28 March against
+ * February), so the two windows always cover equal days.
+ */
+export function currentWindow(today: string): { start: string; end: string } {
+  const { start } = monthRange(today.slice(0, 7));
+  const days = Number(previousWindow(today).end.slice(8));
+  return { start, end: `${start.slice(0, 8)}${String(days).padStart(2, '0')}` };
 }
 
 /** Deterministic rules over ledger figures (FR-DASH-006); warnings first, then info, then good. */
@@ -146,7 +157,8 @@ export function buildInsights(input: InsightInput): Insight[] {
         percent,
         current: current.toString(),
         previous: previous.toString(),
-        day,
+        // The days compared (both windows), shorter than today's day after a short month.
+        day: Number(previousWindow(input.today).end.slice(8)),
       });
     }
   }

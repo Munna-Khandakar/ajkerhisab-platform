@@ -102,6 +102,7 @@ test('debts: the dashboard shows what you owe', async ({ page }) => {
   await signInWithEmail(page, uniqueEmail('debts-dash'));
   await completeOnboarding(page, 'Rahim Uddin', {
     opening: { 'Opening balance · Cash': '10,000' },
+    objectives: ['Manage loans & lending'],
   });
   await page.goto('/debt');
   await page.getByRole('button', { name: 'Record debt' }).first().click();

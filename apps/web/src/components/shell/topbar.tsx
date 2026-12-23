@@ -115,7 +115,7 @@ export function Topbar({
           {unread > 0 ? (
             <span
               aria-hidden
-              className="absolute -top-0.5 -right-0.5 grid min-w-4.5 place-items-center rounded-full bg-danger px-1 text-[10px] leading-4.5 font-bold text-white"
+              className="absolute -top-0.5 -right-0.5 grid min-w-4.5 place-items-center rounded-full bg-danger px-1 text-[10px] leading-4.5 font-bold text-danger-foreground"
             >
               {unread > 9 ? '9+' : formatInteger(unread, locale)}
             </span>

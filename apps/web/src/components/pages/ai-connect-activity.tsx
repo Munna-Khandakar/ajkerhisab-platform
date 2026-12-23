@@ -64,7 +64,7 @@ export function AiConnectActivity() {
       <PageHeader title={tr('connect.title')} subtitle={tr('connect.subtitle')} />
       <ConnectTabs />
       <div className="grid gap-6">
-        <Card className="flex items-start gap-3" aria-labelledby="connect-limits">
+        <Card role="region" className="flex items-start gap-3" aria-labelledby="connect-limits">
           <span className="grid size-10 shrink-0 place-items-center rounded-md bg-accent text-success">
             <Gauge aria-hidden className="size-5" />
           </span>

@@ -1,6 +1,6 @@
 'use client';
 
-import type { Budget, Category } from '@ajkerhisab/contracts';
+import { INSIGHT_BUDGET_NEAR_PERCENT, type Budget, type Category } from '@ajkerhisab/contracts';
 import { cn } from '@ajkerhisab/ui';
 import { formatBdt } from '@/lib/money';
 import { useCategories } from '@/lib/queries';
@@ -49,7 +49,11 @@ export function BudgetProgress({ budget, label }: { budget: Budget; label: strin
         <div
           className={cn(
             'h-full rounded-full',
-            budget.over ? 'bg-danger' : budget.percentUsed >= 90 ? 'bg-warning' : 'bg-emerald',
+            budget.over
+              ? 'bg-danger'
+              : budget.percentUsed >= INSIGHT_BUDGET_NEAR_PERCENT
+                ? 'bg-warning'
+                : 'bg-emerald',
           )}
           style={{ width: `${shown}%` }}
         />

@@ -4,6 +4,7 @@ import {
   eq,
   notificationReads,
   or,
+  sessions,
   sql,
   users,
   workspaceMembers,
@@ -214,7 +215,62 @@ describe('data export (FR-AUTH-006)', () => {
   it('needs a session', async () => {
     await h.http.get('/v1/me/export/csv').expect(401);
   });
+
+  it('includes financial data only for workspaces the user owns', async () => {
+    const owner = await onboardedUser(h);
+    await addAccount(owner, 'Owner Secret Bank');
+    const member = await onboardedUser(h);
+    await addMember(owner.workspaceId, member.cookie, 'viewer');
+
+    const res = await h.http.get('/v1/me/export').set('Cookie', member.cookie).expect(200);
+    const byId = new Map(
+      (res.body.workspaces as { id: string; role: string; ledger: unknown }[]).map((w) => [
+        w.id,
+        w,
+      ]),
+    );
+    expect(byId.get(member.workspaceId)).toMatchObject({ role: 'owner' });
+    expect(byId.get(member.workspaceId)!.ledger).not.toBeNull();
+    expect(byId.get(owner.workspaceId)).toMatchObject({
+      role: 'viewer',
+      ledger: null,
+      planning: null,
+    });
+    expect(JSON.stringify(res.body)).not.toContain('Owner Secret Bank');
+
+    const zip = unzipSync(
+      (
+        await h.http
+          .get('/v1/me/export/csv')
+          .set('Cookie', member.cookie)
+          .buffer(true)
+          .parse((r, cb) => {
+            const chunks: Buffer[] = [];
+            r.on('data', (c: Buffer) => chunks.push(c));
+            r.on('end', () => cb(null, Buffer.concat(chunks)));
+          })
+          .expect(200)
+      ).body as Uint8Array,
+    );
+    expect(new TextDecoder().decode(zip['accounts.csv'])).not.toContain('Owner Secret Bank');
+  });
 });
+
+/** Add a second member to a workspace (there is no invite flow yet). */
+const addMember = async (workspaceId: string, cookie: string, role: 'owner' | 'viewer') =>
+  h.database.db
+    .insert(workspaceMembers)
+    .values({ workspaceId, userId: await userIdOf(cookie), role });
+
+/** Create an account with an opening balance (a journal entry) in a workspace. */
+const addAccount = (u: { cookie: string; workspaceId: string }, name: string) =>
+  h.http
+    .post(`/v1/workspaces/${u.workspaceId}/accounts`)
+    .set('Cookie', u.cookie)
+    .set('Origin', ORIGIN)
+    .set('Idempotency-Key', crypto.randomUUID())
+    .send({ name, type: 'bank', openingBalance: '150000' })
+    .expect(201);
 
 describe('account deletion', () => {
   it('requires the account email and then erases the user and their personal workspace', async () => {
@@ -259,5 +315,55 @@ describe('account deletion', () => {
       .from(auditEvents)
       .where(or(eq(auditEvents.actorUserId, userId), eq(auditEvents.targetId, userId)));
     expect(linked).toEqual([]);
+  });
+
+  it('keeps a workspace shared with another owner, with its history', async () => {
+    const creator = await onboardedUser(h);
+    await addAccount(creator, 'Family Bank');
+    const coOwner = await onboardedUser(h);
+    await addMember(creator.workspaceId, coOwner.cookie, 'owner');
+    const entriesBefore = await h.database.db.execute<{ n: string }>(
+      sql`select count(*)::text as n from journal_entries where workspace_id = ${creator.workspaceId}::uuid`,
+    );
+
+    await h.http
+      .delete('/v1/me')
+      .set('Cookie', creator.cookie)
+      .set('Origin', ORIGIN)
+      .send({ confirmEmail: creator.email })
+      .expect(204);
+
+    const [kept] = await h.database.db
+      .select()
+      .from(workspaces)
+      .where(eq(workspaces.id, creator.workspaceId));
+    expect(kept).toMatchObject({ id: creator.workspaceId, createdByUserId: null });
+    const entriesAfter = await h.database.db.execute<{ n: string }>(
+      sql`select count(*)::text as n from journal_entries where workspace_id = ${creator.workspaceId}::uuid`,
+    );
+    expect(entriesAfter.rows[0]!.n).toBe(entriesBefore.rows[0]!.n);
+    const accounts = await h.http
+      .get(`/v1/workspaces/${creator.workspaceId}/accounts`)
+      .set('Cookie', coOwner.cookie)
+      .expect(200);
+    expect(accounts.body.accounts.map((a: { name: string }) => a.name)).toContain('Family Bank');
+  });
+
+  it('needs a recent sign-in and a trusted Origin', async () => {
+    const { cookie, email } = await onboardedUser(h);
+    const userId = await userIdOf(cookie);
+    await h.http.delete('/v1/me').set('Cookie', cookie).send({ confirmEmail: email }).expect(403);
+    await h.database.db
+      .update(sessions)
+      .set({ createdAt: sql`now() - interval '16 minutes'` })
+      .where(eq(sessions.userId, userId));
+    const stale = await h.http
+      .delete('/v1/me')
+      .set('Cookie', cookie)
+      .set('Origin', ORIGIN)
+      .send({ confirmEmail: email })
+      .expect(403);
+    expect(stale.body.error).toBe('Reauthentication Required');
+    expect(await h.database.db.select().from(users).where(eq(users.id, userId))).toHaveLength(1);
   });
 });

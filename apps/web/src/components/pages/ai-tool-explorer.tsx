@@ -111,7 +111,7 @@ export function AiToolExplorer() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
           {connected.length === 0 ? (
-            <Card className="grid content-start gap-3" aria-labelledby="tools-try">
+            <Card role="region" className="grid content-start gap-3" aria-labelledby="tools-try">
               <CardTitle id="tools-try" className="text-base">
                 {tr('connect.tools.title')}
               </CardTitle>
@@ -205,7 +205,7 @@ function Runner({ applications }: { applications: AiApplication[] }) {
         : null;
 
   return (
-    <Card className="grid content-start gap-4" aria-labelledby={`${id}-title`}>
+    <Card role="region" className="grid content-start gap-4" aria-labelledby={`${id}-title`}>
       <div className="grid gap-1">
         <CardTitle id={`${id}-title`} className="text-base">
           {tr('connect.tools.title')}
@@ -365,7 +365,7 @@ function Catalog() {
   const tools: AiTool[] = [...aiReadTools, ...aiWriteTools];
   const writes = new Set<string>(aiWriteTools);
   return (
-    <Card className="grid content-start gap-3 p-0" aria-labelledby="tools-catalog">
+    <Card role="region" className="grid content-start gap-3 p-0" aria-labelledby="tools-catalog">
       <div className="grid gap-1 px-5 pt-5">
         <CardTitle id="tools-catalog" className="text-base">
           {tr('connect.tools.catalog')}

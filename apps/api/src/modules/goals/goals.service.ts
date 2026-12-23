@@ -30,7 +30,7 @@ import { addDays, todayInDhaka } from '../../common/dates.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DATABASE } from '../database/database.module.js';
 import { LedgerService } from '../ledger/ledger.service.js';
-import { canMoveGoal, goalFigures, PACE_DAYS } from './goal-math.js';
+import { canMoveGoal, goalFigures, PACE_DAYS, withdrawableOn } from './goal-math.js';
 
 type GoalRow = typeof goals.$inferSelect;
 
@@ -226,11 +226,19 @@ export class GoalsService {
     }
     const amount = BigInt(input.amount);
     if (input.type === 'withdraw') {
-      const saved = (await this.savedByGoal(tx, workspaceId, [goalId])).get(goalId) ?? 0n;
-      if (amount > saved) {
+      // Checked on its date too: a backdated withdrawal can't leave the goal below nothing
+      // on any day of its history (or in the savings report for that month).
+      const history = await tx
+        .select({ amount: goalAllocations.amount, date: goalAllocations.allocationDate })
+        .from(goalAllocations)
+        .where(
+          and(eq(goalAllocations.workspaceId, workspaceId), eq(goalAllocations.goalId, goalId)),
+        )
+        .orderBy(goalAllocations.allocationDate, goalAllocations.createdAt, goalAllocations.id);
+      if (amount > withdrawableOn(history, input.date)) {
         throw unprocessable(
           'insufficient_savings',
-          'You can’t withdraw more than this goal has saved.',
+          'You can’t withdraw more than this goal had saved on that date.',
         );
       }
     }

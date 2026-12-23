@@ -108,7 +108,7 @@ export function DebtsPage({ direction }: { direction?: DebtDirection }) {
             ]}
           />
 
-          <Card className="grid min-w-0 gap-3" aria-labelledby="debt-list">
+          <Card role="region" className="grid min-w-0 gap-3" aria-labelledby="debt-list">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle id="debt-list">{tr('debt.listTitle')}</CardTitle>
               <label className="flex items-center gap-2 text-sm">

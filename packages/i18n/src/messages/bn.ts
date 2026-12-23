@@ -744,6 +744,8 @@ export const bn: Record<MessageKey, string> = {
   'goals.allocation.note': 'নোট (ঐচ্ছিক)',
   'goals.allocation.save': 'সঞ্চয় সংরক্ষণ',
   'goals.allocation.tooMuch': 'এই লক্ষ্যে যা জমা আছে তার বেশি তোলা যাবে না।',
+  'goals.allocation.tooMuchOnDate':
+    'ওই তারিখে এই লক্ষ্যে যা জমা ছিল (পরের তোলাসহ হিসাব করে) তার বেশি তোলা যাবে না।',
   'goals.allocation.futureDate': 'তারিখ ভবিষ্যতের হতে পারে না।',
   'goals.allocation.notActive':
     'এই লক্ষ্যে এখন সঞ্চয় যোগ বা তোলা যাবে না। আগে আবার চালু করুন বা ফিরিয়ে আনুন।',
@@ -1011,6 +1013,7 @@ export const bn: Record<MessageKey, string> = {
     'পুনরাবৃত্ত বিল পুরো পরিশোধ বা বন্ধ করলে পরেরটি তৈরি হয়। ২৯–৩১ তারিখ হলে ছোট মাসে শেষ দিন ধরা হয়।',
   'bills.form.required': 'একটি বেছে নিন।',
   'bills.form.belowPaid': 'পরিমাণ ইতিমধ্যে পরিশোধিত অঙ্কের চেয়ে কম হতে পারে না।',
+  'bills.form.nextExists': 'পরের বিলটি আগেই তৈরি হয়েছে। তারিখ বা কত দিন পরপর, তা সেই বিলে বদলান।',
   'bills.form.save': 'বিল সংরক্ষণ করুন',
   'bills.payTitle': 'বিল পরিশোধ লিখুন',
   'bills.paySubtitle': '{name} · বকেয়া {outstanding}',

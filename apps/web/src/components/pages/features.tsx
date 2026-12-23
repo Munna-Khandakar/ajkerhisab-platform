@@ -73,6 +73,7 @@ export function ExploreFeatures() {
               return (
                 <li key={f.key} id={f.key}>
                   <Card
+                    role="region"
                     className="grid h-full content-between gap-4"
                     aria-labelledby={`feature-${f.key}`}
                   >

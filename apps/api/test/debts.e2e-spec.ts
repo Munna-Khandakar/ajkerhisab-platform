@@ -493,11 +493,36 @@ describe('authorization and isolation', () => {
       await asB.post(`${ws}/debts/${debt.id}/cancel`, {}).expect(404);
     }
     await borrow(b, { accountId: a.bank.id }).expect(404);
+    await asB
+      .post(`${base(a.user)}/debts`, {
+        direction: 'borrowed',
+        name: 'Loan from Karim',
+        counterparty: 'Karim',
+        amount: '5000000',
+        opening: 'moved',
+        accountId: a.bank.id,
+        startDate: lastWeek,
+      })
+      .expect(404);
     const own = (await borrow(b).expect(201)).body as Debt;
     await repay(b, own.id, { principal: '100', accountId: a.bank.id }).expect(404);
     await repay(b, own.id, { interest: '100', interestCategoryId: a.interest.id }).expect(404);
     expect((await asB.get(`${base(b.user)}/debts`).expect(200)).body.debts).toHaveLength(1);
-    expect((await getDebt(a, debt.id)).outstanding).toBe('5000000');
+
+    // Reversing a repayment: never another workspace's, and never one of another debt.
+    const aPaid = (await repay(a, debt.id, { principal: '1000' }).expect(201))
+      .body as RepayDebtResult;
+    const reverse = (ws: string, debtId: string, entryId: string) =>
+      asB.post(`${ws}/debts/${debtId}/repayments/${entryId}/reverse`, {});
+    await reverse(base(a.user), debt.id, aPaid.entryId).expect(404);
+    await reverse(base(b.user), debt.id, aPaid.entryId).expect(404);
+    await reverse(base(b.user), own.id, aPaid.entryId).expect(404);
+    const second = (await borrow(b, { name: 'Second loan' }).expect(201)).body as Debt;
+    const bPaid = (await repay(b, own.id, { principal: '100' }).expect(201))
+      .body as RepayDebtResult;
+    await reverse(base(b.user), second.id, bPaid.entryId).expect(404);
+    expect((await getDebt(b, own.id)).repaid).toBe('100');
+    expect((await getDebt(a, debt.id)).outstanding).toBe('4999000');
   });
 
   it('rejects writes without a trusted Origin (CSRF) or an Idempotency-Key', async () => {

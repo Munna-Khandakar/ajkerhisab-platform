@@ -151,7 +151,7 @@ function HowToConnect({ overview }: { overview: AiConnectOverview }) {
     }
   };
   return (
-    <Card className="grid content-start gap-4" aria-labelledby="connect-how">
+    <Card role="region" className="grid content-start gap-4" aria-labelledby="connect-how">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-md bg-accent text-success">
           <Plug aria-hidden className="size-5" />
@@ -204,7 +204,7 @@ function StayInControl() {
   ];
   const never: MessageKey[] = ['connect.control.never', 'connect.control.bank'];
   return (
-    <Card className="grid content-start gap-3" aria-labelledby="connect-control">
+    <Card role="region" className="grid content-start gap-3" aria-labelledby="connect-control">
       <div className="flex items-start justify-between gap-2">
         <CardTitle id="connect-control" className="text-base">
           {tr('connect.controlTitle')}

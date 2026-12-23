@@ -88,7 +88,7 @@ export function BudgetsPage() {
         }
       />
 
-      <Card className="grid gap-4" aria-labelledby="budgets-title">
+      <Card role="region" className="grid gap-4" aria-labelledby="budgets-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardTitle id="budgets-title">

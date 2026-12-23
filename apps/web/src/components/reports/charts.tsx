@@ -151,10 +151,16 @@ export function BarChart({
   title,
   months,
   series,
+  withTable = false,
 }: {
   title: string;
   months: readonly string[];
   series: readonly ChartSeries[];
+  /**
+   * Render the figures as a table for screen readers. The chart's label says a table has the
+   * same figures: pass this wherever the page shows no table of its own.
+   */
+  withTable?: boolean;
 }) {
   const tr = useT();
   const locale = useLocale();
@@ -247,7 +253,47 @@ export function BarChart({
           </Tooltip>
         ) : null}
       </div>
+      {withTable ? <FiguresTable title={title} months={months} series={series} /> : null}
     </div>
+  );
+}
+
+/** The chart's figures as a table, read by screen readers only. */
+function FiguresTable({
+  title,
+  months,
+  series,
+}: {
+  title: string;
+  months: readonly string[];
+  series: readonly ChartSeries[];
+}) {
+  const tr = useT();
+  const locale = useLocale();
+  return (
+    <table className="sr-only">
+      <caption>{title}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{tr('reports.col.month')}</th>
+          {series.map((s) => (
+            <th key={s.label} scope="col">
+              {s.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {months.map((month, i) => (
+          <tr key={month}>
+            <th scope="row">{shortMonth(month, locale)}</th>
+            {series.map((s) => (
+              <td key={s.label}>{formatBdt(s.values[i] ?? '0', locale)}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

@@ -403,7 +403,7 @@ describe('MCP security (P6-07)', () => {
       const before = await transactionCount(u.workspaceId);
       await setCatalog('personal-finance', 'disabled');
       try {
-        // Every Personal Finance REST route (all behind FeatureGuard) refuses alike.
+        // Every Personal Finance REST route, Phase 3 and 4 (all behind FeatureGuard), refuses alike.
         const refusal = (await as(u).get('/accounts')).status;
         expect([403, 404]).toContain(refusal);
         for (const path of [
@@ -417,6 +417,16 @@ describe('MCP security (P6-07)', () => {
           '/transactions',
           '/transactions/export',
           `/summary?month=${today.slice(0, 7)}`,
+          // Phase 4 (Financial planning) routes sit behind the same feature.
+          `/budgets?month=${today.slice(0, 7)}`,
+          '/goals',
+          '/recurring',
+          '/bills',
+          '/debts',
+          `/reports/cashflow?from=${today.slice(0, 7)}&to=${today.slice(0, 7)}`,
+          '/dashboard/layout',
+          '/dashboard/insights',
+          '/notifications',
         ]) {
           expect([path, (await as(u).get(path)).status]).toEqual([path, refusal]);
         }

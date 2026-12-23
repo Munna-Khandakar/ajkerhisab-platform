@@ -60,9 +60,13 @@ export class NotificationsService {
     userId: string,
     keys: readonly string[] | null,
   ): Promise<NotificationList> {
+    // Only reminders that exist now can be marked read, so a client can't store arbitrary keys.
+    const current = (await this.list(workspaceId, userId)).notifications;
+    const known = new Set(current.map((n) => n.key));
     const chosen =
-      keys ??
-      (await this.list(workspaceId, userId)).notifications.filter((n) => !n.read).map((n) => n.key);
+      keys === null
+        ? current.filter((n) => !n.read).map((n) => n.key)
+        : keys.filter((k) => known.has(k));
     const cutoff = new Date(Date.now() - KEEP_READS_DAYS * 86_400_000);
     await this.database.db.transaction(async (tx) => {
       if (chosen.length > 0) {

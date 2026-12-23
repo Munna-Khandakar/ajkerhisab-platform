@@ -178,6 +178,7 @@ export function Dashboard() {
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {!detail.data.settings.checklistDismissed && (
             <Card
+              role="region"
               className="grid content-start gap-4 lg:col-span-2"
               aria-labelledby="checklist-title"
             >
@@ -300,7 +301,7 @@ function BudgetsPanel({ month }: { month: string }) {
   const data = budgets.data?.month === month ? budgets.data : undefined;
   const shown = data?.budgets.slice(0, 4) ?? [];
   return (
-    <Card className="grid gap-3" aria-labelledby="dash-budgets">
+    <Card role="region" className="grid gap-3" aria-labelledby="dash-budgets">
       <div className="flex items-start justify-between gap-2">
         <div>
           <CardTitle id="dash-budgets">{tr('dashboard.budgets.title')}</CardTitle>
@@ -340,7 +341,7 @@ function RecurringPanel() {
   const recurring = useRecurring(workspace.id);
   const shown = (recurring.data?.templates ?? []).filter((t) => t.status === 'active').slice(0, 4);
   return (
-    <Card className="grid gap-3" aria-labelledby="dash-recurring">
+    <Card role="region" className="grid gap-3" aria-labelledby="dash-recurring">
       <div className="flex items-start justify-between gap-2">
         <div>
           <CardTitle id="dash-recurring">{tr('dashboard.recurring.title')}</CardTitle>
@@ -388,7 +389,7 @@ function BillsPanel() {
   const data = bills.data?.view === 'open' ? bills.data : undefined;
   const shown = data?.bills.slice(0, 3) ?? [];
   return (
-    <Card className="grid gap-3" aria-labelledby="dash-bills">
+    <Card role="region" className="grid gap-3" aria-labelledby="dash-bills">
       <div className="flex items-start justify-between gap-2">
         <div>
           <CardTitle id="dash-bills">{tr('dashboard.bills.title')}</CardTitle>
@@ -473,7 +474,7 @@ function GoalsPanel() {
   const goals = useGoals(workspace.id);
   const shown = (goals.data?.goals ?? []).filter((g) => g.status === 'active').slice(0, 3);
   return (
-    <Card className="grid gap-3" aria-labelledby="dash-goals">
+    <Card role="region" className="grid gap-3" aria-labelledby="dash-goals">
       <div className="flex items-start justify-between gap-2">
         <div>
           <CardTitle id="dash-goals">{tr('dashboard.savings.title')}</CardTitle>
@@ -564,7 +565,7 @@ function AccountsPanel({ accounts }: { accounts: ReturnType<typeof useAccounts> 
   const tr = useT();
   const active = accounts.data?.accounts.filter((a) => !a.archived) ?? [];
   return (
-    <Card className="grid gap-3" aria-labelledby="dash-accounts">
+    <Card role="region" className="grid gap-3" aria-labelledby="dash-accounts">
       <div className="flex items-start justify-between gap-2">
         <div>
           <CardTitle id="dash-accounts">{tr('dashboard.accounts.title')}</CardTitle>

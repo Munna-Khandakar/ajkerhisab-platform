@@ -201,6 +201,44 @@ describe('savings goals', () => {
     await allocate(s, goal.id, { type: 'add', amount: '1' }).expect(201);
   });
 
+  it('never lets a backdated withdrawal leave the goal below zero on any day', async () => {
+    const s = await setup();
+    const goal = (await createGoal(s, { name: 'Laptop', target: '100000' }).expect(201))
+      .body as Goal;
+    await allocate(s, goal.id, { type: 'add', amount: '1000', date: addDays(today, -10) }).expect(
+      201,
+    );
+    // Nothing was saved 20 days ago.
+    const early = await allocate(s, goal.id, {
+      type: 'withdraw',
+      amount: '1000',
+      date: addDays(today, -20),
+    }).expect(422);
+    expect(early.body.code).toBe('insufficient_savings');
+    await allocate(s, goal.id, {
+      type: 'withdraw',
+      amount: '600',
+      date: addDays(today, -5),
+    }).expect(201);
+    // On day -10 there was ৳10, but the later ৳6 withdrawal leaves only ৳4 to take back then.
+    await allocate(s, goal.id, {
+      type: 'withdraw',
+      amount: '500',
+      date: addDays(today, -10),
+    }).expect(422);
+    await allocate(s, goal.id, {
+      type: 'withdraw',
+      amount: '400',
+      date: addDays(today, -10),
+    }).expect(201);
+    const history = (
+      await as(s.user)
+        .get(`${base(s.user)}/goals/${goal.id}/allocations`)
+        .expect(200)
+    ).body.allocations as Allocation[];
+    expect(history.every((a) => BigInt(a.savedAfter) >= 0n)).toBe(true);
+  });
+
   it('serializes concurrent withdrawals so a goal never goes below zero', async () => {
     const s = await setup();
     const goal = (
@@ -409,7 +447,13 @@ describe('authorization and isolation', () => {
     await asB
       .post(`${base(b.user)}/goals`, { name: 'x', target: '1', linkedAccountId: a.savings.id })
       .expect(404);
-    expect((await asB.get(`${base(b.user)}/goals`).expect(200)).body.goals).toEqual([]);
+    const own = (await createGoal(b, { name: 'Mine', target: '100' }).expect(201)).body as Goal;
+    await asB
+      .patch(`${base(b.user)}/goals/${own.id}`, { linkedAccountId: a.savings.id })
+      .expect(404);
+    expect(
+      ((await asB.get(`${base(b.user)}/goals`).expect(200)).body.goals as Goal[]).map((g) => g.id),
+    ).toEqual([own.id]);
     expect(
       (
         await as(a.user)

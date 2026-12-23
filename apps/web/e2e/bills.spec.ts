@@ -101,6 +101,7 @@ test('bills: the dashboard shows what is due', async ({ page }) => {
   await signInWithEmail(page, uniqueEmail('bills-dash'));
   await completeOnboarding(page, 'Rahim Uddin', {
     opening: { 'Opening balance · Cash': '10,000' },
+    objectives: ['Manage bills & subscriptions'],
   });
   await page.goto('/bills');
   await page.getByRole('button', { name: 'New bill' }).first().click();

@@ -45,9 +45,9 @@ describe('onboarding', () => {
       .get(`/v1/workspaces/${[...ids][0]}`)
       .set('Cookie', cookie)
       .expect(200);
-    expect(detail.body.settings.widgets).toEqual(
-      expect.arrayContaining(['trend', 'recent', 'accounts', 'goals']),
-    );
+    // Objectives are kept; the dashboard derives its default widgets from them.
+    expect(detail.body.settings.objectives).toEqual(['track', 'save']);
+    expect(detail.body.settings.widgets).toEqual([]);
   });
 
   it('validates input and reports field issues', async () => {

@@ -52,7 +52,7 @@
 | -------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | Ledger         | Double-entry journal, balances, idempotency                                                         | Tested                                                                                                               |
 | Dashboard      | KPIs                                                                                                | Tested (liquid balance, income, expenses, net cash flow; month)                                                      |
-|                | Widgets and customization                                                                           | Tested (12 widgets; per-member layout, show/hide, order, reset)                                                      |
+|                | Widgets and customization                                                                           | Tested (12 widgets; defaults from onboarding objectives; per-member layout, show/hide, order, reset)                 |
 |                | Getting-started checklist, empty states                                                             | Tested (every step from real data; no-accounts state; widget empty states)                                           |
 |                | Accounts panel (liquid balance, balances)                                                           | Tested                                                                                                               |
 |                | Rule-based insights                                                                                 | Tested (budgets, bills, debts, spending vs last month, goals)                                                        |
@@ -95,9 +95,9 @@
 |              | Income tax: workspace-linked estimate and forecast | Tested (en/bn): `/tools/tax`, saved scenarios (P5-07)                                             |
 |              | Tax rule verification against official source      | Done: Finance Act 2026, checked by the project owner 2026-12-22 (P5-05); reviewed again each year |
 |              | Tax savings goal                                   | Tested: pre-filled savings goal from the estimate (P5-07)                                         |
-| Localization | Bangla and English UI                              | Not started                                                                                       |
-|              | Bangla digit input, BDT formatting                 | Not started                                                                                       |
-|              | Asia/Dhaka dates, July–June income year            | Not started                                                                                       |
+| Localization | Bangla and English UI                              | Tested: `@ajkerhisab/i18n` en/bn catalogs; Bangla copy awaits a native-speaker review             |
+|              | Bangla digit input, BDT formatting                 | Tested: `@ajkerhisab/money` parse/format accept and show Bangla digits                            |
+|              | Asia/Dhaka dates, July–June income year            | Tested: dates in Asia/Dhaka (API and web); tax uses the July–June income year (P5)                |
 
 ## AI Connect (MCP)
 

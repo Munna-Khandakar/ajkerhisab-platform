@@ -194,9 +194,12 @@ export class RecurringService {
         }
         nextDate = input.nextDate;
       }
+      // Re-anchor when the user picks a new next date, or when a weekly template becomes
+      // monthly or yearly (a weekly anchor means nothing for months). Monthly ↔ yearly keeps the
+      // anchor, so a 31st stays the 31st after a clamped 28 February (FR-REC-002).
       if (
         nextDate !== current.nextDate ||
-        (input.frequency && input.frequency !== current.frequency)
+        (input.frequency && input.frequency !== current.frequency && current.frequency === 'weekly')
       ) {
         anchorDay = anchorOf(nextDate);
       }

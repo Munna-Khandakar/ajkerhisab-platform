@@ -34,6 +34,7 @@ const SERVER_ERRORS: Record<string, { field: Field; message: MessageKey }> = {
   date_too_early: { field: 'dueDate', message: 'bills.form.dateRange' },
   date_too_far: { field: 'dueDate', message: 'bills.form.dateRange' },
   amount_below_paid: { field: 'amount', message: 'bills.form.belowPaid' },
+  next_bill_exists: { field: 'dueDate', message: 'bills.form.nextExists' },
 };
 
 /** Create a bill, or edit an open one. A bill posts nothing until a payment is recorded. */

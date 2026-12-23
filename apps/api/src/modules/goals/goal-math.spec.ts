@@ -1,5 +1,5 @@
 import { addDays, monthsBetween, shiftMonth } from '../../common/dates.js';
-import { canMoveGoal, goalFigures } from './goal-math.js';
+import { canMoveGoal, goalFigures, withdrawableOn } from './goal-math.js';
 
 const base = { target: 100_000n, saved: 0n, recentNet: 0n, targetDate: null, today: '2026-12-22' };
 
@@ -67,5 +67,25 @@ describe('goal math', () => {
     expect(canMoveGoal('archived', 'active')).toBe(true);
     expect(canMoveGoal('archived', 'completed')).toBe(false);
     expect(canMoveGoal('active', 'active')).toBe(true);
+  });
+});
+
+describe('withdrawableOn', () => {
+  const rows = [
+    { amount: 100_000n, date: '2026-12-05' },
+    { amount: 50_000n, date: '2026-12-10' },
+    { amount: -120_000n, date: '2026-12-12' },
+  ];
+
+  it('is nothing before the first saving', () => {
+    expect(withdrawableOn(rows, '2026-11-20')).toBe(0n);
+  });
+
+  it('is what was saved by that day, less what later withdrawals need', () => {
+    // 5 Dec: ৳1,000 saved, but 12 Dec leaves only ৳300 after 10 Dec's ৳500.
+    expect(withdrawableOn(rows, '2026-12-05')).toBe(30_000n);
+    expect(withdrawableOn(rows, '2026-12-11')).toBe(30_000n);
+    expect(withdrawableOn(rows, '2026-12-20')).toBe(30_000n);
+    expect(withdrawableOn([], '2026-12-20')).toBe(0n);
   });
 });

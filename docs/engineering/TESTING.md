@@ -24,7 +24,7 @@ service. See `.github/workflows/ci.yml`.
   logic, persistence, authorization, tests and UI states (see `AGENTS.md`).
 - Never report a test, build or deployment as passing without running it.
 
-## Current coverage (2026-12-23, after the Phase 3 review)
+## Current coverage (2026-12-23, after the Phase 4 review)
 
 | Suite                     | Tests                                                                                                                                                                                                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -34,7 +34,7 @@ service. See `.github/workflows/ci.yml`.
 | `@ajkerhisab/calculators` | 53 unit (savings, loan amortization against a decimal reference, versioned tax bands)                                                                                                                                                                                                                   |
 | `@ajkerhisab/ui`          | 3 unit                                                                                                                                                                                                                                                                                                  |
 | `@ajkerhisab/db`          | 2 unit + 26 integration (migrations, reference data, seed, **ledger guarantees in raw SQL**: unbalanced, single-line, empty and mixed-currency entries rejected at commit, cross-workspace lines rejected, immutable lines and entries, no TRUNCATE, one reversal per entry, amounts beyond 2^53 exact) |
-| `@ajkerhisab/api`         | 174 unit (env, redaction and safe error logging, cursors, permissions, ledger rules, schedules, MCP gate and options) + 268 integration with real PostgreSQL and Mailpit (see below)                                                                                                                    |
+| `@ajkerhisab/api`         | 178 unit (env, redaction and safe error logging, cursors, permissions, ledger rules, schedules, goal and insight maths, dashboard defaults, MCP gate and options) + 274 integration with real PostgreSQL and Mailpit (see below)                                                                        |
 | `@ajkerhisab/web`         | 53 unit + 95 e2e across desktop and mobile Chromium (1 desktop-only keyboard test skipped on mobile)                                                                                                                                                                                                    |
 | `@ajkerhisab/marketing`   | 37 unit + 22 e2e cases across five browser/device projects                                                                                                                                                                                                                                              |
 
@@ -77,10 +77,21 @@ migrations first, so they never write to the development database.
   balances, reconciled against the transaction list, the accounts summary and the raw journal.
 - **Reconciliations** (`reconciliations.e2e-spec.ts`): statement compare, match-only
   checkpoints, `stillMatches`, cross-workspace 404.
-- **Later phases** have their own files: budgets, goals, recurring, bills, debts, reports,
-  dashboard, notifications, account export and deletion, tax, AI Connect, MCP and MCP security
-  (`mcp-security.e2e-spec.ts`, including the Personal Finance kill switch over every Phase 3
-  REST route).
+- **Planning (Phase 4)** has a file per feature: budgets (copy skips archived categories,
+  past months read-only), goals (never below zero on any day, even backdated), recurring
+  (month-end anchors kept across frequency changes, no double posting), bills (one next bill,
+  reversal reopens, no schedule edits once the next bill exists), debts (repayment and its
+  reversal, never another debt's entry), reports (reconciled with the journal; every CSV
+  export refused to strangers), dashboard (layout defaults from objectives, insights over
+  equal windows), notifications (read marks only for real notifications). Each has
+  cross-workspace 404s for every id in a path or body, including outsider creates and PATCHes
+  that point at another workspace's accounts, categories or payees.
+- **Account data** (`account.e2e-spec.ts`): export with financial records only for owned
+  workspaces (JSON and CSV), deletion that keeps a workspace shared with another owner, and
+  deletion refused without a trusted Origin or a recent sign-in.
+- **Later phases** have their own files: tax, AI Connect, MCP and MCP security
+  (`mcp-security.e2e-spec.ts`, including the Personal Finance kill switch over Phase 3 and
+  Phase 4 REST routes).
 
 - **Auth:** magic link end to end (email captured from Mailpit), single-use links, untrusted
   Origin rejected, sessions listed without tokens or IPs, revoke one / revoke others, sign-out,
@@ -105,7 +116,11 @@ Explore Features toggle and Notify me → honest "being built" page → activity
 language preferences → sign-out), ⌘K search, account deletion, and keyboard access to the
 shell (skip link, labelled navigation, expandable branches), and the accounts journey
 (onboarding balances, KPIs, add with amount validation, details and history, edit, archive,
-groups with duplicate check, activity log) in English plus a Bangla smoke test.
+groups with duplicate check, activity log) in English plus a Bangla smoke test. Phase 3 and 4
+journeys each have a spec: organize, transactions, budgets, goals, recurring, bills, debts,
+reports, dashboard (default widgets from onboarding objectives, customise, insights) and
+notifications; plus the calculators, AI Connect and consent, an accessibility smoke test and
+localization.
 
 **Not covered:** Google sign-in end to end (needs OAuth credentials), visual regression,
 automated accessibility scanning (axe), load tests.
