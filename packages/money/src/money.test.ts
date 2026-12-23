@@ -107,6 +107,10 @@ describe('parseMoney', () => {
     ['−৳১,২৫০.০০', -125000n], // as formatMoney displays it
     ['-Tk 20', -2000n],
     ['৳ -500', -50000n],
+    ['1,234,567.89', 123456789n], // Western grouping
+    ['12,34,567.89', 123456789n], // lakh grouping
+    ['1,000', 100000n],
+    ['১,০০,০০০', 10000000n],
   ])('parses %s', (input, expected) => {
     expect(parseMoney(input).minor).toBe(expected);
   });
@@ -118,13 +122,16 @@ describe('parseMoney', () => {
       }
     }
   });
-  it.each(['', 'abc', '1.234', '1..2', '12,3', '1e3', 'NaN', '--5', '5-', 'টাকা', '৳', '-'])(
-    'rejects %s',
-    (input) => {
-      expect(() => parseMoney(input)).toThrow(MoneyParseError);
-      expect(safeParseMoney(input).success).toBe(false);
-    },
-  );
+  it.each([
+    ...['', 'abc', '1.234', '1..2', '12,3', '1e3', 'NaN', '--5', '5-', 'টাকা', '৳', '-'],
+    // A decimal comma or mixed grouping is refused, never read as a 100× amount.
+    ...['12,50', '1,25', '1,234,56', '1,000,00', '1,00,0000', ',500', '500,'],
+    // The taka sign goes before the number.
+    ...['5৳00', '500৳'],
+  ])('rejects %s', (input) => {
+    expect(() => parseMoney(input)).toThrow(MoneyParseError);
+    expect(safeParseMoney(input).success).toBe(false);
+  });
 });
 
 describe('serialization and formatting', () => {

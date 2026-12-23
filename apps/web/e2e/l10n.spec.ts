@@ -38,8 +38,23 @@ test('the language choice persists; digits in and out follow it (FR-L10N-001/002
     'placeholder',
     '০.০০',
   );
-  // The slogan in the footer is marked as Bangla for screen readers.
   await page.keyboard.press('Escape');
+
+  // The calculators in Bangla: the tab title, typed Bangla digits, results in Bangla digits.
+  await page.goto('/tools');
+  await expect(page).toHaveTitle('সব ক্যালকুলেটর · AjkerHisab');
+  await page.goto('/tools/loan');
+  await expect(page).toHaveTitle('ঋণ ক্যালকুলেটর · AjkerHisab');
+  await page.getByLabel('ঋণের পরিমাণ (টাকা)').fill('১,০০,০০০');
+  await page.getByLabel('বার্ষিক সুদের হার (%)').fill('১২');
+  await page.getByLabel('মেয়াদ (মাস)').fill('১২');
+  await expect(page.getByTestId('loan-monthly')).toHaveText('৳৮,৮৮৪.৮৮');
+  await page.goto('/tools/tax');
+  await expect(page).toHaveTitle('আয়কর ক্যালকুলেটর · AjkerHisab');
+  await expect(page.getByTestId('tax-advice')).toContainText('আইনজীবী');
+
+  // The slogan in the footer is marked as Bangla for screen readers.
+  await page.goto('/transactions');
   await page.getByRole('banner').getByRole('button', { name: 'ভাষা: English' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(page.locator('footer span[lang="bn"]')).toHaveText('আজকের হিসাব, আগামীর সঞ্চয়।');

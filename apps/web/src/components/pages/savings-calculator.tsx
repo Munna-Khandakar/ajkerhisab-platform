@@ -63,7 +63,7 @@ export function SavingsCalculatorPage() {
     setGoalId(id);
     const picked = goalChoices.find((g) => g.id === id);
     if (!picked) return;
-    setTarget(amountInputValue(picked.target));
+    setTarget(amountInputValue(picked.target, locale));
     if (picked.targetDate && picked.targetDate >= today) setTargetDate(picked.targetDate);
   };
 
@@ -95,184 +95,192 @@ export function SavingsCalculatorPage() {
     <>
       <PageHeader title={tr('nav.calculators.savings')} subtitle={tr('savingsCalc.subtitle')} />
 
-      {accounts.isError ? (
-        <ErrorState error={accounts.error} onRetry={() => void accounts.refetch()} />
-      ) : (
-        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <Card className="grid content-start gap-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Label>
-                {tr('savingsCalc.target')}
-                <Input
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder={tr('common.amountPlaceholder')}
-                  value={target}
-                  aria-invalid={Boolean(targetError)}
-                  onChange={(e) => setTarget(e.target.value)}
-                />
-                <FieldError>{targetError}</FieldError>
-              </Label>
-              <Label>
-                {tr('savingsCalc.targetDate')}
-                <Input
-                  type="date"
-                  min={today}
-                  value={targetDate}
-                  aria-invalid={Boolean(dateError)}
-                  onChange={(e) => setTargetDate(e.target.value)}
-                />
-                <FieldError>{dateError}</FieldError>
-              </Label>
-            </div>
-
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <Card className="grid content-start gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Label>
-              {tr('savingsCalc.startFrom')}
-              <Select value={startFrom} onChange={(e) => setStartFrom(e.target.value as StartFrom)}>
-                <option value="liquid">{tr('savingsCalc.start.liquid')}</option>
-                <option value="account">{tr('savingsCalc.start.account')}</option>
-                <option value="goal">{tr('savingsCalc.start.goal')}</option>
-                <option value="typed">{tr('savingsCalc.start.typed')}</option>
+              {tr('savingsCalc.target')}
+              <Input
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={tr('common.amountPlaceholder')}
+                value={target}
+                aria-invalid={Boolean(targetError)}
+                onChange={(e) => setTarget(e.target.value)}
+              />
+              <FieldError>{targetError}</FieldError>
+            </Label>
+            <Label>
+              {tr('savingsCalc.targetDate')}
+              <Input
+                type="date"
+                min={today}
+                value={targetDate}
+                aria-invalid={Boolean(dateError)}
+                onChange={(e) => setTargetDate(e.target.value)}
+              />
+              <FieldError>{dateError}</FieldError>
+            </Label>
+          </div>
+
+          <Label>
+            {tr('savingsCalc.startFrom')}
+            <Select value={startFrom} onChange={(e) => setStartFrom(e.target.value as StartFrom)}>
+              <option value="liquid">{tr('savingsCalc.start.liquid')}</option>
+              <option value="account">{tr('savingsCalc.start.account')}</option>
+              <option value="goal">{tr('savingsCalc.start.goal')}</option>
+              <option value="typed">{tr('savingsCalc.start.typed')}</option>
+            </Select>
+          </Label>
+
+          {accounts.isError && (startFrom === 'liquid' || startFrom === 'account') ? (
+            // Only these two start options need accounts; a goal or a typed amount still works.
+            <ErrorState error={accounts.error} onRetry={() => void accounts.refetch()} />
+          ) : startFrom === 'account' && !accounts.data ? (
+            <div aria-busy="true" className="grid gap-2">
+              <span className="sr-only">{tr('common.loading')}</span>
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : startFrom === 'account' ? (
+            <Label>
+              {tr('savingsCalc.account')}
+              <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+                <option value="">{tr('savingsCalc.chooseAccount')}</option>
+                {accountChoices.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {`${a.name} · ${money(a.balance)}`}
+                  </option>
+                ))}
               </Select>
             </Label>
-
-            {startFrom === 'account' ? (
+          ) : startFrom === 'goal' ? (
+            goals.isError ? (
+              <ErrorState error={goals.error} onRetry={() => void goals.refetch()} />
+            ) : goals.data && goalChoices.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {tr('savingsCalc.noGoals')}{' '}
+                <Link href="/goals" className="font-semibold text-emerald underline">
+                  {tr('savingsCalc.viewGoals')}
+                </Link>
+              </p>
+            ) : (
               <Label>
-                {tr('savingsCalc.account')}
-                <Select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-                  <option value="">{tr('savingsCalc.chooseAccount')}</option>
-                  {accountChoices.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {`${a.name} · ${money(a.balance)}`}
+                {tr('savingsCalc.goal')}
+                <Select
+                  value={goalId}
+                  disabled={!goals.data}
+                  onChange={(e) => pickGoal(e.target.value)}
+                >
+                  <option value="">{tr('savingsCalc.chooseGoal')}</option>
+                  {goalChoices.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {`${g.name} · ${money(g.saved)}`}
                     </option>
                   ))}
                 </Select>
+                {goal ? (
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {tr('savingsCalc.goalHint')}
+                  </span>
+                ) : null}
               </Label>
-            ) : startFrom === 'goal' ? (
-              goals.isError ? (
-                <ErrorState error={goals.error} onRetry={() => void goals.refetch()} />
-              ) : goals.data && goalChoices.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {tr('savingsCalc.noGoals')}{' '}
-                  <Link href="/goals" className="font-semibold text-emerald underline">
-                    {tr('savingsCalc.viewGoals')}
-                  </Link>
+            )
+          ) : startFrom === 'typed' ? (
+            <Label>
+              {tr('savingsCalc.saved')}
+              <Input
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={tr('common.amountPlaceholder')}
+                value={typed}
+                aria-invalid={typedMinor === null}
+                onChange={(e) => setTyped(e.target.value)}
+              />
+              <FieldError>{typedMinor === null ? tr('savingsCalc.invalidSaved') : null}</FieldError>
+            </Label>
+          ) : null}
+
+          {startFrom !== 'typed' && !(accounts.isError && startFrom !== 'goal') ? (
+            <div className="grid gap-1 rounded-md bg-muted/50 p-3 text-sm">
+              {start !== null ? (
+                <p className="font-semibold">
+                  {tr('savingsCalc.startAmount', { amount: money(start) })}
                 </p>
-              ) : (
-                <Label>
-                  {tr('savingsCalc.goal')}
-                  <Select
-                    value={goalId}
-                    disabled={!goals.data}
-                    onChange={(e) => pickGoal(e.target.value)}
-                  >
-                    <option value="">{tr('savingsCalc.chooseGoal')}</option>
-                    {goalChoices.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {`${g.name} · ${money(g.saved)}`}
-                      </option>
-                    ))}
-                  </Select>
-                  {goal ? (
-                    <span className="text-xs font-normal text-muted-foreground">
-                      {tr('savingsCalc.goalHint')}
-                    </span>
-                  ) : null}
-                </Label>
-              )
-            ) : startFrom === 'typed' ? (
-              <Label>
-                {tr('savingsCalc.saved')}
-                <Input
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder={tr('common.amountPlaceholder')}
-                  value={typed}
-                  aria-invalid={typedMinor === null}
-                  onChange={(e) => setTyped(e.target.value)}
-                />
-                <FieldError>
-                  {typedMinor === null ? tr('savingsCalc.invalidSaved') : null}
-                </FieldError>
-              </Label>
-            ) : null}
+              ) : startFrom === 'liquid' ? (
+                <Skeleton className="h-5 w-48" />
+              ) : null}
+              {startFrom === 'liquid' ? (
+                <p className="text-muted-foreground">{tr('savingsCalc.liquidHint')}</p>
+              ) : null}
+            </div>
+          ) : null}
 
-            {startFrom !== 'typed' ? (
-              <div className="grid gap-1 rounded-md bg-muted/50 p-3 text-sm">
-                {start !== null ? (
-                  <p className="font-semibold">
-                    {tr('savingsCalc.startAmount', { amount: money(start) })}
-                  </p>
-                ) : startFrom === 'liquid' ? (
-                  <Skeleton className="h-5 w-48" />
+          <p className="flex gap-2 text-xs text-muted-foreground">
+            <Info aria-hidden className="size-4 shrink-0" />
+            {tr('savingsCalc.note')}
+          </p>
+        </Card>
+
+        <div className="grid min-w-0 content-start gap-4">
+          {/* Announce the headline only, not the whole column on every keystroke. */}
+          <p className="sr-only" aria-live="polite">
+            {plan?.ok && start !== null
+              ? tr('savingsCalc.liveResult', { amount: money(plan.monthly) })
+              : ''}
+          </p>
+          {!plan?.ok || start === null ? (
+            <Card>
+              <p className="text-sm text-muted-foreground">{tr('savingsCalc.prompt')}</p>
+            </Card>
+          ) : (
+            <>
+              <Card className="grid gap-2">
+                <p className="text-sm font-semibold text-muted-foreground">
+                  {tr('savingsCalc.monthly')}
+                </p>
+                <p className="text-3xl font-bold tabular-nums" data-testid="savings-monthly">
+                  {money(plan.monthly)}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {plan.months === 1
+                    ? tr('savingsCalc.oneMonth', { month: formatMonth(thisMonth, locale) })
+                    : tr('savingsCalc.months', {
+                        count: plan.months,
+                        from: formatMonth(thisMonth, locale),
+                        to: formatMonth(targetDate.slice(0, 7), locale),
+                      })}
+                </p>
+                <p className="text-sm">
+                  {plan.remaining === '0'
+                    ? tr('savingsCalc.covered')
+                    : tr('savingsCalc.remaining', {
+                        amount: money(plan.remaining),
+                        start: money(BigInt(start) > 0n ? start : '0'),
+                      })}
+                </p>
+                {canWrite && startFrom !== 'goal' ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-3">
+                    <Button variant="primary" onClick={() => setCreating(true)}>
+                      <Plus />
+                      {tr('savingsCalc.createGoal')}
+                    </Button>
+                    {created ? (
+                      <p role="status" className="text-sm font-semibold text-success">
+                        {tr('savingsCalc.created', { name: created.name })}{' '}
+                        <Link href="/goals" className="underline">
+                          {tr('savingsCalc.viewGoals')}
+                        </Link>
+                      </p>
+                    ) : null}
+                  </div>
                 ) : null}
-                {startFrom === 'liquid' ? (
-                  <p className="text-muted-foreground">{tr('savingsCalc.liquidHint')}</p>
-                ) : null}
-              </div>
-            ) : null}
-
-            <p className="flex gap-2 text-xs text-muted-foreground">
-              <Info aria-hidden className="size-4 shrink-0" />
-              {tr('savingsCalc.note')}
-            </p>
-          </Card>
-
-          <div className="grid min-w-0 content-start gap-4" aria-live="polite">
-            {!plan?.ok || start === null ? (
-              <Card>
-                <p className="text-sm text-muted-foreground">{tr('savingsCalc.prompt')}</p>
               </Card>
-            ) : (
-              <>
-                <Card className="grid gap-2">
-                  <p className="text-sm font-semibold text-muted-foreground">
-                    {tr('savingsCalc.monthly')}
-                  </p>
-                  <p className="text-3xl font-bold tabular-nums" data-testid="savings-monthly">
-                    {money(plan.monthly)}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {plan.months === 1
-                      ? tr('savingsCalc.oneMonth', { month: formatMonth(thisMonth, locale) })
-                      : tr('savingsCalc.months', {
-                          count: plan.months,
-                          from: formatMonth(thisMonth, locale),
-                          to: formatMonth(targetDate.slice(0, 7), locale),
-                        })}
-                  </p>
-                  <p className="text-sm">
-                    {plan.remaining === '0'
-                      ? tr('savingsCalc.covered')
-                      : tr('savingsCalc.remaining', {
-                          amount: money(plan.remaining),
-                          start: money(BigInt(start) > 0n ? start : '0'),
-                        })}
-                  </p>
-                  {canWrite && startFrom !== 'goal' ? (
-                    <div className="mt-2 flex flex-wrap items-center gap-3">
-                      <Button variant="primary" onClick={() => setCreating(true)}>
-                        <Plus />
-                        {tr('savingsCalc.createGoal')}
-                      </Button>
-                      {created ? (
-                        <p role="status" className="text-sm font-semibold text-success">
-                          {tr('savingsCalc.created', { name: created.name })}{' '}
-                          <Link href="/goals" className="underline">
-                            {tr('savingsCalc.viewGoals')}
-                          </Link>
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </Card>
 
-                <PaceCard report={cashflow} plan={plan} thisMonth={thisMonth} />
-              </>
-            )}
-          </div>
+              <PaceCard report={cashflow} plan={plan} thisMonth={thisMonth} />
+            </>
+          )}
         </div>
-      )}
+      </div>
 
       {plan?.ok && targetMinor !== null ? (
         <GoalDialog

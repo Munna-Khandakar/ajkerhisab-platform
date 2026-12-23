@@ -4,7 +4,8 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { cn, Dialog, DialogContent, DialogDescription, DialogTitle } from '@ajkerhisab/ui';
 import { BRAND_NAME, BRAND_SLOGAN } from '@ajkerhisab/i18n';
-import { useT } from '../i18n-provider';
+import { findSection } from '@/lib/navigation';
+import { useLocale, useT } from '../i18n-provider';
 import { TransactionDialogsProvider } from '../transactions/transaction-dialogs';
 import { CommandSearch } from './command-search';
 import { SidebarContent } from './sidebar';
@@ -29,6 +30,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMobileOpen(false);
   }, [pathname]);
+  // The tab title in the member's language (FR-L10N-001). Route metadata is static English
+  // (the server doesn't know the language), so it is only the first paint's title.
+  const locale = useLocale();
+  const section = findSection(pathname);
+  const pageTitle = section ? tr(section.label) : null;
+  useEffect(() => {
+    if (pageTitle) document.title = `${pageTitle} · ${BRAND_NAME}`;
+  }, [pageTitle, locale]);
 
   const toggleCollapse = () => {
     const next = !collapsed;

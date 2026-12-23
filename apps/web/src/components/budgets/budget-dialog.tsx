@@ -21,7 +21,7 @@ import { amountInputValue, parseTransactionAmount } from '@/lib/money';
 import { keys, useCategories } from '@/lib/queries';
 import { todayDhaka } from '../accounts/shared';
 import { useSession } from '../app-providers';
-import { useT } from '../i18n-provider';
+import { useLocale, useT } from '../i18n-provider';
 import { shiftMonth } from '../month-nav';
 import { categoryOptions } from '../transactions/lookups';
 
@@ -76,6 +76,7 @@ function BudgetForm({
   onDone: () => void;
 }) {
   const tr = useT();
+  const locale = useLocale();
   const { workspace } = useSession();
   const qc = useQueryClient();
   const categories = useCategories(workspace.id);
@@ -88,7 +89,7 @@ function BudgetForm({
   const [category, setCategory] = useState(
     budget ? (budget.categoryId ?? OVERALL) : (firstFree ?? OVERALL),
   );
-  const [limit, setLimit] = useState(budget ? amountInputValue(budget.limit) : '');
+  const [limit, setLimit] = useState(budget ? amountInputValue(budget.limit, locale) : '');
   const [formMonth, setFormMonth] = useState(budget?.month ?? month);
   const [errors, setErrors] = useState<{ category?: string; limit?: string; month?: string }>({});
 

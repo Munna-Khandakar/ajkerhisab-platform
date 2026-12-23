@@ -403,7 +403,7 @@ describe('MCP security (P6-07)', () => {
       const before = await transactionCount(u.workspaceId);
       await setCatalog('personal-finance', 'disabled');
       try {
-        // Every Personal Finance REST route, Phase 3 and 4 (all behind FeatureGuard), refuses alike.
+        // Every Personal Finance REST route, Phases 3 to 5 (all behind FeatureGuard), refuses alike.
         const refusal = (await as(u).get('/accounts')).status;
         expect([403, 404]).toContain(refusal);
         for (const path of [
@@ -427,6 +427,9 @@ describe('MCP security (P6-07)', () => {
           '/dashboard/layout',
           '/dashboard/insights',
           '/notifications',
+          // Phase 5: the tax estimate.
+          '/tax/income?incomeYear=2026-27',
+          '/tax/scenarios',
         ]) {
           expect([path, (await as(u).get(path)).status]).toEqual([path, refusal]);
         }
@@ -440,6 +443,8 @@ describe('MCP security (P6-07)', () => {
         });
         expect(write.status).toBe(refusal);
         expect(await transactionCount(u.workspaceId)).toBe(before);
+        // A tax scenario write is refused before its body is even read.
+        expect((await as(u).post('/tax/scenarios', {})).status).toBe(refusal);
         const res = await callTool(accessToken, 'list_accounts');
         expect(res.body.result).toMatchObject({
           isError: true,

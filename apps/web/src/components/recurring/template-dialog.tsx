@@ -29,7 +29,7 @@ import { amountInputValue, parseTransactionAmount } from '@/lib/money';
 import { keys } from '@/lib/queries';
 import { todayDhaka } from '../accounts/shared';
 import { useSession } from '../app-providers';
-import { useT } from '../i18n-provider';
+import { useLocale, useT } from '../i18n-provider';
 import { ErrorState, LoadingCards } from '../states';
 import { categoryOptions, useLookups } from '../transactions/lookups';
 
@@ -63,6 +63,7 @@ export function TemplateDialog({
 
 function TemplateForm({ template, onDone }: { template?: RecurringTemplate; onDone: () => void }) {
   const tr = useT();
+  const locale = useLocale();
   const { workspace } = useSession();
   const qc = useQueryClient();
   const lookups = useLookups();
@@ -70,7 +71,7 @@ function TemplateForm({ template, onDone }: { template?: RecurringTemplate; onDo
 
   const [name, setName] = useState(template?.name ?? '');
   const [kind, setKind] = useState<RecurringKind>(template?.kind ?? 'expense');
-  const [amount, setAmount] = useState(template ? amountInputValue(template.amount) : '');
+  const [amount, setAmount] = useState(template ? amountInputValue(template.amount, locale) : '');
   const [accountId, setAccountId] = useState(template?.accountId ?? '');
   const [categoryId, setCategoryId] = useState(template?.categoryId ?? '');
   const [payeeId, setPayeeId] = useState(template?.payeeId ?? '');

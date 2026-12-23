@@ -58,8 +58,9 @@ export function savingsPlan(input: {
 
 /**
  * The full months to average for the comparison: the last three complete months, but only
- * those after the month of your first entry (usually the partial month you started in). Null
- * when there isn't a full month of history yet.
+ * those after the month of your first income or expense (usually the partial month you started
+ * in; an opening balance dated earlier doesn't count). Null when there isn't a full month of
+ * history yet.
  */
 export function paceWindow(
   firstMonth: string | null,
@@ -79,10 +80,10 @@ export function paceWindow(
  * full months. Null when there isn't a full month of history yet.
  */
 export function windowNet(
-  report: { firstMonth: string | null; months: { month: string; net: string }[] },
+  report: { firstActivityMonth: string | null; months: { month: string; net: string }[] },
   thisMonth: string,
 ): { totalNet: string; months: number } | null {
-  const window = paceWindow(report.firstMonth, thisMonth);
+  const window = paceWindow(report.firstActivityMonth, thisMonth);
   if (!window) return null;
   const total = report.months
     .filter((m) => m.month >= window.from && m.month <= window.to)

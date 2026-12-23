@@ -24,9 +24,16 @@ export const taxIncomeCategorySchema = z.object({
   name: z.string(),
   /** The seeded category it came from (`salary`, `freelance`…), or null. */
   defaultKey: z.string().nullable(),
+  /** For a subcategory, its main category's seeded key (Salary › Bonus → `salary`), or null. */
+  parentDefaultKey: z.string().nullable(),
   archived: z.boolean(),
   /** Posted income dated in the income year up to today, net of reversals. */
   actual: moneyMinorSchema,
+  /**
+   * Recurring income dated in the year up to today but not recorded yet (nothing posts by
+   * itself). Counted with the forecast, shown apart.
+   */
+  due: moneyMinorSchema,
   /** Future occurrences of active recurring income, after today and up to the year's end. */
   projected: moneyMinorSchema,
 });

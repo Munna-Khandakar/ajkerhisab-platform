@@ -71,16 +71,16 @@ describe('window net', () => {
     { month: '2026-11', net: '500' },
   ];
   it('adds income minus expenses over the window', () => {
-    expect(windowNet({ firstMonth: '2025-01', months }, '2026-12')).toEqual({
+    expect(windowNet({ firstActivityMonth: '2025-01', months }, '2026-12')).toEqual({
       totalNet: '1250',
       months: 3,
     });
     // Started in September: only October and November are full months.
-    expect(windowNet({ firstMonth: '2026-09', months }, '2026-12')).toEqual({
+    expect(windowNet({ firstActivityMonth: '2026-09', months }, '2026-12')).toEqual({
       totalNet: '250',
       months: 2,
     });
-    expect(windowNet({ firstMonth: '2026-11', months }, '2026-12')).toBeNull();
+    expect(windowNet({ firstActivityMonth: '2026-11', months }, '2026-12')).toBeNull();
   });
 });
 

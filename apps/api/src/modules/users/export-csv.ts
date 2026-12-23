@@ -88,6 +88,8 @@ with a byte order mark, so Excel shows Bangla text correctly.
 
 - Amounts appear twice: in taka as a plain decimal (for example "amount") and as an exact
   integer in poisha (for example "amount_minor"; 100 poisha = 1 taka).
+  One exception: tax_scenarios.csv keeps each scenario's inputs as one JSON cell, whose
+  amounts are in poisha only (for example "typedIncome": "100000000" is 10,00,000 taka).
 - transaction_lines.csv is the double-entry journal: amounts are signed, positive for a debit
   and negative for a credit, and the lines of each transaction add up to zero.
 - Ids link files together: transactions.payee_id → payees.id, transaction_lines.account_id →

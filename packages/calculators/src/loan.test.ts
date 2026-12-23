@@ -93,6 +93,23 @@ describe('extra monthly payments', () => {
     expect(faster.schedule.every((p) => p.payment.minor <= cap)).toBe(true);
   });
 
+  it('never ends with a balloon payment; at a high rate a poisha of rounding ends it early', () => {
+    // Interest rounding used to eat the repayment: ৳1,73,380.76 at 76.10% over 345 months
+    // ended with a ৳1,84,375.99 last payment. The payment rises a poisha instead.
+    const steep = calculateLoan({
+      principal: money(17_338_076n),
+      annualRateBps: 7_610,
+      months: 345,
+    });
+    expect(steep.monthly.minor).toBe(1_099_524n);
+    expect(steep.finalPayment.minor).toBeLessThanOrEqual(steep.monthly.minor);
+    expect(steep.schedule.reduce((sum, p) => sum + p.principal.minor, 0n)).toBe(17_338_076n);
+    // ৳5,000 at 36% over 30 years: a poisha more each month ends it 32 months early.
+    const long = calculateLoan({ principal: money(500_000n), annualRateBps: 3_600, months: 360 });
+    expect(long.schedule).toHaveLength(328);
+    expect(long.finalPayment.minor).toBeLessThanOrEqual(long.monthly.minor);
+  });
+
   it('rejects a negative extra payment', () => {
     expect(() => calculateLoan({ ...base, extraPayment: money(-1n) })).toThrow(RangeError);
   });

@@ -28,7 +28,7 @@ import { api, ApiRequestError } from '@/lib/client-api';
 import { amountInputValue, parseAmountInput } from '@/lib/money';
 import { keys, newIdempotencyKey, useAccountGroups } from '@/lib/queries';
 import { useSession } from '../app-providers';
-import { useT } from '../i18n-provider';
+import { useLocale, useT } from '../i18n-provider';
 import { todayDhaka } from './shared';
 
 interface FormValues {
@@ -84,6 +84,7 @@ function AccountForm({
   onDone: () => void;
 }) {
   const tr = useT();
+  const locale = useLocale();
   const { workspace } = useSession();
   const qc = useQueryClient();
   const groups = useAccountGroups(workspace.id);
@@ -95,7 +96,7 @@ function AccountForm({
     defaultValues: {
       name: account?.name ?? '',
       type: account?.type ?? defaultType,
-      opening: account ? amountInputValue(account.balance) : '',
+      opening: account ? amountInputValue(account.balance, locale) : '',
       openingDate: today,
       group: account ? (account.groupId ?? 'none') : 'default',
       institutionLabel: account?.institutionLabel ?? '',

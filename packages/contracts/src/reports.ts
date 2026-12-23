@@ -93,6 +93,11 @@ export type CashflowMonth = z.infer<typeof cashflowMonthSchema>;
 
 export const cashflowReportSchema = z.object({
   ...reportBase,
+  /**
+   * The month of the earliest income, expense or refund, or null: where a pace average may
+   * start (opening balances are often dated before you started).
+   */
+  firstActivityMonth: monthSchema.nullable(),
   /** Every month of the range, oldest first, zero when nothing happened. */
   months: z.array(cashflowMonthSchema),
   totals: cashflowMonthSchema.omit({ month: true }),

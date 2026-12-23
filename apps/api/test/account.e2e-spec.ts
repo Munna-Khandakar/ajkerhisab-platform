@@ -6,6 +6,7 @@ import {
   or,
   sessions,
   sql,
+  taxScenarios,
   users,
   workspaceMembers,
   workspaces,
@@ -221,6 +222,8 @@ describe('data export (FR-AUTH-006)', () => {
     await addAccount(owner, 'Owner Secret Bank');
     const member = await onboardedUser(h);
     await addMember(owner.workspaceId, member.cookie, 'viewer');
+    await addScenario(owner.workspaceId, 'Owner Secret Plan');
+    await addScenario(member.workspaceId, 'Member Plan');
 
     const res = await h.http.get('/v1/me/export').set('Cookie', member.cookie).expect(200);
     const byId = new Map(
@@ -231,12 +234,20 @@ describe('data export (FR-AUTH-006)', () => {
     );
     expect(byId.get(member.workspaceId)).toMatchObject({ role: 'owner' });
     expect(byId.get(member.workspaceId)!.ledger).not.toBeNull();
+    // Saved tax scenarios come with the planning records of owned workspaces only.
+    const ownPlanning = (
+      byId.get(member.workspaceId) as unknown as {
+        planning: { taxScenarios: { name: string }[] };
+      }
+    ).planning;
+    expect(ownPlanning.taxScenarios.map((t) => t.name)).toEqual(['Member Plan']);
     expect(byId.get(owner.workspaceId)).toMatchObject({
       role: 'viewer',
       ledger: null,
       planning: null,
     });
     expect(JSON.stringify(res.body)).not.toContain('Owner Secret Bank');
+    expect(JSON.stringify(res.body)).not.toContain('Owner Secret Plan');
 
     const zip = unzipSync(
       (
@@ -253,8 +264,22 @@ describe('data export (FR-AUTH-006)', () => {
       ).body as Uint8Array,
     );
     expect(new TextDecoder().decode(zip['accounts.csv'])).not.toContain('Owner Secret Bank');
+    const scenarios = new TextDecoder().decode(zip['tax_scenarios.csv']);
+    expect(scenarios).toContain('Member Plan');
+    expect(scenarios).not.toContain('Owner Secret Plan');
   });
 });
+
+/** A saved tax scenario, inserted directly (its API is covered in tax.e2e-spec.ts). */
+async function addScenario(workspaceId: string, name: string) {
+  await h.database.db.insert(taxScenarios).values({
+    workspaceId,
+    name,
+    incomeYear: '2026-27',
+    ruleVersion: 'bd-individual-finance-act-2026-v1',
+    inputs: { source: 'typed', typedIncome: '100000000' },
+  });
+}
 
 /** Add a second member to a workspace (there is no invite flow yet). */
 const addMember = async (workspaceId: string, cookie: string, role: 'owner' | 'viewer') =>
@@ -276,6 +301,7 @@ describe('account deletion', () => {
   it('requires the account email and then erases the user and their personal workspace', async () => {
     const { cookie, email, workspaceId } = await onboardedUser(h);
     const userId = await userIdOf(cookie);
+    await addScenario(workspaceId, 'Plan to erase');
     const del = (confirmEmail: string) =>
       h.http.delete('/v1/me').set('Cookie', cookie).set('Origin', ORIGIN).send({ confirmEmail });
 
@@ -286,6 +312,12 @@ describe('account deletion', () => {
     expect(await h.database.db.select().from(users).where(eq(users.email, email))).toEqual([]);
     expect(
       await h.database.db.select().from(workspaces).where(eq(workspaces.id, workspaceId)),
+    ).toEqual([]);
+    expect(
+      await h.database.db
+        .select()
+        .from(taxScenarios)
+        .where(eq(taxScenarios.workspaceId, workspaceId)),
     ).toEqual([]);
     expect(
       await h.database.db

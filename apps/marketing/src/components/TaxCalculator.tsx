@@ -1,11 +1,17 @@
 import { useId, useState, useSyncExternalStore, type SubmitEvent } from 'react';
 import { Button, Card, CardTitle, CardDescription } from '@ajkerhisab/ui';
-import { formatInteger, toBanglaDigits, type Locale } from '@ajkerhisab/i18n';
+import { formatDate, formatInteger, toBanglaDigits, type Locale } from '@ajkerhisab/i18n';
 import { BANGLADESH_TAX_RULE } from '@ajkerhisab/calculators';
 import { calculateTaxForm, taxAdviceNotice, type TaxFormInput } from '../lib/tax-form';
 import { CalculatorActions } from './CalculatorActions';
 
 const subscribe = () => () => {};
+/** The rule's income years (oldest first) and the version number it records: never typed here. */
+const YEARS = Object.entries(BANGLADESH_TAX_RULE.years);
+const LATEST_YEAR = YEARS.at(-1)![0];
+const RULE_NUMBER =
+  /-v(\d+)$/.exec(BANGLADESH_TAX_RULE.version)?.[1] ?? BANGLADESH_TAX_RULE.version;
+const dash = (year: string) => year.replace('-', '–');
 const control =
   'w-full rounded-sm border border-control-border bg-control px-3 py-2 text-base text-foreground aria-invalid:border-danger';
 export function TaxCalculator({ locale }: { locale: Locale }) {
@@ -17,7 +23,7 @@ export function TaxCalculator({ locale }: { locale: Locale }) {
     () => false,
   );
   const [form, setForm] = useState<TaxFormInput>({
-    incomeYear: '2026-27',
+    incomeYear: LATEST_YEAR,
     category: 'general',
     income: '',
     eligibleDependants: '0',
@@ -85,12 +91,14 @@ export function TaxCalculator({ locale }: { locale: Locale }) {
             value={form.incomeYear}
             onChange={(e) => change('incomeYear', e.target.value)}
           >
-            <option value="2025-26">
-              {l('2025–26 → assessment 2026–27', '২০২৫–২৬ → করবর্ষ ২০২৬–২৭')}
-            </option>
-            <option value="2026-27">
-              {l('2026–27 → assessment 2027–28', '২০২৬–২৭ → করবর্ষ ২০২৭–২৮')}
-            </option>
+            {YEARS.map(([year, assessment]) => (
+              <option key={year} value={year}>
+                {l(
+                  `${dash(year)} → assessment ${dash(assessment)}`,
+                  toBanglaDigits(`${dash(year)} → করবর্ষ ${dash(assessment)}`),
+                )}
+              </option>
+            ))}
           </select>
         </label>
         <label
@@ -279,7 +287,19 @@ export function TaxCalculator({ locale }: { locale: Locale }) {
           {l('Income Tax Act · section 78', 'আয়কর আইন · ধারা ৭৮')} ↗
         </a>
         <br />
-        {l('Rules checked: 22 December 2026 · version 1', 'নিয়ম যাচাই: ২২ ডিসেম্বর ২০২৬ · সংস্করণ ১')}
+        {(() => {
+          const date = formatDate(
+            new Date(`${BANGLADESH_TAX_RULE.review.reviewedOn}T12:00:00+06:00`),
+            locale,
+            {
+              dateStyle: 'long',
+            },
+          );
+          return l(
+            `Rules checked: ${date} · version ${RULE_NUMBER}`,
+            `নিয়ম যাচাই: ${date} · সংস্করণ ${toBanglaDigits(RULE_NUMBER)}`,
+          );
+        })()}
       </p>
     </Card>
   );

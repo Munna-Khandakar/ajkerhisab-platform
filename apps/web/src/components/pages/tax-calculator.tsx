@@ -30,9 +30,10 @@ import {
   Skeleton,
 } from '@ajkerhisab/ui';
 import { api, ApiRequestError } from '@/lib/client-api';
-import { formatBdt } from '@/lib/money';
+import { formatBdt, parseAmountInput } from '@/lib/money';
 import { keys, useTaxIncome, useTaxScenarios } from '@/lib/queries';
 import {
+  coversDate,
   currentIncomeYear,
   defaultCategoryIds,
   emptyForm,
@@ -80,6 +81,8 @@ export function TaxCalculatorPage() {
   const [notice, setNotice] = useState<{ key: 'saved' | 'opened'; name: string } | null>(null);
   const [creatingGoal, setCreatingGoal] = useState(false);
   const [goal, setGoal] = useState<Goal | null>(null);
+  // Open while it holds values or you open it; never shut by itself while you type in it.
+  const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
 
   const data = income.data && income.data.incomeYear === incomeYear ? income.data : null;
   const categoryIds = picked ?? (data ? defaultCategoryIds(data) : []);
@@ -94,10 +97,11 @@ export function TaxCalculatorPage() {
       : null;
 
   const open = (scenario: TaxScenario) => {
-    const next = formFromInputs(scenario.inputs);
+    const next = formFromInputs(scenario.inputs, locale);
     setIncomeYear(scenario.incomeYear);
     setForm(next);
     setPicked(next.categoryIds);
+    setAdjustmentsOpen(hasAdjustments(next));
     setOpened(scenario);
     setNotice({ key: 'opened', name: scenario.name });
   };
@@ -115,6 +119,17 @@ export function TaxCalculatorPage() {
         subtitle={tr('taxCalc.subtitle')}
         actions={plan.result ? <PrintButton /> : null}
       />
+
+      {coversDate(today) ? null : (
+        <p
+          role="note"
+          data-testid="tax-year-not-covered"
+          className="mb-4 flex gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
+        >
+          <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+          <span>{tr('taxCalc.yearNotCovered', { year: year(TAX_INCOME_YEARS.at(-1)!) })}</span>
+        </p>
+      )}
 
       <div
         role="note"
@@ -268,7 +283,11 @@ export function TaxCalculatorPage() {
             {tr('taxCalc.firstTime')}
           </label>
 
-          <details className="grid gap-3 rounded-lg border p-3" open={hasAdjustments(form)}>
+          <details
+            className="grid gap-3 rounded-lg border p-3"
+            open={adjustmentsOpen || hasAdjustments(form)}
+            onToggle={(e) => setAdjustmentsOpen(e.currentTarget.open)}
+          >
             <summary className="cursor-pointer text-sm font-semibold">
               {tr('taxCalc.adjustments')}
             </summary>
@@ -322,12 +341,31 @@ export function TaxCalculatorPage() {
                 className="font-semibold text-emerald underline"
               >
                 {tr('taxCalc.source')}
+              </a>{' '}
+              <a
+                href={BANGLADESH_TAX_RULE.rebateSource}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-emerald underline"
+              >
+                {tr('taxCalc.rebateSource')}
               </a>
             </span>
           </p>
         </Card>
 
-        <div className="grid min-w-0 content-start gap-4" aria-live="polite">
+        <div className="grid min-w-0 content-start gap-4">
+          {/* Announce the headline only, not the whole column on every keystroke. */}
+          <p className="sr-only" aria-live="polite">
+            {plan.result
+              ? tr('taxCalc.liveResult', {
+                  amount: formatBdt(plan.result.liability.minor.toString(), locale),
+                })
+              : ''}
+          </p>
+          {plan.result ? (
+            <PrintedInputs form={fullForm} data={data} incomeYear={incomeYear} />
+          ) : null}
           {notice ? (
             <p role="status" className="text-sm font-semibold text-success print:hidden">
               {tr(`taxCalc.scenarios.${notice.key}`, { name: notice.name })}
@@ -456,6 +494,8 @@ function IncomeCard({
     form.source === 'records' && data
       ? data.categories.filter((c) => form.categoryIds.includes(c.categoryId))
       : [];
+  // Recurring income already due but not recorded: counted with the forecast, shown apart.
+  const showDue = form.includeForecast && chosen.some((c) => c.due !== '0');
   const row = (label: string, amount: string, strong = false, testId?: string) => (
     <div className={`flex justify-between gap-3 ${strong ? 'font-semibold' : ''}`}>
       <dt className={strong ? '' : 'text-muted-foreground'}>{label}</dt>
@@ -489,6 +529,11 @@ function IncomeCard({
                   <th scope="col" className={`${th} text-right`}>
                     {tr('taxCalc.col.actual')}
                   </th>
+                  {showDue ? (
+                    <th scope="col" className={`${th} text-right`}>
+                      {tr('taxCalc.col.due')}
+                    </th>
+                  ) : null}
                   {form.includeForecast ? (
                     <th scope="col" className={`${th} text-right`}>
                       {tr('taxCalc.col.projected')}
@@ -503,6 +548,7 @@ function IncomeCard({
                       {c.archived ? tr('taxCalc.archived', { name: c.name }) : c.name}
                     </th>
                     <td className={`${td} text-right`}>{money(c.actual)}</td>
+                    {showDue ? <td className={`${td} text-right`}>{money(c.due)}</td> : null}
                     {form.includeForecast ? (
                       <td className={`${td} text-right`}>{money(c.projected)}</td>
                     ) : null}
@@ -516,6 +562,9 @@ function IncomeCard({
                       {tr('taxCalc.row.total')}
                     </th>
                     <td className={`${td} text-right`}>{money(plan.gross.actual)}</td>
+                    {showDue ? (
+                      <td className={`${td} text-right`}>{money(plan.gross.due)}</td>
+                    ) : null}
                     {form.includeForecast ? (
                       <td className={`${td} text-right`}>{money(plan.gross.projected)}</td>
                     ) : null}
@@ -588,42 +637,121 @@ function ResultCard({
             : line(tr('taxCalc.remaining'), result.remaining.minor)
           : null}
       </dl>
-      <details className="text-sm" open={false}>
-        <summary className="cursor-pointer font-semibold print:hidden">
-          {tr('taxCalc.bands')}
-        </summary>
-        <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-left text-sm" data-testid="tax-bands">
-            <thead className="text-muted-foreground">
-              <tr className="border-b">
-                <th scope="col" className={th}>
-                  {tr('taxCalc.col.rate')}
-                </th>
-                <th scope="col" className={`${th} text-right`}>
-                  {tr('taxCalc.col.bandIncome')}
-                </th>
-                <th scope="col" className={`${th} text-right`}>
-                  {tr('taxCalc.col.tax')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.rows.map((r, i) => (
-                <tr key={i} className="border-b">
-                  <th scope="row" className={`${td} font-normal`}>
-                    {localizeDigits(`${r.rate}%`, locale)}
-                  </th>
-                  <td className={`${td} text-right`}>{money(r.income.minor)}</td>
-                  <td className={`${td} text-right`}>{money(r.tax.minor)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <details className="text-sm print:hidden">
+        <summary className="cursor-pointer font-semibold">{tr('taxCalc.bands')}</summary>
+        <BandTable result={result} testId="tax-bands" />
       </details>
+      {/* A closed <details> doesn't print, so the printout gets its own copy. */}
+      <div className="hidden text-sm print:block">
+        <p className="font-semibold">{tr('taxCalc.bands')}</p>
+        <BandTable result={result} />
+      </div>
       <p className="hidden text-xs text-muted-foreground print:block">{tr('taxCalc.advice')}</p>
       {children}
     </Card>
+  );
+}
+
+function BandTable({
+  result,
+  testId,
+}: {
+  result: NonNullable<TaxPlan['result']>;
+  testId?: string;
+}) {
+  const tr = useT();
+  const locale = useLocale();
+  const money = (minor: bigint) => formatBdt(minor.toString(), locale);
+  return (
+    <div className="mt-2 overflow-x-auto">
+      <table className="w-full text-left text-sm" data-testid={testId}>
+        <thead className="text-muted-foreground">
+          <tr className="border-b">
+            <th scope="col" className={th}>
+              {tr('taxCalc.col.rate')}
+            </th>
+            <th scope="col" className={`${th} text-right`}>
+              {tr('taxCalc.col.bandIncome')}
+            </th>
+            <th scope="col" className={`${th} text-right`}>
+              {tr('taxCalc.col.tax')}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {result.rows.map((r, i) => (
+            <tr key={i} className="border-b">
+              <th scope="row" className={`${td} font-normal`}>
+                {localizeDigits(`${r.rate}%`, locale)}
+              </th>
+              <td className={`${td} text-right`}>{money(r.income.minor)}</td>
+              <td className={`${td} text-right`}>{money(r.tax.minor)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The inputs, for the printout only (the input card doesn't print). FR-CALC-008. */
+function PrintedInputs({
+  form,
+  data,
+  incomeYear,
+}: {
+  form: TaxForm;
+  data: TaxIncome | null;
+  incomeYear: TaxIncomeYear;
+}) {
+  const tr = useT();
+  const locale = useLocale();
+  const yesNo = (v: boolean) => tr(v ? 'common.yes' : 'common.no');
+  const amount = (text: string) => {
+    const minor = text.trim() ? parseAmountInput(text) : '0';
+    return minor === null ? text : formatBdt(minor, locale);
+  };
+  const names =
+    data?.categories
+      .filter((c) => form.categoryIds.includes(c.categoryId))
+      .map((c) => c.name)
+      .join(', ') ?? '';
+  const rows: [string, string][] = [
+    [
+      tr('taxCalc.incomeYear'),
+      tr('taxCalc.incomeYearOption', {
+        year: localizeDigits(incomeYear, locale),
+        assessment: localizeDigits(BANGLADESH_TAX_RULE.years[incomeYear], locale),
+      }),
+    ],
+    [tr('taxCalc.incomeFrom'), tr(`taxCalc.incomeFrom.${form.source}`)],
+    ...(form.source === 'records'
+      ? ([
+          [tr('taxCalc.categories'), names || tr('taxCalc.income.none')],
+          [tr('taxCalc.includeForecast'), yesNo(form.includeForecast)],
+        ] as [string, string][])
+      : []),
+    [tr('taxCalc.exemptions'), amount(form.exemptions)],
+    [tr('taxCalc.category'), tr(`taxCalc.category.${form.category}`)],
+    [tr('taxCalc.dependants'), localizeDigits(form.dependants.trim() || '0', locale)],
+    [tr('taxCalc.firstTime'), yesNo(form.firstTime)],
+    [tr('taxCalc.rebate'), amount(form.rebate)],
+    [tr('taxCalc.surcharge'), amount(form.surcharge)],
+    [tr('taxCalc.paid'), amount(form.paid)],
+    [tr('taxCalc.confirm'), yesNo(form.confirmed)],
+  ];
+  return (
+    <section className="hidden gap-1 text-sm print:grid" aria-hidden>
+      <p className="font-semibold">{tr('taxCalc.print.inputs')}</p>
+      <dl className="grid gap-1">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-3">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-right">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

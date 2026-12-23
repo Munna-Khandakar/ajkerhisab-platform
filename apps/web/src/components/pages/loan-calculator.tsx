@@ -70,14 +70,14 @@ export function LoanCalculatorPage() {
     setDebtId(id);
     const debt = debtChoices.find((d) => d.id === id);
     if (!debt) return;
-    setPrincipal(amountInputValue(debt.outstanding));
+    setPrincipal(amountInputValue(debt.outstanding, locale));
     const left = monthsUntil(debt.dueDate, today);
-    if (left !== null) setTerm(String(left));
+    if (left !== null) setTerm(locale === 'bn' ? toBanglaDigits(String(left)) : String(left));
   };
   const pickCard = (id: string) => {
     setCardId(id);
     const card = cardChoices.find((a) => a.id === id);
-    if (card) setPrincipal(amountInputValue(card.balance));
+    if (card) setPrincipal(amountInputValue(card.balance, locale));
   };
 
   const principalMinor = parseTransactionAmount(principal);
@@ -228,7 +228,11 @@ export function LoanCalculatorPage() {
           </p>
         </Card>
 
-        <div className="grid min-w-0 content-start gap-4" aria-live="polite">
+        <div className="grid min-w-0 content-start gap-4">
+          {/* Announce the headline only, not the whole column on every keystroke. */}
+          <p className="sr-only" aria-live="polite">
+            {plan ? tr('loanCalc.liveResult', { amount: money(plan.monthly) }) : ''}
+          </p>
           {!plan || !inputs ? (
             <Card>
               <p className="text-sm text-muted-foreground">{tr('loanCalc.prompt')}</p>
@@ -286,6 +290,11 @@ export function LoanCalculatorPage() {
                     </div>
                   ) : null}
                 </dl>
+                {inputs.extra === '0' && plan.payments < inputs.months ? (
+                  <p className="text-xs text-muted-foreground" data-testid="loan-ends-early">
+                    {tr('loanCalc.endsEarly', { count: inputs.months - plan.payments })}
+                  </p>
+                ) : null}
                 {plan.saving ? (
                   <p className="text-sm" data-testid="loan-extra">
                     {plan.saving.months === 0

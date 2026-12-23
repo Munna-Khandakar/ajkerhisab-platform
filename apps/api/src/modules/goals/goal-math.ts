@@ -39,9 +39,11 @@ export function goalFigures(input: {
   const pace = recentNet > 0n ? recentNet / PACE_MONTHS : 0n;
   let estimatedMonth: string | null = null;
   if (!reached && pace > 0n) {
+    // This month counts as the first, as in "needed per month" and the savings calculator: a
+    // pace equal to the monthly amount needed reaches the target in the target date's month.
     const months = ceilDiv(remaining, pace);
     if (months <= BigInt(MAX_ESTIMATE_MONTHS))
-      estimatedMonth = shiftMonth(thisMonth, Number(months));
+      estimatedMonth = shiftMonth(thisMonth, Number(months) - 1);
   }
 
   // Needed per month: what's left spread over the months up to the target date's month, this

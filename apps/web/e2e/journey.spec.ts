@@ -32,9 +32,11 @@ test('new user: sign in, onboard, explore features, review activity and settings
   await expect(page.getByRole('heading', { name: 'Connect an AI application' })).toBeVisible();
   await expect(page.getByText('AI Connect is turned off')).toHaveCount(0);
 
-  // An unbuilt page is honest about it.
+  // All calculators: a card for each, and the tab title follows the page.
   await page.goto('/tools');
-  await expect(page.getByRole('heading', { name: 'All calculators is being built' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All calculators' })).toBeVisible();
+  await expect(page.getByTestId('tools-list').getByRole('link')).toHaveCount(3);
+  await expect(page).toHaveTitle('All calculators · AjkerHisab');
 
   // Activity log
   await navigate(page, 'Activity log');

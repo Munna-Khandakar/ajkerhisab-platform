@@ -44,6 +44,16 @@ test('tax estimate: recorded income, verified exemptions, scenarios', async ({ p
   await page.getByLabel(/I am a resident individual/).check();
   await expect(page.getByTestId('tax-liability')).toHaveText('৳10,000.00');
 
+  // "Save for this tax" opens the goal form filled in: the tax, by 30 June. Nothing saved yet.
+  await page.getByRole('button', { name: 'Save for this tax' }).click();
+  const goalDialog = page.getByRole('dialog');
+  await expect(goalDialog.getByLabel('Target amount (BDT)')).toHaveValue('10000');
+  await expect(goalDialog.getByLabel('Target date (optional)')).toHaveValue(
+    `${startYear + 1}-06-30`,
+  );
+  await page.keyboard.press('Escape');
+  await expect(goalDialog).toBeHidden();
+
   // Leave out Freelancing: ৳4,50,000 taxable → ৳5,000.
   await page.getByTestId('tax-categories').getByLabel('Freelancing').uncheck();
   await expect(page.getByTestId('tax-gross')).toHaveText('৳6,00,000.00');

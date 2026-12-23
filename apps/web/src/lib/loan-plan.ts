@@ -62,7 +62,10 @@ export interface LoanPlan {
   total: string;
   interest: string;
   finalPayment: string;
-  /** Number of payments (fewer than the term with an extra payment). */
+  /**
+   * Number of payments: fewer than the term with an extra payment, or when rounding the payment
+   * up to the poisha ends it early (a high rate over a long term).
+   */
   payments: number;
   firstMonth: string;
   lastMonth: string;

@@ -3,11 +3,11 @@ import type { MessageKey } from '@ajkerhisab/i18n';
 /**
  * Navigation from the approved prototype (design/prototypes/dashboard/assets/personal.js,
  * shell()). `status` is honest about what exists:
- * - ready:    implemented
- * - building: Personal Finance page arriving with the ledger (Phase 3+), shows an empty state
- * - soon:     a Coming Soon feature (locked; links to Explore Features)
+ * - ready: implemented
+ * - soon:  a Coming Soon feature (locked; links to Explore Features)
+ * (Pages once marked "building" all exist since the Phase 5 review; that state is gone.)
  */
-export type NavStatus = 'ready' | 'building' | 'soon';
+export type NavStatus = 'ready' | 'soon';
 
 export interface NavLeaf {
   href: string;
@@ -43,7 +43,6 @@ export type NavIcon =
   | 'bell'
   | 'settings';
 
-const b = (href: string, label: MessageKey): NavLeaf => ({ href, label, status: 'building' });
 const r = (href: string, label: MessageKey): NavLeaf => ({ href, label, status: 'ready' });
 
 export const navigation: NavGroup[] = [
@@ -104,10 +103,10 @@ export const navigation: NavGroup[] = [
         ],
       },
       {
-        ...b('/tools', 'nav.calculators'),
+        ...r('/tools', 'nav.calculators'),
         icon: 'calculator',
         children: [
-          b('/tools', 'nav.calculators.all'),
+          r('/tools', 'nav.calculators.all'),
           r('/tools/tax', 'nav.calculators.tax'),
           r('/tools/savings', 'nav.calculators.savings'),
           r('/tools/loan', 'nav.calculators.loan'),
@@ -142,9 +141,6 @@ export const navigation: NavGroup[] = [
 export const pages: NavLeaf[] = navigation
   .flatMap((g) => g.items.flatMap((item) => (item.children ? item.children : [item])))
   .filter((p, i, all) => all.findIndex((q) => q.href === p.href) === i);
-
-/** Pages that exist but are still being built (rendered by the (app)/[...section] route). */
-export const buildingPages = pages.filter((p) => p.status === 'building');
 
 export function findPage(pathname: string): NavLeaf | undefined {
   return pages.find((p) => p.href === pathname);

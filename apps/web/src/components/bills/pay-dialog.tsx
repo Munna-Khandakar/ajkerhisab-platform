@@ -54,7 +54,7 @@ function PayForm({ bill, onDone }: { bill: Bill; onDone: () => void }) {
   const accounts = lookups.accounts.filter(
     (a) => !a.archived && (!isLiabilityType(a.type) || a.type === 'credit_card'),
   );
-  const [amount, setAmount] = useState(amountInputValue(bill.outstanding));
+  const [amount, setAmount] = useState(amountInputValue(bill.outstanding, locale));
   const [accountId, setAccountId] = useState('');
   const [date, setDate] = useState(today);
   const [note, setNote] = useState('');

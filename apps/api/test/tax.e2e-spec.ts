@@ -187,14 +187,17 @@ describe.skipIf(!supported)('tax income', () => {
       .send({ status: 'paused' })
       .expect(200);
     await template({ kind: 'expense', categoryId: s.groceries.id, name: 'Rent' });
+    // Due today and not recorded: neither actual nor ahead, so it's counted as due.
+    await template({ name: 'Tuition', categoryId: s.other.id, amount: '250000', startDate: today });
 
     const result = await income(s);
     expect(result).toMatchObject({ incomeYear, from: yearStart, to: yearEnd, asOf: today });
     const row = (id: string) => result.categories.find((c) => c.categoryId === id)!;
     const salaryActual = 5_000_000n + (yearStart <= today ? 4_000_000n : 0n);
     expect(row(s.salary.id).actual).toBe(salaryActual.toString());
-    expect(row(s.freelance.id)).toMatchObject({ actual: '300000', projected: '0' });
-    expect(row(s.other.id)).toMatchObject({ actual: '0', projected: '0' });
+    expect(row(s.freelance.id)).toMatchObject({ actual: '300000', due: '0', projected: '0' });
+    expect(row(s.other.id)).toMatchObject({ actual: '0', due: '250000' });
+    expect(row(s.salary.id).due).toBe('0');
     // The 1st of every month from next month to June.
     const months =
       nextMonthStart <= yearEnd
@@ -333,6 +336,14 @@ describe('tax scenarios', () => {
       .post(`${base(b.user)}/tax/scenarios`, scenario(b, { categoryIds: [a.salary.id] }))
       .expect(400);
     expect(foreign.body.code).toBe('unknown_category');
+    // …nor written into one of B's own scenarios.
+    const own = (await asB.post(`${base(b.user)}/tax/scenarios`, scenario(b)).expect(201))
+      .body as TaxScenario;
+    const foreignPut = await asB
+      .put(`${base(b.user)}/tax/scenarios/${own.id}`, scenario(b, { categoryIds: [a.salary.id] }))
+      .expect(400);
+    expect(foreignPut.body.code).toBe('unknown_category');
+    await asB.delete(`${base(b.user)}/tax/scenarios/${own.id}`).expect(204);
     // B sees none of A's income or scenarios.
     expect((await asB.get(`${base(b.user)}/tax/scenarios`).expect(200)).body.scenarios).toEqual([]);
     const bIncome = (await asB.get(`${base(b.user)}/tax/income?incomeYear=2026-27`).expect(200))
@@ -347,5 +358,48 @@ describe('tax scenarios', () => {
           .expect(200)
       ).body.scenarios,
     ).toEqual([expect.objectContaining({ id: saved.id, name: 'This year' })]);
+  });
+
+  it('needs a session and a trusted Origin, and a well-formed scenario id', async () => {
+    const s = await setup();
+    const url = `${base(s.user)}/tax/scenarios`;
+    await h.http.get(url).set('Origin', ORIGIN).expect(401);
+    await h.http
+      .get(`${base(s.user)}/tax/income?incomeYear=2026-27`)
+      .set('Origin', ORIGIN)
+      .expect(401);
+    await h.http.post(url).set('Cookie', s.user.cookie).send(scenario(s)).expect(403);
+    await as(s.user).put(`${url}/not-a-uuid`, scenario(s)).expect(400);
+    await as(s.user).delete(`${url}/not-a-uuid`).expect(400);
+  });
+
+  it('leaves an unreadable stored scenario out of the list instead of failing it', async () => {
+    const s = await setup();
+    const url = `${base(s.user)}/tax/scenarios`;
+    const good = (await as(s.user).post(url, scenario(s)).expect(201)).body as TaxScenario;
+    // Written outside the API: inputs of an older shape, and a year no rule covers.
+    const [broken] = await h.database.db
+      .insert(taxScenarios)
+      .values([
+        {
+          workspaceId: s.user.workspaceId,
+          name: 'Old shape',
+          incomeYear: '2026-27',
+          ruleVersion: 'bd-individual-finance-act-2026-v1',
+          inputs: { source: 'records' },
+        },
+        {
+          workspaceId: s.user.workspaceId,
+          name: 'Retired year',
+          incomeYear: '2019-20',
+          ruleVersion: 'old',
+          inputs: good.inputs,
+        },
+      ])
+      .returning();
+    const list = (await as(s.user).get(url).expect(200)).body as { scenarios: TaxScenario[] };
+    expect(list.scenarios.map((x) => x.id)).toEqual([good.id]);
+    // It can still be deleted by id.
+    await as(s.user).delete(`${url}/${broken!.id}`).expect(204);
   });
 });

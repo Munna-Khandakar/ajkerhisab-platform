@@ -6,7 +6,7 @@ import {
   type TaxpayerCategory,
   type TaxScenarioInputs,
 } from '@ajkerhisab/contracts';
-import { toLatinDigits } from '@ajkerhisab/i18n';
+import { toLatinDigits, type Locale } from '@ajkerhisab/i18n';
 import { money } from '@ajkerhisab/money';
 import { amountInputValue, parseAmountInput } from './money';
 
@@ -19,13 +19,23 @@ import { amountInputValue, parseAmountInput } from './money';
 /** Income years the current tax rule covers, oldest first. */
 export const TAX_INCOME_YEARS = Object.keys(BANGLADESH_TAX_RULE.years) as TaxIncomeYear[];
 
-/** The July–June income year containing `today`, or the latest covered year. */
+const incomeYearOf = (date: string) => {
+  const year = Number(date.slice(0, 4)) - (Number(date.slice(5, 7)) < 7 ? 1 : 0);
+  return `${year}-${String((year + 1) % 100).padStart(2, '0')}`;
+};
+
+/** Whether the tax rule covers the income year containing `date`. */
+export function coversDate(date: string): boolean {
+  return (TAX_INCOME_YEARS as string[]).includes(incomeYearOf(date));
+}
+
+/**
+ * The July–June income year containing `today`, or the latest covered year (the page then says
+ * the current year's rule isn't available yet: see `coversDate`).
+ */
 export function currentIncomeYear(today: string): TaxIncomeYear {
-  const year = Number(today.slice(0, 4)) - (Number(today.slice(5, 7)) < 7 ? 1 : 0);
-  const name = `${year}-${String((year + 1) % 100).padStart(2, '0')}`;
-  return (TAX_INCOME_YEARS as string[]).includes(name)
-    ? (name as TaxIncomeYear)
-    : TAX_INCOME_YEARS.at(-1)!;
+  const name = incomeYearOf(today);
+  return coversDate(today) ? (name as TaxIncomeYear) : TAX_INCOME_YEARS.at(-1)!;
 }
 
 /** What the page's inputs hold: text as typed, so errors can point at a field. */
@@ -62,11 +72,18 @@ export type TaxError =
   | 'rebateTooHigh'
   | 'confirm';
 
-/** The categories counted by default: Salary and Freelance (the seeded ones). */
+const DEFAULT_KEYS = new Set(['salary', 'freelance']);
+
+/**
+ * The categories counted by default: Salary and Freelancing (the seeded ones) and their
+ * subcategories, archived ones included while they hold income in the year (the API lists an
+ * archived category only then).
+ */
 export function defaultCategoryIds(income: TaxIncome): string[] {
   return income.categories
-    .filter((c) => c.defaultKey === 'salary' || c.defaultKey === 'freelance')
-    .filter((c) => !c.archived)
+    .filter(
+      (c) => DEFAULT_KEYS.has(c.defaultKey ?? '') || DEFAULT_KEYS.has(c.parentDefaultKey ?? ''),
+    )
     .map((c) => c.categoryId);
 }
 
@@ -90,6 +107,8 @@ export function emptyForm(categoryIds: string[] = []): TaxForm {
 
 export interface GrossIncome {
   actual: string;
+  /** Recurring income due this year but not recorded yet (with the forecast). */
+  due: string;
   projected: string;
   expected: string;
   gross: string;
@@ -145,20 +164,25 @@ export function taxPlan(
   // Gross income: from the chosen categories (actual, projected, expected) or as typed.
   let gross: GrossIncome | null = null;
   if (form.source === 'typed' && typedIncome !== null) {
-    gross = { actual: '0', projected: '0', expected: '0', gross: typedIncome };
+    gross = { actual: '0', due: '0', projected: '0', expected: '0', gross: typedIncome };
   } else if (form.source === 'records' && income && expected !== null) {
     const chosen = new Set(form.categoryIds);
     let actual = 0n;
+    let due = 0n;
     let projected = 0n;
     for (const c of income.categories) {
       if (!chosen.has(c.categoryId)) continue;
       actual += BigInt(c.actual);
-      if (form.includeForecast) projected += BigInt(c.projected);
+      if (form.includeForecast) {
+        due += BigInt(c.due);
+        projected += BigInt(c.projected);
+      }
     }
-    const sum = actual + projected + BigInt(expected);
+    const sum = actual + due + projected + BigInt(expected);
     const total = sum > MAX_MINOR ? MAX_MINOR : sum;
     gross = {
       actual: actual.toString(),
+      due: due.toString(),
       projected: projected.toString(),
       expected,
       gross: (total > 0n ? total : 0n).toString(),
@@ -232,14 +256,14 @@ export function taxPlan(
 }
 
 /** A saved scenario back into the form. */
-export function formFromInputs(inputs: TaxScenarioInputs): TaxForm {
-  const text = (minor: string) => (minor === '0' ? '' : amountInputValue(minor));
+export function formFromInputs(inputs: TaxScenarioInputs, locale: Locale = 'en'): TaxForm {
+  const text = (minor: string) => (minor === '0' ? '' : amountInputValue(minor, locale));
   return {
     source: inputs.source,
     categoryIds: inputs.categoryIds,
     includeForecast: inputs.includeForecast,
     expected: text(inputs.expected),
-    typedIncome: inputs.source === 'typed' ? amountInputValue(inputs.typedIncome) : '',
+    typedIncome: inputs.source === 'typed' ? amountInputValue(inputs.typedIncome, locale) : '',
     exemptions: text(inputs.exemptions),
     category: inputs.category,
     dependants: String(inputs.eligibleDependants),

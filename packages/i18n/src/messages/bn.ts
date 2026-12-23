@@ -32,6 +32,8 @@ export const bn: Record<MessageKey, string> = {
   'common.currency': 'মুদ্রা',
   'common.timeZone': 'সময় অঞ্চল',
   'common.you': 'আপনি',
+  'common.yes': 'হ্যাঁ',
+  'common.no': 'না',
   'common.skipToContent': 'মূল অংশে যান',
   'common.signOut': 'সাইন আউট',
 
@@ -67,6 +69,9 @@ export const bn: Record<MessageKey, string> = {
   'nav.calculators.tax': 'আয়কর ক্যালকুলেটর',
   'nav.calculators.savings': 'সঞ্চয় ক্যালকুলেটর',
   'nav.calculators.loan': 'ঋণ ক্যালকুলেটর',
+  'tools.subtitle':
+    'নিজের হিসাব দিয়ে পরিকল্পনা করুন। শুধু আনুমানিক হিসাব: আপনি না চাইলে কিছুই সেভ হয় না।',
+  'tools.open': 'খুলুন',
   'nav.aiConnect': 'AI সংযোগ',
   'nav.automations': 'অটোমেশন',
   'nav.organization': 'সংগঠন',
@@ -428,11 +433,6 @@ export const bn: Record<MessageKey, string> = {
   'dashboard.debts.empty': 'খোলা কোনো ঋণ বা ধার দেওয়া টাকা নেই।',
   'dashboard.debts.more': 'বিস্তারিত',
 
-  'building.title': '{page} তৈরি হচ্ছে',
-  'building.body':
-    'ব্যক্তিগত হিসাবের এই অংশটি পরবর্তী রিলিজে ডাবল-এন্ট্রি লেজারের সাথে আসবে। এখানে কিছুই কৃত্রিম নয় — চালু হলে আপনার রেকর্ড হবে বাস্তব ও সুরক্ষিত।',
-  'building.back': 'ড্যাশবোর্ডে ফিরুন',
-
   'features.title': 'আরও সুবিধা',
   'features.subtitle':
     'যা দরকার তা চালু করুন। "শীঘ্রই আসছে" চিহ্নিত সুবিধাগুলো পরিকল্পনায় আছে — জানাতে বলুন।',
@@ -783,6 +783,7 @@ export const bn: Record<MessageKey, string> = {
   'savingsCalc.invalidSaved': 'ইতিমধ্যে জমানো পরিমাণ লিখুন অথবা ঘরটি খালি রাখুন।',
   'savingsCalc.prompt': 'পরিকল্পনা দেখতে লক্ষ্যের পরিমাণ ও তারিখ লিখুন।',
   'savingsCalc.monthly': 'প্রতি মাসে জমান',
+  'savingsCalc.liveResult': 'প্রতি মাসে জমান: {amount}',
   'savingsCalc.months': '{count} মাস, {from} থেকে {to}',
   'savingsCalc.oneMonth': 'শুধু এই মাস ({month})',
   'savingsCalc.remaining': '{start} থেকে শুরু করে আরও দরকার: {amount}।',
@@ -830,11 +831,14 @@ export const bn: Record<MessageKey, string> = {
   'loanCalc.invalidExtra': 'অতিরিক্ত পরিমাণ লিখুন অথবা ঘরটি খালি রাখুন।',
   'loanCalc.prompt': 'মাসিক কিস্তি দেখতে পরিমাণ, হার ও মেয়াদ লিখুন।',
   'loanCalc.monthly': 'মাসিক কিস্তি (ইএমআই)',
+  'loanCalc.liveResult': 'মাসিক কিস্তি: {amount}',
   'loanCalc.payments': '{count}টি কিস্তি, {from} থেকে {to}',
   'loanCalc.onePayment': 'একটি কিস্তি, {month}-এ',
   'loanCalc.total': 'মোট পরিশোধ',
   'loanCalc.interest': 'মোট সুদ',
   'loanCalc.finalPayment': 'শেষ কিস্তি',
+  'loanCalc.endsEarly':
+    'কিস্তি পয়সা পর্যন্ত বাড়িয়ে ধরায় ঋণটি মেয়াদের {count} মাস আগে শেষ হয় (দীর্ঘ মেয়াদে উচ্চ সুদে)।',
   'loanCalc.extraSaving':
     'প্রতি মাসে {amount} বেশি দিলে {count} মাস আগে শেষ হয় এবং {interest} সুদ বাঁচে।',
   'loanCalc.extraSavingOne':
@@ -866,6 +870,11 @@ export const bn: Record<MessageKey, string> = {
     'শুধু নিবাসী ব্যক্তির সাধারণ হারের আয়। বিশেষ হার, চূড়ান্ত করদায় ও টার্নওভার কর এতে নেই।',
   'taxCalc.rulesChecked': 'কর নিয়ম যাচাই: {date}।',
   'taxCalc.source': 'সরকারি উৎস',
+  'taxCalc.rebateSource': 'রিবেটের বিধান (আয়কর আইন)',
+  'taxCalc.liveResult': 'বছরের আনুমানিক কর: {amount}',
+  'taxCalc.print.inputs': 'ইনপুট',
+  'taxCalc.yearNotCovered':
+    'চলতি আয়বর্ষের কর বিধি এখনও যোগ হয়নি। এই হিসাবে {year} ব্যবহার করা হয়েছে, বিধিটি যে শেষ বছর পর্যন্ত প্রযোজ্য।',
   'taxCalc.incomeYear': 'আয়বর্ষ',
   'taxCalc.incomeYearOption': '{year} (করবর্ষ {assessment})',
   'taxCalc.incomeFrom': 'আয়ের উৎস',
@@ -873,7 +882,7 @@ export const bn: Record<MessageKey, string> = {
   'taxCalc.incomeFrom.typed': 'আমি পরিমাণ লিখে দেব',
   'taxCalc.categories': 'যে আয়ের ক্যাটাগরি গণনা হবে',
   'taxCalc.categoriesHint':
-    'বেতন ও ফ্রিল্যান্স ডিফল্টভাবে গণনা হয়। করমুক্ত আয়, বা বিশেষ বা চূড়ান্ত হারে করযোগ্য আয় বাদ দিন।',
+    'বেতন ও ফ্রিল্যান্সিং (এবং এদের উপ-ক্যাটাগরি) ডিফল্টভাবে গণনা হয়। করমুক্ত আয়, বা বিশেষ বা চূড়ান্ত হারে করযোগ্য আয় বাদ দিন।',
   'taxCalc.archived': '{name} (আর্কাইভ করা)',
   'taxCalc.noCategories': 'এখনও কোনো আয়ের ক্যাটাগরি নেই।',
   'taxCalc.includeForecast': 'এ বছরের বাকি নিয়মিত আয় যোগ করুন',
@@ -912,6 +921,7 @@ export const bn: Record<MessageKey, string> = {
   'taxCalc.col.category': 'ক্যাটাগরি',
   'taxCalc.col.actual': 'এখন পর্যন্ত লেখা',
   'taxCalc.col.projected': 'সামনের নিয়মিত আয়',
+  'taxCalc.col.due': 'পাওনা, এখনও লেখা হয়নি',
   'taxCalc.row.total': 'মোট',
   'taxCalc.row.expected': 'অন্য প্রত্যাশিত আয়',
   'taxCalc.row.gross': 'মোট আয়',

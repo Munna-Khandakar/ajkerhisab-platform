@@ -29,13 +29,14 @@ describe('goal math', () => {
   });
 
   it('estimates completion from the last 90 days, rounding the pace down and months up', () => {
-    // 30,001 over 90 days → 10,000 a month (rounded down); 50,000 left → 5 months.
+    // 30,001 over 90 days → 10,000 a month (rounded down); 50,000 left → 5 months, this month
+    // (December) the first: December to April.
     const f = goalFigures({ ...base, saved: 50_000n, recentNet: 30_001n });
     expect(f.monthlyPace).toBe(10_000n);
-    expect(f.estimatedMonth).toBe('2027-05');
+    expect(f.estimatedMonth).toBe('2027-04');
     // 50,000 left at 9,999 a month → 6 months (rounded up).
     expect(goalFigures({ ...base, saved: 50_000n, recentNet: 29_997n }).estimatedMonth).toBe(
-      '2027-06',
+      '2027-05',
     );
     // No pace, a withdrawal-heavy pace, or a pace of a few poisha: no estimate.
     expect(goalFigures({ ...base, recentNet: 0n })).toMatchObject({
@@ -47,6 +48,14 @@ describe('goal math', () => {
     expect(
       goalFigures({ ...base, target: 100_000_000_000n, recentNet: 3n }).estimatedMonth,
     ).toBeNull();
+  });
+
+  it('agrees with "needed per month": a pace equal to it reaches the target in the target month', () => {
+    // 1,00,000 by March, from December: 4 months, 25,000 a month. A pace of 25,000 → March.
+    const f = goalFigures({ ...base, recentNet: 75_000n, targetDate: '2027-03-31' });
+    expect(f.neededPerMonth).toBe(25_000n);
+    expect(f.monthlyPace).toBe(25_000n);
+    expect(f.estimatedMonth).toBe('2027-03');
   });
 
   it('spreads what is left over the months to the target date, this month included', () => {

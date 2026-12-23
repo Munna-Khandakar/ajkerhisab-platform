@@ -29,7 +29,7 @@ import { amountInputValue, parseTransactionAmount } from '@/lib/money';
 import { keys, newIdempotencyKey } from '@/lib/queries';
 import { todayDhaka } from '../accounts/shared';
 import { useSession } from '../app-providers';
-import { useT } from '../i18n-provider';
+import { useLocale, useT } from '../i18n-provider';
 import { ErrorState, LoadingCards } from '../states';
 import { useLookups } from '../transactions/lookups';
 
@@ -99,6 +99,7 @@ function DebtForm({
   onDone: (saved: Debt) => void;
 }) {
   const tr = useT();
+  const locale = useLocale();
   const { workspace } = useSession();
   const qc = useQueryClient();
   const lookups = useLookups();
@@ -111,7 +112,7 @@ function DebtForm({
   const [name, setName] = useState(debt?.name ?? '');
   const [counterparty, setCounterparty] = useState(debt?.counterparty ?? '');
   const [opening, setOpening] = useState<DebtOpening>('moved');
-  const [amount, setAmount] = useState(prefill ? amountInputValue(prefill.amount) : '');
+  const [amount, setAmount] = useState(prefill ? amountInputValue(prefill.amount, locale) : '');
   const [accountId, setAccountId] = useState('');
   const [startDate, setStartDate] = useState(today);
   const [dueDate, setDueDate] = useState(debt?.dueDate ?? prefill?.dueDate ?? '');

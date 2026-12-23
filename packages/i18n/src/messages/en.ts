@@ -31,6 +31,8 @@ export const en = {
   'common.currency': 'Currency',
   'common.timeZone': 'Time zone',
   'common.you': 'You',
+  'common.yes': 'Yes',
+  'common.no': 'No',
   'common.skipToContent': 'Skip to content',
   'common.signOut': 'Sign out',
 
@@ -66,6 +68,9 @@ export const en = {
   'nav.calculators.tax': 'Income Tax Calculator',
   'nav.calculators.savings': 'Savings Calculator',
   'nav.calculators.loan': 'Loan Calculator',
+  'tools.subtitle':
+    'Plan with your own figures. Estimates only: nothing is saved until you choose.',
+  'tools.open': 'Open',
   'nav.aiConnect': 'AI Connect',
   'nav.automations': 'Automations',
   'nav.organization': 'Organization',
@@ -438,11 +443,6 @@ export const en = {
   'dashboard.debts.empty': 'No open debts or money lent.',
   'dashboard.debts.more': 'Details',
 
-  'building.title': '{page} is being built',
-  'building.body':
-    'This part of Personal Finance arrives with the double-entry ledger in the next release. Nothing here is simulated — when it opens, your records will be real and secure.',
-  'building.back': 'Back to dashboard',
-
   'features.title': 'Explore Features',
   'features.subtitle':
     'Turn on what you need. Features marked Coming Soon are planned — ask to be notified.',
@@ -797,6 +797,7 @@ export const en = {
   'savingsCalc.invalidSaved': 'Enter the amount saved so far, or leave it empty.',
   'savingsCalc.prompt': 'Enter a target amount and date to see your plan.',
   'savingsCalc.monthly': 'Save each month',
+  'savingsCalc.liveResult': 'Save each month: {amount}',
   'savingsCalc.months': '{count} months, {from} to {to}',
   'savingsCalc.oneMonth': 'This month only ({month})',
   'savingsCalc.remaining': 'Still needed: {amount}, after starting from {start}.',
@@ -850,11 +851,14 @@ export const en = {
   'loanCalc.invalidExtra': 'Enter an extra amount, or leave it empty.',
   'loanCalc.prompt': 'Enter the amount, rate and term to see the monthly payment.',
   'loanCalc.monthly': 'Monthly payment (EMI)',
+  'loanCalc.liveResult': 'Monthly payment: {amount}',
   'loanCalc.payments': '{count} payments, {from} to {to}',
   'loanCalc.onePayment': 'One payment, in {month}',
   'loanCalc.total': 'Total paid',
   'loanCalc.interest': 'Total interest',
   'loanCalc.finalPayment': 'Last payment',
+  'loanCalc.endsEarly':
+    'Rounding the payment up to the poisha ends this loan {count} months before the term (a high rate over a long term).',
   'loanCalc.extraSaving':
     'Paying {amount} extra each month ends it {count} months sooner and saves {interest} in interest.',
   'loanCalc.extraSavingOne':
@@ -888,6 +892,11 @@ export const en = {
     'Ordinary-rate income of a resident individual only. Special-rate, final and turnover tax are not included.',
   'taxCalc.rulesChecked': 'Tax rules checked: {date}.',
   'taxCalc.source': 'Official source',
+  'taxCalc.rebateSource': 'Rebate rule (Income Tax Act)',
+  'taxCalc.liveResult': 'Estimated tax for the year: {amount}',
+  'taxCalc.print.inputs': 'Inputs',
+  'taxCalc.yearNotCovered':
+    'The tax rule for the current income year isn’t available yet. This estimate uses {year}, the latest year the rule covers.',
   'taxCalc.incomeYear': 'Income year',
   'taxCalc.incomeYearOption': '{year} (assessment year {assessment})',
   'taxCalc.incomeFrom': 'Income from',
@@ -895,7 +904,7 @@ export const en = {
   'taxCalc.incomeFrom.typed': 'An amount I type',
   'taxCalc.categories': 'Income categories to count',
   'taxCalc.categoriesHint':
-    'Salary and Freelance are counted by default. Leave out income that is tax-free or taxed at a special or final rate.',
+    'Salary and Freelancing (and their subcategories) are counted by default. Leave out income that is tax-free or taxed at a special or final rate.',
   'taxCalc.archived': '{name} (archived)',
   'taxCalc.noCategories': 'No income categories yet.',
   'taxCalc.includeForecast': 'Add recurring income still to come this year',
@@ -934,6 +943,7 @@ export const en = {
   'taxCalc.col.category': 'Category',
   'taxCalc.col.actual': 'Recorded so far',
   'taxCalc.col.projected': 'Recurring ahead',
+  'taxCalc.col.due': 'Due, not recorded yet',
   'taxCalc.row.total': 'Total',
   'taxCalc.row.expected': 'Other expected income',
   'taxCalc.row.gross': 'Gross income',

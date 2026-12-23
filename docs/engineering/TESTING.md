@@ -24,18 +24,18 @@ service. See `.github/workflows/ci.yml`.
   logic, persistence, authorization, tests and UI states (see `AGENTS.md`).
 - Never report a test, build or deployment as passing without running it.
 
-## Current coverage (2026-12-23, after the Phase 4 review)
+## Current coverage (2026-12-23, after the Phase 5 review)
 
 | Suite                     | Tests                                                                                                                                                                                                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ajkerhisab/money`       | 50 unit (exact arithmetic, rounding modes, allocation, parsing with Bangla digits, formatting)                                                                                                                                                                                                          |
+| `@ajkerhisab/money`       | 63 unit (exact arithmetic, rounding modes, allocation, parsing with Bangla digits, formatting)                                                                                                                                                                                                          |
 | `@ajkerhisab/i18n`        | 14 unit (digits, lakh grouping, Asia/Dhaka dates, bn/en completeness, placeholder parity, interpolation)                                                                                                                                                                                                |
 | `@ajkerhisab/contracts`   | 78 unit (calculator inputs, onboarding, accounts, transactions, imports, AI tools, paging, idempotency)                                                                                                                                                                                                 |
-| `@ajkerhisab/calculators` | 53 unit (savings, loan amortization against a decimal reference, versioned tax bands)                                                                                                                                                                                                                   |
+| `@ajkerhisab/calculators` | 54 unit (savings, loan amortization against a decimal reference, versioned tax bands)                                                                                                                                                                                                                   |
 | `@ajkerhisab/ui`          | 3 unit                                                                                                                                                                                                                                                                                                  |
 | `@ajkerhisab/db`          | 2 unit + 26 integration (migrations, reference data, seed, **ledger guarantees in raw SQL**: unbalanced, single-line, empty and mixed-currency entries rejected at commit, cross-workspace lines rejected, immutable lines and entries, no TRUNCATE, one reversal per entry, amounts beyond 2^53 exact) |
-| `@ajkerhisab/api`         | 178 unit (env, redaction and safe error logging, cursors, permissions, ledger rules, schedules, goal and insight maths, dashboard defaults, MCP gate and options) + 274 integration with real PostgreSQL and Mailpit (see below)                                                                        |
-| `@ajkerhisab/web`         | 53 unit + 95 e2e across desktop and mobile Chromium (1 desktop-only keyboard test skipped on mobile)                                                                                                                                                                                                    |
+| `@ajkerhisab/api`         | 179 unit (env, redaction and safe error logging, cursors, permissions, ledger rules, schedules, goal and insight maths, dashboard defaults, MCP gate and options) + 276 integration with real PostgreSQL and Mailpit (see below)                                                                        |
+| `@ajkerhisab/web`         | 54 unit + 95 e2e across desktop and mobile Chromium (1 desktop-only keyboard test skipped on mobile)                                                                                                                                                                                                    |
 | `@ajkerhisab/marketing`   | 37 unit + 22 e2e cases across five browser/device projects                                                                                                                                                                                                                                              |
 
 ### API integration tests (`apps/api/test`, real Nest app + Better Auth + PostgreSQL + Mailpit)
@@ -89,9 +89,13 @@ migrations first, so they never write to the development database.
 - **Account data** (`account.e2e-spec.ts`): export with financial records only for owned
   workspaces (JSON and CSV), deletion that keeps a workspace shared with another owner, and
   deletion refused without a trusted Origin or a recent sign-in.
-- **Later phases** have their own files: tax, AI Connect, MCP and MCP security
-  (`mcp-security.e2e-spec.ts`, including the Personal Finance kill switch over Phase 3 and
-  Phase 4 REST routes).
+- **Tax estimate** (`tax.e2e-spec.ts`): income per category (actual, due but not recorded,
+  ahead), scenarios saved as inputs only and audited without amounts, the 50 limit, viewer
+  read-only, cross-workspace 404 and foreign categories refused on create and update, session,
+  trusted Origin and well-formed ids, unreadable stored scenarios left out of the list.
+- **Later phases** have their own files: AI Connect, MCP and MCP security
+  (`mcp-security.e2e-spec.ts`, including the Personal Finance kill switch over Phase 3 to 5
+  REST routes).
 
 - **Auth:** magic link end to end (email captured from Mailpit), single-use links, untrusted
   Origin rejected, sessions listed without tokens or IPs, revoke one / revoke others, sign-out,

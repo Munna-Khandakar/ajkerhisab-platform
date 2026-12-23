@@ -193,6 +193,7 @@ export class ReportsService {
     return {
       ...range,
       firstMonth: await this.firstMonth(workspaceId),
+      firstActivityMonth: await this.firstMonth(workspaceId, true),
       months,
       totals: figures(total),
     };
@@ -564,10 +565,16 @@ export class ReportsService {
     };
   }
 
-  private async firstMonth(workspaceId: string): Promise<string | null> {
+  /**
+   * The month of the earliest entry; with `activity`, of the earliest income, expense or refund
+   * (an opening balance or an existing debt dated in the past isn't when you started).
+   */
+  private async firstMonth(workspaceId: string, activity = false): Promise<string | null> {
     const r = await this.database.db.execute<{ first: string | null }>(sql`
       select to_char(min(entry_date), 'YYYY-MM') as first
-        from journal_entries where workspace_id = ${workspaceId}`);
+        from journal_entries
+       where workspace_id = ${workspaceId}
+         ${activity ? sql`and kind in ('income', 'expense', 'refund')` : sql``}`);
     return r.rows[0]?.first ?? null;
   }
 }

@@ -177,6 +177,7 @@ function Form({
   onDone: (saved: TransactionDetail) => void;
 }) {
   const tr = useT();
+  const locale = useLocale();
   const { workspace } = useSession();
   const qc = useQueryClient();
   const today = todayDhaka();
@@ -189,7 +190,7 @@ function Form({
     defaultValues: transaction
       ? {
           kind: transaction.kind,
-          amount: amountInputValue(transaction.amount),
+          amount: amountInputValue(transaction.amount, locale),
           date: transaction.date,
           accountId: transaction.accountId,
           toAccountId: transaction.toAccountId ?? '',
@@ -198,7 +199,7 @@ function Form({
           splits: transaction.splits.length
             ? transaction.splits.map((l) => ({
                 categoryId: l.categoryId,
-                amount: amountInputValue(l.amount),
+                amount: amountInputValue(l.amount, locale),
               }))
             : emptyLines(),
           description: transaction.description,
@@ -221,7 +222,6 @@ function Form({
           note: '',
         },
   });
-  const locale = useLocale();
   const formatDay = useFormatDay();
   const [kind, tagIds, fromId, toId, split, lines, total] = useWatch({
     control: form.control,

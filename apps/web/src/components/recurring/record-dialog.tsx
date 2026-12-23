@@ -24,7 +24,7 @@ import { amountInputValue, parseTransactionAmount } from '@/lib/money';
 import { keys, newIdempotencyKey } from '@/lib/queries';
 import { todayDhaka, useFormatDay } from '../accounts/shared';
 import { useSession } from '../app-providers';
-import { useT } from '../i18n-provider';
+import { useLocale, useT } from '../i18n-provider';
 
 /**
  * Record a template's oldest due occurrence as a transaction. Amount and date are prefilled and
@@ -49,12 +49,13 @@ export function RecordDialog({
 
 function RecordForm({ template, onDone }: { template: RecurringTemplate; onDone: () => void }) {
   const tr = useT();
+  const locale = useLocale();
   const formatDay = useFormatDay();
   const { workspace } = useSession();
   const qc = useQueryClient();
   const today = todayDhaka();
   const last = useRef<{ body: string; key: string } | null>(null);
-  const [amount, setAmount] = useState(amountInputValue(template.amount));
+  const [amount, setAmount] = useState(amountInputValue(template.amount, locale));
   const [date, setDate] = useState(template.nextDate);
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<{ amount?: string; date?: string }>({});

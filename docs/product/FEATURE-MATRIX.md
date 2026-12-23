@@ -87,17 +87,18 @@
 
 ## Calculators and localization
 
-| Feature      | Sub-feature                                        | Status                                                                                            |
-| ------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Calculators  | Savings (public and app)                           | Public: Tested (en/bn); app: Tested (en/bn, P5-03)                                                |
-|              | Loan (public and app)                              | Public: Tested (en/bn); app: Tested (en/bn, P5-04)                                                |
-|              | Income tax: public manual                          | Public: Tested (en/bn), marketing site                                                            |
-|              | Income tax: workspace-linked estimate and forecast | Tested (en/bn): `/tools/tax`, saved scenarios (P5-07)                                             |
-|              | Tax rule verification against official source      | Done: Finance Act 2026, checked by the project owner 2026-12-22 (P5-05); reviewed again each year |
-|              | Tax savings goal                                   | Tested: pre-filled savings goal from the estimate (P5-07)                                         |
-| Localization | Bangla and English UI                              | Tested: `@ajkerhisab/i18n` en/bn catalogs; Bangla copy awaits a native-speaker review             |
-|              | Bangla digit input, BDT formatting                 | Tested: `@ajkerhisab/money` parse/format accept and show Bangla digits                            |
-|              | Asia/Dhaka dates, July–June income year            | Tested: dates in Asia/Dhaka (API and web); tax uses the July–June income year (P5)                |
+| Feature      | Sub-feature                                        | Status                                                                                                  |
+| ------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Calculators  | Savings (public and app)                           | Public: Tested (en/bn); app: Tested (P5-03; browser test in English, Bangla checked by hand)            |
+|              | Loan (public and app)                              | Public: Tested (en/bn); app: Tested (en/bn, P5-04; Bangla in the localization browser test)             |
+|              | Income tax: public manual                          | Public: Tested (en/bn), marketing site                                                                  |
+|              | Income tax: workspace-linked estimate and forecast | Tested: `/tools/tax`, saved scenarios (P5-07); Bangla title and notice in the localization browser test |
+|              | Tax rule verification against official source      | Done: Finance Act 2026, checked by the project owner 2026-12-22 (P5-05); reviewed again each year       |
+|              | Tax savings goal                                   | Tested: pre-filled savings goal from the estimate (P5-07; the browser test checks the pre-fill)         |
+|              | All calculators page (`/tools`)                    | Tested: a card per calculator (Phase 5 review)                                                          |
+| Localization | Bangla and English UI                              | Tested: `@ajkerhisab/i18n` en/bn catalogs; Bangla copy awaits a native-speaker review                   |
+|              | Bangla digit input, BDT formatting                 | Tested: `@ajkerhisab/money` parse/format accept and show Bangla digits                                  |
+|              | Asia/Dhaka dates, July–June income year            | Tested: dates in Asia/Dhaka (API and web); tax uses the July–June income year (P5)                      |
 
 ## AI Connect (MCP)
 
@@ -117,14 +118,14 @@
 
 ## Marketing site
 
-| Feature                           | Status                                                                                                                                                                                                                 |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Landing page (prototype sections) | Tested — Bangla default at `/`, English at `/en/`; light/dark, keyboard-accessible sample preview, layered hero, asymmetric stories, local fonts and reduced motion                                                    |
-| Public calculators (islands)      | Implemented — savings, fixed-rate loan EMI, and manual ordinary-income tax estimate; en/bn, browser-only, local scenario download and print/PDF. Full gross-income tax preparation remains outside this public subset. |
-| Coming Soon section               | Tested — six grouped cards; links to the existing workspace feature catalog; no public notification collection                                                                                                         |
-| FAQ                               | Tested — native details, localized answers matching current product availability                                                                                                                                       |
-| Privacy policy and terms          | Review drafts — bilingual pages and footer links; visibly not effective, noindex, excluded from sitemap. Operator identity/contact, providers, retention and owner approval pending.                                   |
-| SEO, metadata, sitemap            | Implemented — localized Open Graph/Twitter images and alt text, canonical/language alternates, sitemap and host-aware robots. Launch-domain configuration must be confirmed before deployment.                         |
+| Feature                           | Status                                                                                                                                                                                                            |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Landing page (prototype sections) | Tested — Bangla default at `/`, English at `/en/`; light/dark, keyboard-accessible sample preview, layered hero, asymmetric stories, local fonts and reduced motion                                               |
+| Public calculators (islands)      | Tested — savings, fixed-rate loan EMI, and manual ordinary-income tax estimate; en/bn, browser-only, local scenario download and print/PDF. Full gross-income tax preparation remains outside this public subset. |
+| Coming Soon section               | Tested — six grouped cards; links to the existing workspace feature catalog; no public notification collection                                                                                                    |
+| FAQ                               | Tested — native details, localized answers matching current product availability                                                                                                                                  |
+| Privacy policy and terms          | Review drafts — bilingual pages and footer links; visibly not effective, noindex, excluded from sitemap. Operator identity/contact, providers, retention and owner approval pending.                              |
+| SEO, metadata, sitemap            | Implemented — localized Open Graph/Twitter images and alt text, canonical/language alternates, sitemap and host-aware robots. Launch-domain configuration must be confirmed before deployment.                    |
 
 The marketing page presents accounts as available, and transactions, budgets, goals, AI
 Connect as planned. Dashboard amounts are fictional sample data;

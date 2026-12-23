@@ -23,7 +23,7 @@ import { amountInputValue, parseTransactionAmount } from '@/lib/money';
 import { keys } from '@/lib/queries';
 import { todayDhaka } from '../accounts/shared';
 import { useSession } from '../app-providers';
-import { useT } from '../i18n-provider';
+import { useLocale, useT } from '../i18n-provider';
 import { ErrorState, LoadingCards } from '../states';
 import { categoryOptions, useLookups } from '../transactions/lookups';
 
@@ -58,12 +58,13 @@ export function BillDialog({
 
 function BillForm({ bill, onDone }: { bill?: Bill; onDone: () => void }) {
   const tr = useT();
+  const locale = useLocale();
   const { workspace } = useSession();
   const qc = useQueryClient();
   const lookups = useLookups();
 
   const [name, setName] = useState(bill?.name ?? '');
-  const [amount, setAmount] = useState(bill ? amountInputValue(bill.amount) : '');
+  const [amount, setAmount] = useState(bill ? amountInputValue(bill.amount, locale) : '');
   const [dueDate, setDueDate] = useState(bill?.dueDate ?? todayDhaka());
   const [categoryId, setCategoryId] = useState(bill?.categoryId ?? '');
   const [payeeId, setPayeeId] = useState(bill?.payeeId ?? '');

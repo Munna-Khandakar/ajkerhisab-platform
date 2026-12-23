@@ -28,6 +28,9 @@ describe('money helpers', () => {
   it('round-trips amounts for editable fields', () => {
     expect(amountInputValue('125050')).toBe('1250.50');
     expect(amountInputValue('50000')).toBe('500');
+    // Bangla digits on Bangla pages, and they parse back exactly.
+    expect(amountInputValue('125050', 'bn')).toBe('১২৫০.৫০');
+    expect(parseAmountInput(amountInputValue('125050', 'bn'))).toBe('125050');
   });
 
   it('accepts transaction amounts above zero up to ৳1,000,000,000.00 only', () => {

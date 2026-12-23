@@ -39,7 +39,7 @@ export function calculateLoan({ principal, annualRateBps, months, extraPayment }
   const rate = BigInt(annualRateBps);
   const denominator = 120_000n;
   const power = (denominator + rate) ** BigInt(months);
-  const monthly =
+  const exact =
     rate === 0n
       ? divRound(principal.minor, BigInt(months), 'ceil')
       : divRound(
@@ -47,10 +47,41 @@ export function calculateLoan({ principal, annualRateBps, months, extraPayment }
           denominator * (power - denominator ** BigInt(months)),
           'ceil',
         );
-  let balance = principal.minor;
+  // Whole poisha can't always end exactly on the term: at a high rate over a long term, a
+  // fraction of a poisha compounds. Rounding up ends the loan early instead. Where monthly
+  // interest rounding would still eat the repayment and leave a balloon last payment, raise the
+  // payment a poisha at a time until the last payment is no bigger than the others.
+  let monthly = exact;
+  let plan = schedule(principal.minor, rate, months, monthly, extra);
+  for (let bumps = 0; plan.balloon; bumps++) {
+    if (bumps >= MAX_BUMPS) throw new RangeError('This rate and term never pay the loan down');
+    monthly += 1n;
+    plan = schedule(principal.minor, rate, months, monthly, extra);
+  }
+  return {
+    monthly: money(monthly),
+    total: money(plan.total),
+    interest: money(plan.totalInterest),
+    finalPayment: plan.rows.at(-1)!.payment,
+    schedule: plan.rows,
+  };
+}
+
+/** Raising the payment this many poisha always clears a balloon within the input limits. */
+const MAX_BUMPS = 10_000;
+
+function schedule(
+  principal: bigint,
+  rate: bigint,
+  months: number,
+  monthly: bigint,
+  extra: bigint,
+): { rows: LoanPayment[]; total: bigint; totalInterest: bigint; balloon: boolean } {
+  const denominator = 120_000n;
+  let balance = principal;
   let total = 0n;
   let totalInterest = 0n;
-  const schedule: LoanPayment[] = [];
+  const rows: LoanPayment[] = [];
   for (let month = 1; month <= months && balance > 0n; month++) {
     // Monthly interest rounds half-even to poisha. The last payment clears the
     // actual balance; totals come from the schedule, never rounded EMI × term.
@@ -62,7 +93,7 @@ export function calculateLoan({ principal, annualRateBps, months, extraPayment }
     balance -= repaid;
     total += payment;
     totalInterest += interest;
-    schedule.push({
+    rows.push({
       month,
       payment: money(payment),
       principal: money(repaid),
@@ -70,11 +101,6 @@ export function calculateLoan({ principal, annualRateBps, months, extraPayment }
       balance: money(balance),
     });
   }
-  return {
-    monthly: money(monthly),
-    total: money(total),
-    interest: money(totalInterest),
-    finalPayment: schedule.at(-1)!.payment,
-    schedule,
-  };
+  const last = rows.at(-1)!.payment.minor;
+  return { rows, total, totalInterest, balloon: rows.length > 1 && last > monthly + extra };
 }

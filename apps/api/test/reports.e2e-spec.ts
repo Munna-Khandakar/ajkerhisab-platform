@@ -162,6 +162,8 @@ describe('reports', () => {
       from: '2025-06',
       to: '2025-08',
       firstMonth: '2025-06',
+      // The June opening balance isn't activity: the pace starts from July's first income.
+      firstActivityMonth: '2025-07',
       months: [
         {
           month: '2025-06',
@@ -401,6 +403,7 @@ describe('reports', () => {
     const from = shiftMonth(thisMonth, -11);
     const empty = await report(user, `cashflow?from=${from}&to=${thisMonth}`);
     expect(empty.firstMonth).toBeNull();
+    expect(empty.firstActivityMonth).toBeNull();
     expect(empty.months).toHaveLength(12);
     expect(empty.totals).toEqual({
       income: '0',

@@ -19,12 +19,15 @@ export function parseAmountInput(text: string): string | null {
   return parsed.data.minor.toString();
 }
 
-/** Amount for an editable field: minor units → "1250.50" (Latin digits, no grouping). */
-export function amountInputValue(minor: string): string {
+/**
+ * Amount for an editable field: minor units → "1250.50" (no grouping), in the locale's digits
+ * ("১২৫০.৫০" in Bangla); either digit set parses back.
+ */
+export function amountInputValue(minor: string, locale: Locale = 'en'): string {
   const value = BigInt(minor);
   const whole = value / 100n;
   const fraction = (value % 100n).toString().padStart(2, '0');
-  return fraction === '00' ? whole.toString() : `${whole}.${fraction}`;
+  return localizeDigits(fraction === '00' ? whole.toString() : `${whole}.${fraction}`, locale);
 }
 
 /**

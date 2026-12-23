@@ -3,10 +3,12 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
   MAX_TAX_SCENARIOS,
+  taxIncomeYearSchema,
   taxScenarioInputsSchema,
   type SaveTaxScenario,
   type TaxIncome,
@@ -25,7 +27,7 @@ import {
   taxScenarios,
   type DatabaseHandle,
 } from '@ajkerhisab/db';
-import { todayInDhaka } from '../../common/dates.js';
+import { addDays, todayInDhaka } from '../../common/dates.js';
 import { occurrencesBetween, type Schedule } from '../../common/schedule.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DATABASE } from '../database/database.module.js';
@@ -71,6 +73,8 @@ async function assertIncomeCategories(tx: Tx, workspaceId: string, ids: string[]
  */
 @Injectable()
 export class TaxService {
+  private readonly logger = new Logger(TaxService.name);
+
   constructor(
     @Inject(DATABASE) private readonly database: DatabaseHandle,
     private readonly audit: AuditService,
@@ -81,7 +85,10 @@ export class TaxService {
    * - actual: posted income dated from 1 July up to today (or the year's end), net of reversals,
    *   which debit the same category account back. Transfers, opening balances and
    *   loan principal never post to a category account, so they are never counted.
-   * - projected: future dates of active recurring income, after today and up to 30 June.
+   * - due: dates of active recurring income in the year, on or before today, not yet recorded
+   *   (nothing posts by itself, so they are neither actual nor projected).
+   * - projected: future dates of active recurring income, after today and up to 30 June
+   *   (never before 1 July, for a year that hasn't started).
    */
   async income(workspaceId: string, incomeYear: TaxIncomeYear): Promise<TaxIncome> {
     const db = this.database.db;
@@ -103,30 +110,28 @@ export class TaxService {
                and e.entry_date >= ${from}::date and e.entry_date <= ${actualTo}::date
              group by c.id`);
 
-    const templates =
-      today >= to
-        ? { rows: [] }
-        : await db.execute<{
-            category_id: string;
-            amount: string;
-            next_date: string;
-            frequency: Schedule['frequency'];
-            interval: number;
-            anchor_day: number;
-          }>(sql`
-            select category_id, amount::text, next_date::text, frequency, interval, anchor_day
-              from recurring_templates
-             where workspace_id = ${workspaceId} and kind = 'income'
-               and status = 'active' and archived_at is null and currency = 'BDT'`);
+    const templates = await db.execute<{
+      category_id: string;
+      amount: string;
+      next_date: string;
+      frequency: Schedule['frequency'];
+      interval: number;
+      anchor_day: number;
+    }>(sql`
+      select category_id, amount::text, next_date::text, frequency, interval, anchor_day
+        from recurring_templates
+       where workspace_id = ${workspaceId} and kind = 'income'
+         and status = 'active' and archived_at is null and currency = 'BDT'`);
 
     const categories = await db.execute<{
       id: string;
       name: string;
       parent_name: string | null;
       default_key: string | null;
+      parent_default_key: string | null;
       archived: boolean;
     }>(sql`
-      select c.id, c.name, p.name as parent_name, c.default_key,
+      select c.id, c.name, p.name as parent_name, c.default_key, p.default_key as parent_default_key,
              c.archived_at is not null as archived
         from categories c
         left join categories p on p.workspace_id = c.workspace_id and p.id = c.parent_id
@@ -134,12 +139,26 @@ export class TaxService {
        order by coalesce(p.name, c.name), c.parent_id nulls first, c.name`);
 
     const actual = new Map(sums.rows.map((r) => [r.category_id, BigInt(r.amount)]));
+    const due = new Map<string, bigint>();
     const projected = new Map<string, bigint>();
+    const beforeYear = addDays(from, -1);
+    const add = (into: Map<string, bigint>, id: string, amount: string, count: number) =>
+      into.set(id, (into.get(id) ?? 0n) + BigInt(amount) * BigInt(count));
     for (const t of templates.rows) {
       const schedule = { frequency: t.frequency, interval: t.interval, anchorDay: t.anchor_day };
-      const dates = occurrencesBetween(t.next_date, today, to, schedule);
-      const total = BigInt(t.amount) * BigInt(dates.length);
-      projected.set(t.category_id, (projected.get(t.category_id) ?? 0n) + total);
+      if (today >= from) {
+        const dueDates = occurrencesBetween(t.next_date, beforeYear, actualTo, schedule);
+        add(due, t.category_id, t.amount, dueDates.length);
+      }
+      if (today < to) {
+        const after = today < beforeYear ? beforeYear : today;
+        add(
+          projected,
+          t.category_id,
+          t.amount,
+          occurrencesBetween(t.next_date, after, to, schedule).length,
+        );
+      }
     }
 
     return {
@@ -152,12 +171,14 @@ export class TaxService {
           categoryId: c.id,
           name: c.parent_name ? `${c.parent_name} › ${c.name}` : c.name,
           defaultKey: c.default_key,
+          parentDefaultKey: c.parent_default_key,
           archived: c.archived,
           actual: (actual.get(c.id) ?? 0n).toString(),
+          due: (due.get(c.id) ?? 0n).toString(),
           projected: (projected.get(c.id) ?? 0n).toString(),
         }))
         // Archived categories only while they hold income in the year.
-        .filter((c) => !c.archived || c.actual !== '0' || c.projected !== '0'),
+        .filter((c) => !c.archived || c.actual !== '0' || c.due !== '0' || c.projected !== '0'),
     };
   }
 
@@ -167,7 +188,15 @@ export class TaxService {
       .from(taxScenarios)
       .where(eq(taxScenarios.workspaceId, workspaceId))
       .orderBy(desc(taxScenarios.updatedAt));
-    return { scenarios: rows.map(toDto) };
+    // A row this version can't read (written under an older schema, or an income year a new
+    // rule no longer covers) is left out rather than failing the whole list. Logged by id only.
+    const scenarios: TaxScenario[] = [];
+    for (const row of rows) {
+      const dto = readable(row);
+      if (dto) scenarios.push(dto);
+      else this.logger.warn(`Unreadable tax scenario left out of the list: ${row.id}`);
+    }
+    return { scenarios };
   }
 
   async create(
@@ -281,6 +310,12 @@ export class TaxService {
       );
     });
   }
+}
+
+function readable(row: ScenarioRow): TaxScenario | null {
+  const inputs = taxScenarioInputsSchema.safeParse(row.inputs);
+  const year = taxIncomeYearSchema.safeParse(row.incomeYear);
+  return inputs.success && year.success ? toDto(row) : null;
 }
 
 function toDto(row: ScenarioRow): TaxScenario {

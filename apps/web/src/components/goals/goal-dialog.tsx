@@ -21,7 +21,7 @@ import { amountInputValue, parseTransactionAmount } from '@/lib/money';
 import { keys, newIdempotencyKey, useAccounts } from '@/lib/queries';
 import { todayDhaka } from '../accounts/shared';
 import { useSession } from '../app-providers';
-import { useT } from '../i18n-provider';
+import { useLocale, useT } from '../i18n-provider';
 
 type Errors = {
   name?: string;
@@ -82,6 +82,7 @@ function GoalForm({
   onDone: (saved: Goal) => void;
 }) {
   const tr = useT();
+  const locale = useLocale();
   const { workspace } = useSession();
   const qc = useQueryClient();
   const accounts = useAccounts(workspace.id);
@@ -91,7 +92,11 @@ function GoalForm({
 
   const [name, setName] = useState(goal?.name ?? '');
   const [target, setTarget] = useState(
-    goal ? amountInputValue(goal.target) : prefill ? amountInputValue(prefill.target) : '',
+    goal
+      ? amountInputValue(goal.target, locale)
+      : prefill
+        ? amountInputValue(prefill.target, locale)
+        : '',
   );
   const [targetDate, setTargetDate] = useState(goal?.targetDate ?? prefill?.targetDate ?? '');
   const [account, setAccount] = useState(goal?.linkedAccountId ?? prefill?.linkedAccountId ?? '');

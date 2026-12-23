@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isMessageKey } from '@ajkerhisab/i18n';
-import { buildingPages, findPage, findParent, findSection, navigation, pages } from './navigation';
+import { findPage, findParent, findSection, navigation, pages } from './navigation';
 
 describe('navigation', () => {
   it('uses translated labels only', () => {
@@ -26,21 +26,9 @@ describe('navigation', () => {
     expect(findPage('/tools/loan')?.status).toBe('ready');
     expect(findPage('/tools/tax')?.status).toBe('ready');
     expect(findPage('/connect')?.status).toBe('ready');
-    expect(findPage('/tools')?.status).toBe('building');
+    expect(findPage('/tools')?.status).toBe('ready');
     expect(findSection('/accounts/3f1c2b9e-8d4a-4f61-9a7e-2c5d8b1e0f42')?.href).toBe('/accounts');
     expect(findSection('/accounts/transfers')?.href).toBe('/accounts/transfers');
     expect(findSection('/nope/deeper')).toBeUndefined();
-  });
-
-  it('never routes an unbuilt page to a real feature screen', () => {
-    for (const p of buildingPages)
-      expect([
-        '/dashboard',
-        '/accounts',
-        '/groups',
-        '/features',
-        '/activity',
-        '/settings',
-      ]).not.toContain(p.href);
   });
 });

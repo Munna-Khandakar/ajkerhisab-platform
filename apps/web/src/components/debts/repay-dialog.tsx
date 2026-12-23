@@ -61,7 +61,7 @@ function RepayForm({ debt, onDone }: { debt: Debt; onDone: () => void }) {
       ?.id ?? '';
 
   const [principal, setPrincipal] = useState(
-    BigInt(debt.outstanding) > 0n ? amountInputValue(debt.outstanding) : '',
+    BigInt(debt.outstanding) > 0n ? amountInputValue(debt.outstanding, locale) : '',
   );
   const [interest, setInterest] = useState('');
   const [categoryId, setCategoryId] = useState('');
