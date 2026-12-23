@@ -211,6 +211,22 @@ http://0.0.0.0:4000`. Then:
 Then report the results so PROGRESS.md (P7-10) can be updated. The live Claude and ChatGPT
 connector tests (MCP at `https://api-staging.ajkerhisab.com/mcp`) come next.
 
+## Demo users (optional)
+
+Staging starts empty. To load the synthetic demo users (the same as local development):
+
+1. `api` → Environment: add `DEMO_SEED_ALLOWED=true` and redeploy. Only ever on staging.
+2. `api` → Terminal: `node dist/cli/seed.js --staging`. It refuses without the flag, without the
+   variable, or when `WEB_ORIGIN` isn't a staging host, so it can never run on production.
+   Running it again leaves existing demo users as they are.
+3. Sign in at `https://app-staging.ajkerhisab.com/sign-in` as:
+   - `salaried@example.test`: a salaried employee in Dhaka, 6 accounts and six months of
+     history up to today (budgets, goals, recurring, bills, debts);
+   - `new.user@example.test`: onboarded in Bangla, no data yet.
+
+   The link arrives in `https://mail-staging.ajkerhisab.com`. Anyone with the Mailpit password
+   can sign in as them; all their data is made up.
+
 ## Known issues (staging)
 
 - **Cloudflare's proxy is still on** for the staging hosts (as of 2026-12-23 the records answer
@@ -219,8 +235,6 @@ connector tests (MCP at `https://api-staging.ajkerhisab.com/mcp`) come next.
   and Cloudflare adds its own rules to `robots.txt` (pages stay `noindex`). Accepted for
   staging; production needs a decision: DNS only, or keep the proxy and read Cloudflare's
   `CF-Connecting-IP` with the firewall limited to Cloudflare's ranges.
-- No demo users: staging starts empty and the development seed refuses `NODE_ENV=production`.
-  Sign up with any address and read the link in Mailpit.
 
 ## Before production: real email (Resend)
 

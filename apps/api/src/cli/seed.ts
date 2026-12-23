@@ -1,29 +1,18 @@
 /**
- * Development scenarios: `pnpm db:seed` (after the reference data). Never for production:
- * it refuses NODE_ENV=production, and a database that isn't on this machine unless run with
- * `--allow-remote` (e.g. a disposable staging copy). All data is synthetic.
+ * Development scenarios: `pnpm db:seed` (after the reference data). All data is synthetic.
+ * Never for production. Locally it needs a database on this machine (or `--allow-remote` for a
+ * disposable one); on staging, inside the API container, run `node dist/cli/seed.js --staging`
+ * with DEMO_SEED_ALLOWED=true set on that environment only (see seed-guard.ts).
  */
 import 'reflect-metadata';
 import { existsSync } from 'node:fs';
+import { seedGuard } from './seed-guard.js';
 
-if (process.env.NODE_ENV === 'production') {
-  console.error('Refusing to seed development scenarios with NODE_ENV=production.');
-  process.exit(1);
-}
-if (existsSync('.env')) process.loadEnvFile('.env');
+if (process.env.NODE_ENV !== 'production' && existsSync('.env')) process.loadEnvFile('.env');
 
-let host = '';
-try {
-  host = new URL(process.env.DATABASE_URL ?? '').hostname;
-} catch {
-  // Reported below.
-}
-const local = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(host);
-if (!local && !process.argv.includes('--allow-remote')) {
-  console.error(
-    `Refusing to seed: DATABASE_URL points to "${host || 'nothing'}", not this machine. ` +
-      'Pass --allow-remote only for a disposable database.',
-  );
+const guard = seedGuard(process.env, process.argv.slice(2));
+if (!guard.ok) {
+  console.error(guard.reason);
   process.exit(1);
 }
 
@@ -43,7 +32,7 @@ try {
     );
   }
   console.warn(
-    'Sign in with one of these emails; the magic link arrives in Mailpit (http://localhost:8025).',
+    "Sign in with one of these emails; the link arrives in this environment's Mailpit inbox.",
   );
 } finally {
   await app.close();
