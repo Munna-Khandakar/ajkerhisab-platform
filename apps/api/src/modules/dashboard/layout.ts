@@ -1,15 +1,18 @@
 import {
   dashboardLayoutItemSchema,
   dashboardWidgetIds,
+  defaultVisibleWidgets,
   type DashboardLayoutItem,
+  type Objective,
 } from '@ajkerhisab/contracts';
 
 /**
- * The layout before a member customises it: every widget, shown, in the default order (the
- * dashboard as it was before customisation existed).
+ * The layout before a member customises it: every widget in the default order, shown when the
+ * workspace's onboarding objectives call for it (J1); all shown when there are none.
  */
-export function defaultLayout(): DashboardLayoutItem[] {
-  return dashboardWidgetIds.map((id) => ({ id, visible: true }));
+export function defaultLayout(objectives: readonly Objective[] = []): DashboardLayoutItem[] {
+  const shown = defaultVisibleWidgets(objectives);
+  return dashboardWidgetIds.map((id) => ({ id, visible: shown.has(id) }));
 }
 
 /**
@@ -37,7 +40,7 @@ export function readLayout(
       .reverse()
       .find((p) => seen.has(p.id));
     const at = before ? items.findIndex((i) => i.id === before.id) + 1 : 0;
-    items.splice(at, 0, d);
+    items.splice(at, 0, { id: d.id, visible: true });
     seen.add(d.id);
   });
   return items;

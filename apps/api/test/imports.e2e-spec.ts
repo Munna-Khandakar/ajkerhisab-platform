@@ -13,6 +13,7 @@ import {
 } from '@ajkerhisab/db';
 import { t } from '@ajkerhisab/i18n';
 import { todayInDhaka } from '../src/common/dates.js';
+import { ImportsService, MAX_OPEN_PREVIEWS } from '../src/modules/transactions/imports.service.js';
 import { boot, onboardedUser, ORIGIN, shutdown, signIn, type Harness } from './helpers.js';
 
 /** CSV import (FR-TX-012) over real HTTP: preview, row errors, duplicates, commit. */
@@ -423,6 +424,60 @@ describe('committing an import', () => {
     await as(s.user)
       .post(`${base(s.user)}/imports/${randomUUID()}/commit`, {}, null)
       .expect(400);
+  });
+
+  it('sweeps expired previews in every workspace, keeping fresh and committed ones', async () => {
+    const a = await setup();
+    const b = await setup();
+    const upload = async (s: typeof a) =>
+      (await as(s.user).upload(s.user, s.cash.id, statement(s)).expect(201)).body as { id: string };
+    const oldA = await upload(a);
+    const oldB = await upload(b);
+    const fresh = await upload(a);
+    const committed = await upload(b);
+    await as(b.user)
+      .post(`${base(b.user)}/imports/${committed.id}/commit`, {})
+      .expect(200);
+    await h.database.db
+      .update(importBatches)
+      .set({ createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) })
+      .where(
+        sql`${importBatches.id} in (${oldA.id}::uuid, ${oldB.id}::uuid, ${committed.id}::uuid)`,
+      );
+
+    expect(await h.app.get(ImportsService).sweepExpiredPreviews()).toBeGreaterThanOrEqual(2);
+    const left = await h.database.db
+      .select({ id: importBatches.id })
+      .from(importBatches)
+      .where(
+        sql`${importBatches.workspaceId} in (${a.user.workspaceId}::uuid, ${b.user.workspaceId}::uuid)`,
+      );
+    expect(left.map((r) => r.id).sort()).toEqual([fresh.id, committed.id].sort());
+    expect(
+      await h.database.db.select().from(importRows).where(eq(importRows.batchId, oldA.id)),
+    ).toEqual([]);
+  });
+
+  it(`keeps at most ${MAX_OPEN_PREVIEWS} open previews per workspace`, async () => {
+    const s = await setup();
+    const ids: string[] = [];
+    for (let i = 0; i <= MAX_OPEN_PREVIEWS; i++) {
+      ids.push((await as(s.user).upload(s.user, s.cash.id, statement(s)).expect(201)).body.id);
+    }
+    const open = await h.database.db
+      .select({ id: importBatches.id })
+      .from(importBatches)
+      .where(
+        and(
+          eq(importBatches.workspaceId, s.user.workspaceId),
+          eq(importBatches.status, 'previewed'),
+        ),
+      );
+    expect(open.map((r) => r.id).sort()).toEqual(ids.slice(1).sort());
+    const replaced = await as(s.user)
+      .post(`${base(s.user)}/imports/${ids[0]}/commit`, {})
+      .expect(404);
+    expect(replaced.body.code).toBe('import_not_found');
   });
 });
 

@@ -5,6 +5,12 @@ import type { UsersService } from './users.service.js';
 /** What {@link UsersService.collectExport} returns: the JSON export, before serialization. */
 export type ExportData = Awaited<ReturnType<UsersService['collectExport']>>;
 type Workspace = ExportData['workspaces'][number];
+/** A workspace whose data is in the export: one the user owns. */
+type OwnedWorkspace = Workspace & {
+  ledger: NonNullable<Workspace['ledger']>;
+  planning: NonNullable<Workspace['planning']>;
+};
+const withData = (w: Workspace): w is OwnedWorkspace => w.ledger !== null && w.planning !== null;
 
 /**
  * Fields that hold a minor-unit amount string (poisha). Each becomes two columns: the amount in
@@ -63,12 +69,14 @@ function table<T extends object>(
 /** Rows from every workspace go into one file, with a leading workspace_id column. */
 function perWorkspace<T extends object>(
   data: ExportData,
-  select: (w: Workspace) => readonly T[],
+  select: (w: OwnedWorkspace) => readonly T[],
   fields: readonly (keyof T & string)[],
 ): Table {
   return {
     header: table<T>([], fields, { workspace_id: '' }).header,
-    rows: data.workspaces.flatMap((w) => table(select(w), fields, { workspace_id: w.id }).rows),
+    rows: data.workspaces
+      .filter(withData)
+      .flatMap((w) => table(select(w), fields, { workspace_id: w.id }).rows),
   };
 }
 
@@ -87,6 +95,8 @@ with a byte order mark, so Excel shows Bangla text correctly.
 - Times are ISO 8601 in UTC. Dates (YYYY-MM-DD) are days in Asia/Dhaka.
 - Text that a spreadsheet would read as a formula starts with an apostrophe.
 - Tokens, passwords and IP addresses are never exported.
+- Financial records are included for workspaces you own. A workspace you only belong to is
+  listed in workspaces.csv, but its records belong to its owners.
 - For a readable list of transactions with account and category names, use Export CSV on
   the Transactions page.
 `;

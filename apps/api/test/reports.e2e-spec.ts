@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { reportNameSchema } from '@ajkerhisab/contracts';
 import { auditEvents, budgets, eq, sql, workspaceMembers } from '@ajkerhisab/db';
 import { shiftMonth, todayInDhaka } from '../src/common/dates.js';
 import { boot, onboardedUser, ORIGIN, shutdown, signIn, type Harness } from './helpers.js';
@@ -460,7 +461,8 @@ describe('reports', () => {
       'cashflow?from=2025-07&to=2025-08',
       'spending?from=2025-07&to=2025-08',
       'networth?from=2025-07&to=2025-08',
-      'networth/export?from=2025-07&to=2025-08',
+      // Every CSV export, not just one.
+      ...reportNameSchema.options.map((r) => `${r}/export?from=2025-07&to=2025-08`),
     ]) {
       await as(other)
         .get(`${base(user)}/reports/${path}`)

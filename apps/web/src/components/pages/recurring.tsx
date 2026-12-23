@@ -102,7 +102,7 @@ export function RecurringPage() {
       ) : (
         <div className="grid min-w-0 gap-4">
           {due.length ? (
-            <Card className="grid min-w-0 gap-3" aria-labelledby="recurring-due">
+            <Card role="region" className="grid min-w-0 gap-3" aria-labelledby="recurring-due">
               <div>
                 <CardTitle id="recurring-due">{tr('recurring.dueTitle')}</CardTitle>
                 <CardDescription>{tr('recurring.dueSubtitle')}</CardDescription>
@@ -152,7 +152,7 @@ export function RecurringPage() {
             </Card>
           ) : null}
 
-          <Card className="grid min-w-0 gap-3" aria-labelledby="recurring-all">
+          <Card role="region" className="grid min-w-0 gap-3" aria-labelledby="recurring-all">
             <div>
               <CardTitle id="recurring-all">{tr('recurring.allTitle')}</CardTitle>
               <CardDescription>{tr('recurring.allSubtitle')}</CardDescription>

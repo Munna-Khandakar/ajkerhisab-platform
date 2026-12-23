@@ -27,9 +27,14 @@ test('new user: sign in, onboard, explore features, review activity and settings
   await restaurant.getByRole('button', { name: 'Notify me' }).click();
   await expect(restaurant.getByText('We’ll let you know')).toBeVisible();
 
+  // AI Connect now shows how to connect an application.
+  await navigate(page, 'AI Connect');
+  await expect(page.getByRole('heading', { name: 'Connect an AI application' })).toBeVisible();
+  await expect(page.getByText('AI Connect is turned off')).toHaveCount(0);
+
   // An unbuilt page is honest about it.
-  await page.goto('/connect');
-  await expect(page.getByRole('heading', { name: 'AI Connect is being built' })).toBeVisible();
+  await page.goto('/tools');
+  await expect(page.getByRole('heading', { name: 'All calculators is being built' })).toBeVisible();
 
   // Activity log
   await navigate(page, 'Activity log');

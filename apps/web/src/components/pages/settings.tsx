@@ -46,7 +46,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Card className="grid gap-4" aria-labelledby={id}>
+    <Card role="region" className="grid gap-4" aria-labelledby={id}>
       <div className="grid gap-1">
         <CardTitle id={id}>{title}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
@@ -382,7 +382,7 @@ function DataSection() {
                 </DialogClose>
                 <Button
                   type="submit"
-                  className="border-danger bg-danger text-white hover:opacity-90"
+                  className="border-danger bg-danger text-danger-foreground hover:opacity-90"
                   disabled={
                     del.isPending || typed.trim().toLowerCase() !== me.user.email.toLowerCase()
                   }

@@ -4,6 +4,7 @@ import {
   type ActivityArea,
   type AuditEvent,
   type AuditEventPage,
+  uuidSchema,
 } from '@ajkerhisab/contracts';
 import {
   and,
@@ -22,6 +23,7 @@ import {
 } from '@ajkerhisab/db';
 import { redactRecord } from '../../common/redact.js';
 import { DATABASE } from '../database/database.module.js';
+import { safeError } from '../../common/safe-error.js';
 
 export interface AuditInput {
   action: string;
@@ -41,6 +43,8 @@ export interface ActivityFilter {
   /** Inclusive YYYY-MM-DD days, Asia/Dhaka (UTC+6, no daylight saving). */
   from?: string;
   to?: string;
+  /** One AI application: events whose metadata names its client id. */
+  clientId?: string;
 }
 
 /** Filters for the activity log (FR-ACT-001), as SQL conditions. */
@@ -51,7 +55,13 @@ function activityConditions(filter: ActivityFilter, viewerUserId: string): SQL[]
     const prefixes = activityAreaPrefixes[filter.area].map(
       (p) => sql`${auditEvents.action} like ${p.replaceAll('_', '\\_') + '%'}`,
     );
+    // "AI applications" also lists everything an AI application did elsewhere (a transaction
+    // it recorded is `transaction.created` with actor type `client`).
+    if (filter.area === 'ai') prefixes.push(eq(auditEvents.actorType, 'client'));
     conditions.push(or(...prefixes)!);
+  }
+  if (filter.clientId) {
+    conditions.push(sql`${auditEvents.metadata}->>'clientId' = ${filter.clientId}`);
   }
   if (filter.actor === 'you') conditions.push(eq(auditEvents.actorUserId, viewerUserId));
   if (filter.actor === 'others') {
@@ -70,11 +80,12 @@ function activityConditions(filter: ActivityFilter, viewerUserId: string): SQL[]
   return conditions;
 }
 
-function decodeCursor(cursor: string | undefined): { at: Date; id: string } | null {
+export function decodeCursor(cursor: string | undefined): { at: Date; id: string } | null {
   if (!cursor) return null;
   const [at, id] = cursor.split('|');
   const date = at ? new Date(at) : null;
-  if (!date || Number.isNaN(date.getTime()) || !id || !/^[0-9a-f-]{36}$/.test(id)) return null;
+  if (!date || Number.isNaN(date.getTime()) || !id || !uuidSchema.safeParse(id).success)
+    return null;
   return { at: date, id };
 }
 
@@ -107,7 +118,7 @@ export class AuditService {
       await this.record(input);
     } catch (error) {
       this.logger.error(
-        `Failed to record audit event ${input.action}: ${(error as Error).message}`,
+        `Failed to record audit event ${input.action}: ${safeError(error).summary}`,
       );
     }
   }

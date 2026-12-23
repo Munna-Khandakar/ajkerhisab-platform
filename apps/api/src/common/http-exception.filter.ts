@@ -9,10 +9,13 @@ import {
 import type { ApiError } from '@ajkerhisab/contracts';
 import type { Response } from 'express';
 import type { AppRequest } from './request.js';
+import { safeError } from './safe-error.js';
 
 /**
  * Every error leaves the API in one shape (apiErrorSchema). Unexpected errors are logged with
- * the request id and returned as a generic 500 — no stack traces, SQL or internals.
+ * the request id and returned as a generic 500 — no stack traces, SQL or internals. The log
+ * holds only what `safeError` keeps: never the message, which for a failed query is the SQL
+ * and its parameters.
  */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -43,9 +46,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
         requestId: req.requestId,
       };
     } else {
+      const { summary, frames } = safeError(exception);
       this.logger.error(
-        `Unhandled error [${req.requestId}] ${req.method} ${req.path}: ${exception instanceof Error ? exception.message : String(exception)}`,
-        exception instanceof Error ? exception.stack : undefined,
+        `Unhandled error [${req.requestId}] ${req.method} ${req.path}: ${summary}`,
+        frames,
       );
       body = {
         statusCode: 500,

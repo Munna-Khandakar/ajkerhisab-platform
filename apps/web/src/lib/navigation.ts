@@ -113,7 +113,7 @@ export const navigation: NavGroup[] = [
           r('/tools/loan', 'nav.calculators.loan'),
         ],
       },
-      { ...b('/connect', 'nav.aiConnect'), icon: 'sparkles' },
+      { ...r('/connect', 'nav.aiConnect'), icon: 'sparkles' },
       { href: '/features#automations', label: 'nav.automations', icon: 'lock', status: 'soon' },
     ],
   },

@@ -181,6 +181,26 @@ export class BillsService {
       if (input.dueDate !== undefined && input.dueDate !== row.dueDate) {
         this.assertDueDate(input.dueDate);
       }
+      // A bill reopened by reversing its payment keeps the next bill made when it was paid; a
+      // new schedule here would leave that next bill on the old one, so change it there.
+      const scheduleChanges =
+        (input.dueDate !== undefined && input.dueDate !== row.dueDate) ||
+        (input.frequency !== undefined && input.frequency !== row.frequency);
+      if (scheduleChanges) {
+        const [next] = await tx
+          .select({ id: bills.id })
+          .from(bills)
+          .where(and(eq(bills.workspaceId, workspaceId), eq(bills.previousBillId, id)))
+          .limit(1);
+        if (next) {
+          throw fail(
+            'archived',
+            'next_bill_exists',
+            'The next bill was already created. Change the schedule on that bill.',
+            input.dueDate !== undefined ? 'dueDate' : 'frequency',
+          );
+        }
+      }
       if (input.categoryId && input.categoryId !== row.categoryId) {
         await this.assertCategory(tx, workspaceId, input.categoryId);
       }

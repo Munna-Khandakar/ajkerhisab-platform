@@ -5,6 +5,8 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { BEARER_ONLY } from '../../common/decorators.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
 import type { AppRequest } from '../../common/request.js';
@@ -18,12 +20,24 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  */
 @Injectable()
 export class OriginGuard implements CanActivate {
-  constructor(@Inject(APP_ENV) private readonly env: AppEnv) {}
+  constructor(
+    @Inject(APP_ENV) private readonly env: AppEnv,
+    @Inject(Reflector) private readonly reflector: Reflector,
+  ) {}
 
   canActivate(context: ExecutionContext): boolean {
     if (context.getType() !== 'http') return true;
     const req = context.switchToHttp().getRequest<AppRequest>();
     if (SAFE_METHODS.has(req.method)) return true;
+    // Bearer-token routes carry no cookies, so there is nothing for CSRF to ride on.
+    if (
+      this.reflector.getAllAndOverride<boolean>(BEARER_ONLY, [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    ) {
+      return true;
+    }
 
     if (req.header('sec-fetch-site') === 'cross-site')
       throw new ForbiddenException('Cross-site request blocked.');

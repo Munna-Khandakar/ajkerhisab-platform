@@ -53,7 +53,7 @@ The prototype's "Personal Finance launch" combines the planned V1.0 and V1.1. Se
 | Debt & lending   | Borrowed/lent principal, repayments/collections, optional separate interest, due dates, outstanding balances                                                                                                 |
 | Reports          | Overview, cash flow, spending by category, net worth, budget performance, savings and debt summaries, export                                                                                                 |
 | Calculators      | Savings, loan (fixed rate), Bangladesh income tax (workspace-linked authenticated version plus manual public version)                                                                                        |
-| AI Connect       | Remote MCP endpoint, OAuth consent, scoped read tools, draft-only writes, connected applications, approvals, activity, revocation                                                                            |
+| AI Connect       | Remote MCP endpoint, OAuth consent, scoped read tools, recording new transactions (never editing or deleting), connected applications, activity, revocation                                                  |
 | Explore Features | Personal Finance and AI Connect available; 11 future features locked as Coming Soon with Notify me                                                                                                           |
 | Localization     | Bangla/English UI, Bangla and Latin digit input, BDT formatting, Asia/Dhaka, July–June income year                                                                                                           |
 | Marketing        | Landing page, public calculators, upcoming features, FAQ, privacy, terms, SEO, sitemap                                                                                                                       |
@@ -63,7 +63,7 @@ The prototype's "Personal Finance launch" combines the planned V1.0 and V1.1. Se
 - **No pricing, subscriptions, checkout, billing or payment gateways.**
 - **No direct bank, bKash, Nagad, Rocket or card integrations, sync or "connected account" claims.** All accounts are tracked manually or by CSV import.
 - **AI is never the calculation engine.** Tax, budget and report numbers come from deterministic code in `@ajkerhisab/calculators` and the ledger.
-- No AI writes that post or delete transactions. External clients can only create drafts that the user approves.
+- No AI edits, reversals or deletions. External clients can record new transactions with a scope the user grants (decided 2026-12-23); each is marked and logged.
 - No tax return preparation or filing, and no guarantee of tax liability. The calculator gives an illustrative estimate only.
 - No investment advice or loan offers.
 - No family, business, POS, inventory, invoicing, purchasing, restaurant, property, mess, freelance-project, automation or connected-workspace functionality. These appear only as Coming Soon.
@@ -91,7 +91,7 @@ The prototype's "Personal Finance launch" combines the planned V1.0 and V1.1. Se
 - Activation: at least one account and 5 transactions within 7 days.
 - Week-4 retention of activated users.
 - Share of users who set a budget or goal.
-- AI Connect: authorizations, drafts proposed vs approved, revocations.
+- AI Connect: authorizations, transactions recorded by AI and later reversed, revocations.
 - Interest registrations per Coming Soon feature (input for prioritization).
 
 ## 8. Key product rules

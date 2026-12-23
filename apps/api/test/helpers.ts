@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { createDatabase, runMigrations, type DatabaseHandle } from '@ajkerhisab/db';
+import {
+  createDatabase,
+  eq,
+  ledgerAccounts,
+  runMigrations,
+  type DatabaseHandle,
+} from '@ajkerhisab/db';
 
 /**
  * Integration-test harness: the real Nest app (Better Auth included) against the test
@@ -37,6 +43,27 @@ export async function boot(): Promise<Harness> {
   const database = createDatabase({ connectionString: testDatabaseUrl!, max: 2 });
   const { createApp } = await import('../src/bootstrap.js');
   const { app } = await createApp();
+  await app.init();
+  return { app, http: request(app.getHttpServer()), database };
+}
+
+/**
+ * Like boot(), with some providers replaced (e.g. the AI client-metadata fetcher, which must
+ * not reach the network in tests). Same configuration as production via configureApp().
+ */
+export async function bootWith(
+  overrides: { provide: string | symbol; useValue: unknown }[],
+): Promise<Harness> {
+  await runMigrations(testDatabaseUrl!);
+  const database = createDatabase({ connectionString: testDatabaseUrl!, max: 2 });
+  const { Test } = await import('@nestjs/testing');
+  const { AppModule } = await import('../src/app.module.js');
+  const { configureApp } = await import('../src/bootstrap.js');
+  let builder = Test.createTestingModule({ imports: [AppModule] });
+  for (const o of overrides) builder = builder.overrideProvider(o.provide).useValue(o.useValue);
+  const moduleRef = await builder.compile();
+  const app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
+  configureApp(app);
   await app.init();
   return { app, http: request(app.getHttpServer()), database };
 }
@@ -110,4 +137,28 @@ export async function onboardedUser(h: Harness, email?: string) {
     .send(onboardingBody)
     .expect(201);
   return { ...session, workspaceId: res.body.workspace.id as string };
+}
+
+/**
+ * An Other liability account as created before 2026-12-23, when the type stopped being offered:
+ * created as an empty credit card, then changed in the database (allowed while it has no lines).
+ */
+export async function legacyOtherLiability(
+  h: Harness,
+  u: { cookie: string; workspaceId: string },
+  name = 'Family loan',
+): Promise<{ id: string }> {
+  const res = await h.http
+    .post(`/v1/workspaces/${u.workspaceId}/accounts`)
+    .set('Cookie', u.cookie)
+    .set('Origin', ORIGIN)
+    .set('Idempotency-Key', randomUUID())
+    .send({ name, type: 'credit_card' })
+    .expect(201);
+  const id = res.body.id as string;
+  await h.database.db
+    .update(ledgerAccounts)
+    .set({ subtype: 'other_liability' })
+    .where(eq(ledgerAccounts.id, id));
+  return { id };
 }

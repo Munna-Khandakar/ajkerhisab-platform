@@ -3,6 +3,7 @@ import type { Bill, Budget, Debt, Goal } from '@ajkerhisab/contracts';
 import {
   buildInsights,
   monthProgress,
+  currentWindow,
   previousWindow,
   type InsightInput,
 } from './insight-rules.js';
@@ -39,6 +40,10 @@ describe('monthProgress and previousWindow', () => {
     expect(previousWindow('2026-12-10')).toEqual({ start: '2026-11-01', end: '2026-11-10' });
     expect(previousWindow('2026-03-31')).toEqual({ start: '2026-02-01', end: '2026-02-28' });
     expect(previousWindow('2026-01-15')).toEqual({ start: '2025-12-01', end: '2025-12-15' });
+    // Equal windows at month end: 1–28 March against February, not 1–31.
+    expect(currentWindow('2026-03-31')).toEqual({ start: '2026-03-01', end: '2026-03-28' });
+    expect(currentWindow('2026-12-10')).toEqual({ start: '2026-12-01', end: '2026-12-10' });
+    expect(currentWindow('2026-12-31')).toEqual({ start: '2026-12-01', end: '2026-12-30' });
   });
 });
 

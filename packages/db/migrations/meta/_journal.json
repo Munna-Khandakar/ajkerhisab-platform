@@ -141,6 +141,27 @@
       "when": 1797958458876,
       "tag": "0019_tax_scenarios",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797966485626,
+      "tag": "0020_ai_connect_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797969737800,
+      "tag": "0021_ai_transaction_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798019841636,
+      "tag": "0022_workspace_creator_set_null",
+      "breakpoints": true
     }
   ]
 }

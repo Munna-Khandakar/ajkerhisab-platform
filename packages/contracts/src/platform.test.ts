@@ -4,6 +4,7 @@ import {
   completeOnboardingSchema,
   deleteAccountSchema,
   idempotencyKeySchema,
+  accountTypeSchema,
   createAccountSchema,
   nonNegativeAmountSchema,
   completeOnboardingSchema as onboardingSchema,
@@ -86,6 +87,11 @@ describe('platform contracts', () => {
       name: 'Cash',
       openingBalance: '0',
     });
+    // Other liability is no longer created (Debt & lending instead); it stays a valid type.
+    expect(createAccountSchema.safeParse({ name: 'x', type: 'other_liability' }).success).toBe(
+      false,
+    );
+    expect(accountTypeSchema.safeParse('other_liability').success).toBe(true);
     expect(createAccountSchema.safeParse({ name: 'x', type: 'opening_equity' }).success).toBe(
       false,
     );

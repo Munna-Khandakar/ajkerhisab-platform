@@ -66,8 +66,16 @@ export interface NewTransaction {
   payeeId?: string | null;
   tagIds?: string[];
   note?: string;
-  /** Where it came from: `recurring` from a template, `bill` for a bill payment. */
-  source?: 'manual' | 'recurring' | 'bill';
+  /**
+   * Where it came from: `recurring` from a template, `bill` for a bill payment, `ai` from a
+   * connected AI application (P6-04).
+   */
+  source?: 'manual' | 'recurring' | 'bill' | 'ai';
+}
+
+/** Who recorded it, when not the user in person: an AI application acting for them. */
+export interface RecordedBy {
+  clientId: string;
 }
 
 /** What a transaction consists of, in domain terms. */
@@ -527,6 +535,7 @@ export class TransactionsService {
     actorUserId: string,
     input: NewTransaction,
     requestId: string,
+    recordedBy?: RecordedBy,
   ): Promise<TransactionDetail> {
     const shape: Shape = {
       ...input,
@@ -562,11 +571,13 @@ export class TransactionsService {
         workspaceId,
         targetType: 'transaction',
         targetId: entry.id,
+        ...(recordedBy && { actorType: 'client' as const }),
         // Kind and source only: amounts and descriptions stay out of the audit trail.
         metadata: {
           kind: shape.kind,
           source: input.source ?? 'manual',
           ...(shape.splits.length ? { splitLines: shape.splits.length } : {}),
+          ...(recordedBy && { clientId: recordedBy.clientId }),
         },
         requestId,
       },
@@ -727,7 +738,9 @@ export class TransactionsService {
       return this.get(workspaceId, replacement.entry.id, tx);
     }
 
-    await this.resolve(tx, workspaceId, next, kept);
+    // Nothing financial changes, so a card payment is not checked against what the card owes
+    // now: the payment itself is already in that balance (it would refuse almost every edit).
+    await this.resolve(tx, workspaceId, next, kept, current, false);
     await tx
       .update(journalEntries)
       .set({ description: next.description, note: next.note, payeeId: next.payeeId })
@@ -976,6 +989,8 @@ export class TransactionsService {
     shape: Shape,
     kept: Kept,
     replacing?: TransactionDetail,
+    /** False when only descriptive fields change: the posted amount stays as it is. */
+    checkOwed = true,
   ) {
     const account = await this.account(tx, workspaceId, shape.accountId, 'accountId', kept);
     let counterparts: Counterpart[];
@@ -1008,7 +1023,7 @@ export class TransactionsService {
         if (to.type !== 'credit_card') {
           throw fail('invalid', 'not_a_card', 'Choose a credit card account.', 'toAccountId');
         }
-        await this.assertWithinOwed(tx, workspaceId, to.id, shape.amount, replacing);
+        if (checkOwed) await this.assertWithinOwed(tx, workspaceId, to.id, shape.amount, replacing);
       }
       if (kept.toAccountId === to.id) keptLedgerIds.push(to.id);
       counterparts = [{ ledgerId: to.id, amount: shape.amount }];

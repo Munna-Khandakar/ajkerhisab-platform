@@ -60,6 +60,7 @@ export type WorkspaceDetail = z.infer<typeof workspaceDetailSchema>;
 export const updateWorkspaceSettingsSchema = z
   .strictObject({
     name: workspaceNameSchema.optional(),
+    /** Deprecated (P4-07): ignored; the dashboard layout is per member. */
     widgets: z.array(dashboardWidgetSchema).max(9).optional(),
     checklistDismissed: z.boolean().optional(),
   })

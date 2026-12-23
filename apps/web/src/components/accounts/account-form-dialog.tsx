@@ -2,10 +2,12 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
+import Link from 'next/link';
 import { useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import {
   accountTypes,
+  creatableAccountTypes,
   isLiabilityType,
   type Account,
   type AccountType,
@@ -192,16 +194,34 @@ function AccountForm({
         {tr('accounts.form.type')}
         <Select
           disabled={editing}
-          aria-describedby={showDepositHint ? 'account-deposit-hint' : undefined}
+          aria-describedby={
+            [editing ? null : 'account-debt-hint', showDepositHint ? 'account-deposit-hint' : null]
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
           {...form.register('type')}
         >
-          {accountTypes.map((t) => (
+          {/* An existing account may have a type no longer offered (Other liability). */}
+          {(editing ? accountTypes : creatableAccountTypes).map((t) => (
             <option key={t} value={t}>
               {tr(`accounts.type.${t}`)}
             </option>
           ))}
         </Select>
       </Label>
+      {editing ? null : (
+        <p id="account-debt-hint" className="-mt-2 text-xs text-muted-foreground">
+          {tr('accounts.form.debtHint')}{' '}
+          <DialogClose asChild>
+            <Link
+              href="/debt"
+              className="font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              {tr('nav.debt')}
+            </Link>
+          </DialogClose>
+        </p>
+      )}
       {showDepositHint ? (
         <p id="account-deposit-hint" className="-mt-2 text-xs text-muted-foreground">
           {tr('accounts.form.depositHint')}

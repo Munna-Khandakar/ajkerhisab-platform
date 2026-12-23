@@ -1,6 +1,6 @@
 # AjkerHisab — Feature Matrix
 
-> Last updated: 2026-12-20 (Phase 3 + marketing landing increment).
+> Last updated: 2026-12-23 (Phase 3 review; Phase 6 AI Connect).
 > Statuses: **Not started** · **In progress** · **Implemented** · **Tested** · **Ready for production** · **Coming Soon**
 > Definition: _Implemented_ = business logic + persistence + authorization + UI states. _Tested_ = Implemented + passing unit/integration/E2E tests as relevant. A rendering UI alone is never _Implemented_.
 > Update this file in the same change that moves a feature's status.
@@ -48,42 +48,42 @@
 
 ## Personal Finance
 
-| Feature        | Sub-feature                                                   | Status                                                                     |
-| -------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Ledger         | Double-entry journal, balances, idempotency                   | Tested                                                                     |
-| Dashboard      | KPIs                                                          | Tested (liquid balance, income, expenses, net cash flow; month)            |
-|                | Widgets and customization                                     | Tested (12 widgets; per-member layout, show/hide, order, reset)            |
-|                | Getting-started checklist, empty states                       | Tested (every step from real data; no-accounts state; widget empty states) |
-|                | Accounts panel (liquid balance, balances)                     | Tested                                                                     |
-|                | Rule-based insights                                           | Tested (budgets, bills, debts, spending vs last month, goals)              |
-| Accounts       | Types: cash, bank, bKash, Nagad, Rocket, card, savings, other | Tested                                                                     |
-|                | Opening balances (against equity, never income)               | Tested                                                                     |
-|                | Groups (defaults, CRUD, assign)                               | Tested                                                                     |
-|                | Details, history, balance history                             | Tested (running balance per posting; balance history in Net worth)         |
-|                | Archive                                                       | Tested                                                                     |
-|                | Reconcile (statement comparison)                              | Tested (difference on any date, matching checkpoints only)                 |
-| Transactions   | Income and expense                                            | Tested (create, list by month, details, edit as correction)                |
-|                | Transfers                                                     | Tested (between asset accounts; edit as correction)                        |
-|                | Card payments                                                 | Tested (capped at what the card owes)                                      |
-|                | Splits                                                        | Tested (expenses, 2–10 categories, must add up exactly)                    |
-|                | Refunds                                                       | Tested (unsplit expenses, capped at the expense)                           |
-|                | Reversals                                                     | Tested (shown as Reversed; not while refunds exist)                        |
-|                | Search and filters                                            | Tested (text, date range, account, category, payee, tag)                   |
-|                | CSV export                                                    | Tested (filtered view; splits, payee, tags; formula-safe)                  |
-|                | CSV import (preview, duplicates)                              | Tested (preview, row errors, duplicates, idempotent commit)                |
-| Organization   | Categories and subcategories                                  | Tested (17 defaults; one level; archive with subcategories)                |
-|                | Payees                                                        | Tested (payee/payer/both, archive and restore)                             |
-|                | Tags                                                          | Tested (5 defaults, colour, archive and restore)                           |
-| Budgets        | Monthly and category budgets, progress, history               | Tested (overall + category, subcategories included, copy)                  |
-| Savings goals  | Goals, allocations, estimates, lifecycle                      | Tested (virtual, append-only history, pace, linked warning)                |
-| Bills          | Bills and subscriptions, partial payments, reminders          | Tested (partial/full, next once, reverse reopens; in-app reminders)        |
-| Recurring      | Templates, anchored recurrence, safe generation               | Tested (record or skip when due, month-end anchor, no duplicates)          |
-| Debt & lending | Borrowed and lent, repayments, interest, settlement           | Tested (moved or existing, interest separate, reverse, cancel)             |
-| Reports        | Income vs expenses, cash flow                                 | Tested (monthly; last 12 months, calendar or fiscal year)                  |
-|                | Spending by category                                          | Tested (subcategories roll up; income by source too)                       |
-|                | Balances and net worth                                        | Tested (month-end series; debts and archived accounts included)            |
-|                | Budget, savings and debt summaries                            | Tested (per period; matches Budgets, goals and debts pages)                |
-|                | Export                                                        | Tested (CSV per report, audited; print layout)                             |
+| Feature        | Sub-feature                                                                                         | Status                                                                                                               |
+| -------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Ledger         | Double-entry journal, balances, idempotency                                                         | Tested                                                                                                               |
+| Dashboard      | KPIs                                                                                                | Tested (liquid balance, income, expenses, net cash flow; month)                                                      |
+|                | Widgets and customization                                                                           | Tested (12 widgets; defaults from onboarding objectives; per-member layout, show/hide, order, reset)                 |
+|                | Getting-started checklist, empty states                                                             | Tested (every step from real data; no-accounts state; widget empty states)                                           |
+|                | Accounts panel (liquid balance, balances)                                                           | Tested                                                                                                               |
+|                | Rule-based insights                                                                                 | Tested (budgets, bills, debts, spending vs last month, goals)                                                        |
+| Accounts       | Types: cash, bank, bKash, Nagad, Rocket, card, savings, other asset (owed or lent → Debt & lending) | Tested                                                                                                               |
+|                | Opening balances (against equity, never income)                                                     | Tested                                                                                                               |
+|                | Groups (defaults, CRUD, assign)                                                                     | Tested                                                                                                               |
+|                | Details, history, balance history                                                                   | Tested (running balance per posting on account details; Net worth shows the workspace's history, not each account's) |
+|                | Archive                                                                                             | Tested                                                                                                               |
+|                | Reconcile (statement comparison)                                                                    | Tested (difference on any date, matching checkpoints only)                                                           |
+| Transactions   | Income and expense                                                                                  | Tested (create, list by month, details, edit as correction)                                                          |
+|                | Transfers                                                                                           | Tested (between asset accounts; edit as correction)                                                                  |
+|                | Card payments                                                                                       | Tested (capped at what the card owes)                                                                                |
+|                | Splits                                                                                              | Tested (expenses, 2–10 categories, must add up exactly)                                                              |
+|                | Refunds                                                                                             | Tested (unsplit expenses, capped at the expense)                                                                     |
+|                | Reversals                                                                                           | Tested (shown as Reversed; not while refunds exist)                                                                  |
+|                | Search and filters                                                                                  | Tested (text, date range, account, category, payee, tag)                                                             |
+|                | CSV export                                                                                          | Tested (filtered view; splits, payee, tags; formula-safe)                                                            |
+|                | CSV import (preview, duplicates)                                                                    | Tested (preview, row errors, duplicates, idempotent commit)                                                          |
+| Organization   | Categories and subcategories                                                                        | Tested (17 defaults; one level; archive with subcategories)                                                          |
+|                | Payees                                                                                              | Tested (payee/payer/both, archive and restore)                                                                       |
+|                | Tags                                                                                                | Tested (5 defaults, colour, archive and restore)                                                                     |
+| Budgets        | Monthly and category budgets, progress, history                                                     | Tested (overall + category, subcategories included, copy)                                                            |
+| Savings goals  | Goals, allocations, estimates, lifecycle                                                            | Tested (virtual, append-only history, pace, linked warning)                                                          |
+| Bills          | Bills and subscriptions, partial payments, reminders                                                | Tested (partial/full, next once, reverse reopens; in-app reminders)                                                  |
+| Recurring      | Templates, anchored recurrence, safe generation                                                     | Tested (record or skip when due, month-end anchor, no duplicates)                                                    |
+| Debt & lending | Borrowed and lent, repayments, interest, settlement                                                 | Tested (moved or existing, interest separate, reverse, cancel)                                                       |
+| Reports        | Income vs expenses, cash flow                                                                       | Tested (monthly; last 12 months, calendar or fiscal year)                                                            |
+|                | Spending by category                                                                                | Tested (subcategories roll up; income by source too)                                                                 |
+|                | Balances and net worth                                                                              | Tested (month-end series; debts and archived accounts included)                                                      |
+|                | Budget, savings and debt summaries                                                                  | Tested (per period; matches Budgets, goals and debts pages)                                                          |
+|                | Export                                                                                              | Tested (CSV per report, audited; print layout)                                                                       |
 
 ## Calculators and localization
 
@@ -95,24 +95,25 @@
 |              | Income tax: workspace-linked estimate and forecast | Tested (en/bn): `/tools/tax`, saved scenarios (P5-07)                                             |
 |              | Tax rule verification against official source      | Done: Finance Act 2026, checked by the project owner 2026-12-22 (P5-05); reviewed again each year |
 |              | Tax savings goal                                   | Tested: pre-filled savings goal from the estimate (P5-07)                                         |
-| Localization | Bangla and English UI                              | Not started                                                                                       |
-|              | Bangla digit input, BDT formatting                 | Not started                                                                                       |
-|              | Asia/Dhaka dates, July–June income year            | Not started                                                                                       |
+| Localization | Bangla and English UI                              | Tested: `@ajkerhisab/i18n` en/bn catalogs; Bangla copy awaits a native-speaker review             |
+|              | Bangla digit input, BDT formatting                 | Tested: `@ajkerhisab/money` parse/format accept and show Bangla digits                            |
+|              | Asia/Dhaka dates, July–June income year            | Tested: dates in Asia/Dhaka (API and web); tax uses the July–June income year (P5)                |
 
 ## AI Connect (MCP)
 
-| Feature                               | Sub-feature                                            | Status      |
-| ------------------------------------- | ------------------------------------------------------ | ----------- |
-| Compatibility spike                   | ChatGPT, Claude, other clients                         | Not started |
-| MCP transport and OAuth authorization | —                                                      | Not started |
-| Read tools                            | accounts, transactions, summary, budgets, goals, bills | Not started |
-| Draft tools                           | create, status, cancel                                 | Not started |
-| Approvals                             | review, approve, reject                                | Not started |
-| Connected applications                | list, details, last use, expiry                        | Not started |
-| Revocation                            | —                                                      | Not started |
-| Activity audit                        | —                                                      | Not started |
-| Tool explorer                         | —                                                      | Not started |
-| Rate limiting                         | —                                                      | Not started |
+| Feature                               | Sub-feature                                            | Status                                                             |
+| ------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
+| Compatibility spike                   | ChatGPT, Claude, other clients                         | Done (P6-01, desk research and local proof; live tests on staging) |
+| MCP transport and OAuth authorization | OAuth server, consent screen, grants, token check      | Tested (P6-02 OAuth and consent; P6-03 transport)                  |
+| Read tools                            | accounts, transactions, summary, budgets, goals, bills | Tested (P6-03)                                                     |
+| Record tool                           | record income, expense, transfer, card payment         | Tested (P6-04, replaces drafts: decided 2026-12-23)                |
+| Approvals                             | review, approve, reject                                | Not planned (no drafts: AI records directly, 2026-12-23)           |
+| Connected applications                | list, details, last use, expiry                        | Tested (P6-05)                                                     |
+| Revocation                            | Disconnect; stops the next call; records stay          | Tested (P6-05)                                                     |
+| Activity audit                        | —                                                      | Tested (P6-06: every tool call with its result, Activity tab)      |
+| Tool explorer                         | —                                                      | Tested (P6-06: read tools with the grant's own scopes)             |
+| Rate limiting                         | —                                                      | Tested (P6-03: per grant and per user; shown in P6-06)             |
+| Security tests                        | tokens, grants, tool surface, kill switches, redaction | Tested (P6-07, SECURITY.md §12 MCP rows)                           |
 
 ## Marketing site
 

@@ -16,7 +16,8 @@ test('dashboard: insights, and widgets chosen and ordered per member', async ({ 
     opening: { 'Opening balance · Cash': '10,000' },
   });
 
-  // Every widget by default; nothing needs attention yet.
+  // The onboarding objectives (track, save, control spending) choose the default widgets;
+  // nothing needs attention yet.
   const insights = page.locator('[aria-labelledby="dash-insights"]');
   await expect(insights).toContainText('Nothing needs your attention this month.');
   expect(await widgetTitles(page)).toEqual([
@@ -27,11 +28,7 @@ test('dashboard: insights, and widgets chosen and ordered per member', async ({ 
     'Spending pace',
     'Accounts',
     'Recent transactions',
-    'Upcoming bills',
     'Savings goals',
-    'Debt & lending',
-    'Scheduled transactions',
-    'Top payees',
   ]);
   await expect(page.locator('[aria-labelledby="dash-pace"]')).toContainText(
     'Set an overall monthly budget',
@@ -62,10 +59,11 @@ test('dashboard: insights, and widgets chosen and ordered per member', async ({ 
   await expect(page.locator('[aria-labelledby="dash-recent"]')).toContainText('Weekly bazar');
   await expect(page.locator('[aria-labelledby="dash-pace"]')).toContainText('Budget used120%');
 
-  // Customise: hide Recent transactions, bring Top payees to the top with the keyboard.
+  // Customise: hide Recent transactions, show Top payees and bring it to the top with the keyboard.
   await page.getByRole('button', { name: 'Customise' }).click();
   dialog = page.getByRole('dialog', { name: 'Customise dashboard' });
   await dialog.getByRole('checkbox', { name: 'Recent transactions' }).uncheck();
+  await dialog.getByRole('checkbox', { name: 'Top payees' }).check();
   const up = dialog.getByRole('button', { name: 'Move up: Top payees' });
   await up.focus();
   for (let i = 0; i < 11; i += 1) await page.keyboard.press('Enter');

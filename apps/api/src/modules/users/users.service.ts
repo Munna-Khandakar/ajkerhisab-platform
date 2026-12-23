@@ -135,8 +135,10 @@ export class UsersService {
 
   /**
    * Everything AjkerHisab stores about the user. Provider tokens, session tokens and IP
-   * addresses are excluded. Each workspace includes its ledger, organization and planning data,
-   * plus the user's own dashboard layout and notification read marks there.
+   * addresses are excluded. Each workspace the user owns includes its ledger, organization and
+   * planning data; a workspace they only belong to (another role) lists the membership with
+   * `ledger` and `planning` null, since that data is the owners'. Every workspace carries the
+   * user's own dashboard layout and notification read marks there.
    */
   async collectExport(userId: string) {
     const db = this.database.db;
@@ -178,16 +180,15 @@ export class UsersService {
       .from(auditEvents)
       .where(eq(auditEvents.actorUserId, userId))
       .orderBy(auditEvents.occurredAt);
+    const owned = memberships.filter((m) => m.role === 'owner');
     const ledgers = new Map(
       await Promise.all(
-        memberships.map(
-          async (m) => [m.workspace.id, await this.exportLedger(m.workspace.id)] as const,
-        ),
+        owned.map(async (m) => [m.workspace.id, await this.exportLedger(m.workspace.id)] as const),
       ),
     );
     const plans = new Map(
       await Promise.all(
-        memberships.map(
+        owned.map(
           async (m) => [m.workspace.id, await this.exportPlanning(m.workspace.id)] as const,
         ),
       ),
@@ -221,8 +222,8 @@ export class UsersService {
         notificationReads: readRows
           .filter((r) => r.workspaceId === m.workspace.id)
           .map(({ workspaceId: _workspaceId, ...r }) => r),
-        ledger: ledgers.get(m.workspace.id)!,
-        planning: plans.get(m.workspace.id)!,
+        ledger: ledgers.get(m.workspace.id) ?? null,
+        planning: plans.get(m.workspace.id) ?? null,
       })),
       featureInterests: interests,
       activity,

@@ -90,7 +90,8 @@ node infrastructure/docker/watch-paths.mjs   # after changing workspace deps →
   `@CurrentWorkspace()`, never from the body. Record important changes with `AuditService`
   inside the same transaction. Don't re-enable Better Auth endpoints listed in `disabledPaths`.
 - MCP clients get explicit, scoped, revocable grants (separate from Google login). They can
-  create **drafts** only and can never approve, post or delete.
+  record new transactions (scope `transactions:write`, through the normal ledger rules, logged
+  as the client) and can never edit, reverse or delete one (decided 2026-12-23, ADR-0010).
 - Never log passwords, tokens, financial notes or unnecessary transaction details. Never commit
   secrets. Only `PUBLIC_*` and `NEXT_PUBLIC_*` reach browsers.
 - Never connect local or CI environments to production databases. Never deploy, or change live

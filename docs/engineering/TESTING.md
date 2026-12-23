@@ -24,19 +24,19 @@ service. See `.github/workflows/ci.yml`.
   logic, persistence, authorization, tests and UI states (see `AGENTS.md`).
 - Never report a test, build or deployment as passing without running it.
 
-## Current coverage (Phase 2, 2026-12-20)
+## Current coverage (2026-12-23, after the Phase 4 review)
 
-| Suite                     | Tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ajkerhisab/money`       | 38 (exact arithmetic, rounding modes, allocation, parsing with Bangla digits, formatting)                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@ajkerhisab/i18n`        | 10 (digits, lakh grouping, Asia/Dhaka dates, bn/en completeness, placeholder parity, interpolation)                                                                                                                                                                                                                                                                                                                                                                                             |
-| `@ajkerhisab/contracts`   | 29 (bounded normalized calculator inputs, onboarding/accounts, profile updates, deletion, audit paging and idempotency)                                                                                                                                                                                                                                                                                                                                                                         |
-| `@ajkerhisab/calculators` | 45 (savings rounding, exact loan amortization/reconciliation and independent decimal reference; versioned tax bands, categories, minimums, credits and invalid cases)                                                                                                                                                                                                                                                                                                                           |
-| `@ajkerhisab/ui`          | 3                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `@ajkerhisab/db`          | 2 unit + 17 integration (migrations idempotent and concurrent-safe, reference data, seed idempotent, enum constraint; **ledger guarantees with raw SQL**: unbalanced, single-line, empty and mixed-currency entries rejected at commit, cross-workspace lines rejected, immutable lines and entries, no appended lines, no TRUNCATE, posted → reversed only, one reversal per entry, account type/currency fixed with history, erasure only when explicitly enabled, amounts beyond 2^53 exact) |
-| `@ajkerhisab/api`         | 33 unit (env validation, health, redaction, role permissions, feature availability, ledger rules, canonical JSON, account math) + 57 integration with real PostgreSQL and Mailpit (see below)                                                                                                                                                                                                                                                                                                   |
-| `@ajkerhisab/web`         | 14 unit (BFF path mapping, header allowlist incl. Idempotency-Key, Set-Cookie handling, navigation and breadcrumbs, money input parsing and formatting) + 21 e2e across desktop and mobile Chromium (1 desktop-only keyboard test skipped on mobile)                                                                                                                                                                                                                                            |
-| `@ajkerhisab/marketing`   | 36 unit + 22 e2e cases across five browser/device projects (107 passed, 3 desktop skips of the mobile-menu case); localized calculators, sharing metadata/assets, legal drafts, print/download, privacy and responsive/keyboard/theme checks                                                                                                                                                                                                                                                    |
+| Suite                     | Tests                                                                                                                                                                                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ajkerhisab/money`       | 50 unit (exact arithmetic, rounding modes, allocation, parsing with Bangla digits, formatting)                                                                                                                                                                                                          |
+| `@ajkerhisab/i18n`        | 14 unit (digits, lakh grouping, Asia/Dhaka dates, bn/en completeness, placeholder parity, interpolation)                                                                                                                                                                                                |
+| `@ajkerhisab/contracts`   | 78 unit (calculator inputs, onboarding, accounts, transactions, imports, AI tools, paging, idempotency)                                                                                                                                                                                                 |
+| `@ajkerhisab/calculators` | 53 unit (savings, loan amortization against a decimal reference, versioned tax bands)                                                                                                                                                                                                                   |
+| `@ajkerhisab/ui`          | 3 unit                                                                                                                                                                                                                                                                                                  |
+| `@ajkerhisab/db`          | 2 unit + 26 integration (migrations, reference data, seed, **ledger guarantees in raw SQL**: unbalanced, single-line, empty and mixed-currency entries rejected at commit, cross-workspace lines rejected, immutable lines and entries, no TRUNCATE, one reversal per entry, amounts beyond 2^53 exact) |
+| `@ajkerhisab/api`         | 178 unit (env, redaction and safe error logging, cursors, permissions, ledger rules, schedules, goal and insight maths, dashboard defaults, MCP gate and options) + 274 integration with real PostgreSQL and Mailpit (see below)                                                                        |
+| `@ajkerhisab/web`         | 53 unit + 95 e2e across desktop and mobile Chromium (1 desktop-only keyboard test skipped on mobile)                                                                                                                                                                                                    |
+| `@ajkerhisab/marketing`   | 37 unit + 22 e2e cases across five browser/device projects                                                                                                                                                                                                                                              |
 
 ### API integration tests (`apps/api/test`, real Nest app + Better Auth + PostgreSQL + Mailpit)
 
@@ -61,6 +61,37 @@ migrations first, so they never write to the development database.
 - **Idempotency:** retry replays the stored result; same key + different body → 422; five
   concurrent identical requests → exactly one entry; a failed write keeps no key; keys are
   scoped per user and workspace.
+- **Organize** (`organize.e2e-spec.ts`): default categories, payees and tags per workspace;
+  unique names; one level of subcategories; kind fixed; archive and restore (archived
+  categories refuse postings); viewer read-only; cross-workspace 404.
+- **Transactions** (`transactions.e2e-spec.ts`): income and expense, edits (descriptive in
+  place, financial as reversal + linked replacement, concurrent edits → 409), transfers and
+  card payments (never more than the card owes; renaming a payment is not re-checked), splits,
+  refunds (capped, concurrent-safe, linked) and reversals, search and filters with keyset
+  paging (forged cursors → 400 in `entry-cursor.spec.ts`), CSV export (formula-safe, row cap), cross-workspace 404 for
+  every id in a path or body (accounts, categories, payees, tags, refund targets).
+- **Imports** (`imports.e2e-spec.ts`): preview with per-row errors and duplicates, Bangla and
+  semicolon files, unreadable files refused, idempotent commit re-checking rows, expiry after
+  24 hours, the hourly sweep across workspaces, at most 5 open previews, cross-workspace 404.
+- **Summary** (`summary.e2e-spec.ts`): monthly income, expenses net of refunds, cash flow and
+  balances, reconciled against the transaction list, the accounts summary and the raw journal.
+- **Reconciliations** (`reconciliations.e2e-spec.ts`): statement compare, match-only
+  checkpoints, `stillMatches`, cross-workspace 404.
+- **Planning (Phase 4)** has a file per feature: budgets (copy skips archived categories,
+  past months read-only), goals (never below zero on any day, even backdated), recurring
+  (month-end anchors kept across frequency changes, no double posting), bills (one next bill,
+  reversal reopens, no schedule edits once the next bill exists), debts (repayment and its
+  reversal, never another debt's entry), reports (reconciled with the journal; every CSV
+  export refused to strangers), dashboard (layout defaults from objectives, insights over
+  equal windows), notifications (read marks only for real notifications). Each has
+  cross-workspace 404s for every id in a path or body, including outsider creates and PATCHes
+  that point at another workspace's accounts, categories or payees.
+- **Account data** (`account.e2e-spec.ts`): export with financial records only for owned
+  workspaces (JSON and CSV), deletion that keeps a workspace shared with another owner, and
+  deletion refused without a trusted Origin or a recent sign-in.
+- **Later phases** have their own files: tax, AI Connect, MCP and MCP security
+  (`mcp-security.e2e-spec.ts`, including the Personal Finance kill switch over Phase 3 and
+  Phase 4 REST routes).
 
 - **Auth:** magic link end to end (email captured from Mailpit), single-use links, untrusted
   Origin rejected, sessions listed without tokens or IPs, revoke one / revoke others, sign-out,
@@ -85,7 +116,11 @@ Explore Features toggle and Notify me → honest "being built" page → activity
 language preferences → sign-out), ⌘K search, account deletion, and keyboard access to the
 shell (skip link, labelled navigation, expandable branches), and the accounts journey
 (onboarding balances, KPIs, add with amount validation, details and history, edit, archive,
-groups with duplicate check, activity log) in English plus a Bangla smoke test.
+groups with duplicate check, activity log) in English plus a Bangla smoke test. Phase 3 and 4
+journeys each have a spec: organize, transactions, budgets, goals, recurring, bills, debts,
+reports, dashboard (default widgets from onboarding objectives, customise, insights) and
+notifications; plus the calculators, AI Connect and consent, an accessibility smoke test and
+localization.
 
 **Not covered:** Google sign-in end to end (needs OAuth credentials), visual regression,
 automated accessibility scanning (axe), load tests.

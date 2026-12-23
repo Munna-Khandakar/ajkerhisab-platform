@@ -39,9 +39,12 @@ export const workspaces = pgTable(
     timeZone: text().notNull().default('Asia/Dhaka'),
     /** Onboarding choices (objectives, dashboard widgets). Validated by @ajkerhisab/contracts. */
     settings: jsonb().notNull().default({}),
-    createdByUserId: uuid()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    /**
+     * Who created it; null once that user deletes their account. Never cascades: a workspace
+     * is deleted only by account deletion's sole-owner rule (users.service deleteAccount), so
+     * a workspace shared with another owner survives its creator.
+     */
+    createdByUserId: uuid().references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()

@@ -42,6 +42,7 @@ export function WidgetCard({
 }) {
   return (
     <Card
+      role="region"
       className={cn('grid min-w-0 content-start gap-3', className)}
       aria-labelledby={`dash-${id}`}
     >
@@ -253,6 +254,7 @@ export function TrendWidget({ month }: { month: string }) {
         <Skeleton className="h-48" />
       ) : (
         <BarChart
+          withTable
           title={tr('dashboard.widget.trend')}
           months={trend.data.months.map((m) => m.month)}
           series={[

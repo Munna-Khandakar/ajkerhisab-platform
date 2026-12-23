@@ -286,6 +286,7 @@ function TransactionDetailView({
           {t.description}
           {t.edited ? <Badge>{tr('transactions.edited')}</Badge> : null}
           {reversed ? <Badge>{tr('transactions.reversed')}</Badge> : null}
+          {t.source === 'ai' ? <Badge>{tr('transactions.byAi')}</Badge> : null}
         </DialogTitle>
         <DialogDescription>{tr('transactions.detail.title')}</DialogDescription>
       </div>

@@ -3,8 +3,11 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
+  type OnModuleDestroy,
+  type OnModuleInit,
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import {
@@ -33,6 +36,7 @@ import {
   type DatabaseHandle,
 } from '@ajkerhisab/db';
 import { todayInDhaka } from '../../common/dates.js';
+import { safeError } from '../../common/safe-error.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DATABASE } from '../database/database.module.js';
 import { LedgerService } from '../ledger/ledger.service.js';
@@ -52,6 +56,11 @@ import { linesFor } from './transactions.service.js';
 
 /** Unconfirmed previews are deleted after a day: they hold the file's text. */
 const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
+/** Uncommitted previews a workspace keeps; a new one replaces the oldest beyond this. */
+export const MAX_OPEN_PREVIEWS = 5;
+/** Expired previews (and the file cells they hold) are swept this often, across workspaces. */
+const SWEEP_EVERY_MS = 60 * 60 * 1000;
+const FIRST_SWEEP_AFTER_MS = 60 * 1000;
 
 const bad = (code: string, message: string, issues?: { path: string; message: string }[]) =>
   new BadRequestException({ error: 'Bad Request', message, code, ...(issues ? { issues } : {}) });
@@ -108,14 +117,52 @@ function readRows(file: Buffer): { rowNo: number; cells: Cells }[] {
  * and stores the batch; commit checks the rows again against the current data and posts the
  * ready ones (and duplicates the user kept) as `source: import` entries in one transaction.
  * The batch's audit event carries counts only, never row contents.
+ *
+ * Previews hold the file's cells, so they are kept at most 24 hours (SECURITY.md §6): an hourly
+ * sweep deletes expired ones in every workspace, and a workspace keeps at most
+ * MAX_OPEN_PREVIEWS uncommitted previews.
  */
 @Injectable()
-export class ImportsService {
+export class ImportsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(ImportsService.name);
+  private timers: NodeJS.Timeout[] = [];
+
   constructor(
     @Inject(DATABASE) private readonly database: DatabaseHandle,
     private readonly ledger: LedgerService,
     private readonly audit: AuditService,
   ) {}
+
+  onModuleInit() {
+    const sweep = () => {
+      this.sweepExpiredPreviews().catch((error: unknown) => {
+        this.logger.error(`Import preview sweep failed: ${safeError(error).summary}`);
+      });
+    };
+    this.timers = [
+      setTimeout(sweep, FIRST_SWEEP_AFTER_MS).unref(),
+      setInterval(sweep, SWEEP_EVERY_MS).unref(),
+    ];
+  }
+
+  onModuleDestroy() {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+  }
+
+  /** Delete every workspace's uncommitted previews older than 24 hours (rows cascade). */
+  async sweepExpiredPreviews(now = new Date()): Promise<number> {
+    const deleted = await this.database.db
+      .delete(importBatches)
+      .where(
+        and(
+          eq(importBatches.status, 'previewed'),
+          lt(importBatches.createdAt, new Date(now.getTime() - PREVIEW_TTL_MS)),
+        ),
+      )
+      .returning({ id: importBatches.id });
+    return deleted.length;
+  }
 
   async preview(
     workspaceId: string,
@@ -140,6 +187,23 @@ export class ImportsService {
             lt(importBatches.createdAt, new Date(Date.now() - PREVIEW_TTL_MS)),
           ),
         );
+      // Room for this one: keep only the newest MAX_OPEN_PREVIEWS - 1 open previews.
+      await tx.delete(importBatches).where(
+        inArray(
+          importBatches.id,
+          tx
+            .select({ id: importBatches.id })
+            .from(importBatches)
+            .where(
+              and(
+                eq(importBatches.workspaceId, workspaceId),
+                eq(importBatches.status, 'previewed'),
+              ),
+            )
+            .orderBy(desc(importBatches.createdAt), desc(importBatches.id))
+            .offset(MAX_OPEN_PREVIEWS - 1),
+        ),
+      );
       const [batch] = await tx
         .insert(importBatches)
         .values({

@@ -48,7 +48,8 @@ describe('dashboard', () => {
     const first = (await api.get(url).expect(200)).body;
     expect(first.customized).toBe(false);
     expect(first.widgets.map((w: { id: string }) => w.id)).toEqual([...dashboardWidgetIds]);
-    expect(visible(first.widgets)).toEqual([...dashboardWidgetIds]);
+    // Onboarding objectives `track` and `save` (J1): insights and trend always, their widgets.
+    expect(visible(first.widgets)).toEqual(['insights', 'trend', 'accounts', 'recent', 'goals']);
 
     // Move Payees to the top and hide Insights.
     const widgets = [

@@ -28,6 +28,7 @@ export const activityAreaPrefixes = {
   organize: ['category.', 'payee.', 'tag.'],
   reports: ['reports.'],
   security: ['auth.'],
+  ai: ['ai_grant.', 'ai_consent.', 'ai_tool.'],
   settings: ['user.', 'workspace.', 'feature.'],
 } as const satisfies Record<string, readonly string[]>;
 export const activityAreas = Object.keys(
@@ -48,6 +49,8 @@ export const auditQuerySchema = z
     /** Inclusive calendar days in Asia/Dhaka. */
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
+    /** Only what one AI application did, and changes to its access (its client id). */
+    client: z.string().min(1).max(2048).optional(),
   })
   .refine((q) => !q.from || !q.to || q.from <= q.to, {
     path: ['to'],

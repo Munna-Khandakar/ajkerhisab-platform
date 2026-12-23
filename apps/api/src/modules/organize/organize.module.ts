@@ -11,6 +11,6 @@ import { TagsService } from './tags.service.js';
   imports: [WorkspacesModule, FeaturesModule],
   controllers: [OrganizeController],
   providers: [OrganizeDefaultsService, CategoriesService, PayeesService, TagsService],
-  exports: [OrganizeDefaultsService],
+  exports: [OrganizeDefaultsService, CategoriesService, PayeesService],
 })
 export class OrganizeModule {}

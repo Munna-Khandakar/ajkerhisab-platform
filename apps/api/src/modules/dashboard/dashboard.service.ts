@@ -1,17 +1,18 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  workspaceSettingsSchema,
   type DashboardLayout,
   type DashboardLayoutItem,
   type InsightList,
 } from '@ajkerhisab/contracts';
-import { and, eq, sql, workspaceMembers, type DatabaseHandle } from '@ajkerhisab/db';
+import { and, eq, sql, workspaceMembers, workspaces, type DatabaseHandle } from '@ajkerhisab/db';
 import { todayInDhaka } from '../../common/dates.js';
 import { BillsService } from '../bills/bills.service.js';
 import { BudgetsService } from '../budgets/budgets.service.js';
 import { DATABASE } from '../database/database.module.js';
 import { DebtsService } from '../debts/debts.service.js';
 import { GoalsService } from '../goals/goals.service.js';
-import { buildInsights, previousWindow } from './insight-rules.js';
+import { buildInsights, currentWindow, previousWindow } from './insight-rules.js';
 import { defaultLayout, readLayout } from './layout.js';
 
 /** Per-member dashboard layout (FR-DASH-003) and rule-based insights (FR-DASH-006). */
@@ -27,13 +28,16 @@ export class DashboardService {
 
   async layout(workspaceId: string, userId: string): Promise<DashboardLayout> {
     const [row] = await this.database.db
-      .select({ layout: workspaceMembers.dashboardLayout })
+      .select({ layout: workspaceMembers.dashboardLayout, settings: workspaces.settings })
       .from(workspaceMembers)
+      .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
       .where(
         and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
       );
     if (!row) throw new NotFoundException();
-    const defaults = defaultLayout();
+    // Stored settings are read defensively: unreadable ones mean no objectives (all widgets).
+    const settings = workspaceSettingsSchema.pick({ objectives: true }).safeParse(row.settings);
+    const defaults = defaultLayout(settings.success ? settings.data.objectives : []);
     const stored = readLayout(row.layout, defaults);
     return { widgets: stored ?? defaults, customized: stored !== null };
   }
@@ -60,6 +64,7 @@ export class DashboardService {
     const today = todayInDhaka();
     const month = today.slice(0, 7);
     const previous = previousWindow(today);
+    const window = currentWindow(today);
     const [budgetList, billList, debtList, goalList, names, current, before] = await Promise.all([
       this.budgets.list(workspaceId, month),
       this.bills.list(workspaceId, 'open'),
@@ -67,7 +72,7 @@ export class DashboardService {
       this.goals.list(workspaceId, false),
       this.database.db.execute<{ id: string; name: string }>(sql`
         select id, name from categories where workspace_id = ${workspaceId} and kind = 'expense'`),
-      this.expenses(workspaceId, `${month}-01`, today),
+      this.expenses(workspaceId, window.start, window.end),
       this.expenses(workspaceId, previous.start, previous.end),
     ]);
     return {

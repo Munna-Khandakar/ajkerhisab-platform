@@ -7,6 +7,7 @@ test('recurring: create, record with a changed amount, history, skip, pause, res
   await signInWithEmail(page, uniqueEmail('recurring'));
   await completeOnboarding(page, 'Rahim Uddin', {
     opening: { 'Opening balance · Cash': '10,000' },
+    objectives: ['Manage bills & subscriptions'],
   });
 
   await page.goto('/transactions/recurring');

@@ -24,6 +24,7 @@ two themes selected by `<html data-theme="light|dark">`:
 | Primary button | forest `#123b2f` on white                                            | mint `#a4e9c5` on `#14241d`               |
 | Brand          | forest `#123b2f`, emerald `#14815b`, lime `#c5f175`                  | emerald `#70d4a8`, lime `#c5f175`         |
 | Status         | success `#127652`, danger `#b14a4a`, warning `#985711`               | `#82dab3`, `#f3a3a8`, `#f0c28c`           |
+| Text on danger | `--color-danger-foreground`: `#ffffff`                               | `#14241d`                                 |
 | Radius         | 10 / 14 / 18 / 25 px                                                 | same                                      |
 | Type           | Manrope, then system fonts; Bangla: Noto Sans Bengali, Hind Siliguri | same                                      |
 

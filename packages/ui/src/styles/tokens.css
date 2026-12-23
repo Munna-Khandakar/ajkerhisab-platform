@@ -47,6 +47,8 @@
   --ah-button-fg: #ffffff;
   --ah-success: #127652;
   --ah-danger: #b14a4a;
+  /* Text on a danger fill (badges, the account-deletion button). */
+  --ah-danger-fg: #ffffff;
   --ah-warning: #985711;
   --ah-focus: #89ba9b;
 
@@ -107,6 +109,7 @@
   --ah-button-fg: #14241d;
   --ah-success: #82dab3;
   --ah-danger: #f3a3a8;
+  --ah-danger-fg: #14241d;
   --ah-warning: #f0c28c;
   --ah-focus: #70d4a8;
 

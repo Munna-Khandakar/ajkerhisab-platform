@@ -5,12 +5,12 @@
 
 ## Topology
 
-| App                         | Domain                      | Image                                                                            | Container port       | Health check                                                                      |
-| --------------------------- | --------------------------- | -------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------- |
-| Marketing                   | `www.ajkerhisab.com`        | `infrastructure/docker/marketing.Dockerfile` (Astro static → unprivileged Nginx) | 8080                 | `GET /healthz`                                                                    |
-| Web                         | `app.ajkerhisab.com`        | `infrastructure/docker/web.Dockerfile` (Next.js standalone)                      | 3001                 | `GET /healthz`                                                                    |
-| API (+ MCP later at `/mcp`) | `api.ajkerhisab.com`        | `infrastructure/docker/api.Dockerfile` (NestJS)                                  | 4000                 | `GET /health/live` (liveness), `GET /health/ready` (readiness, checks PostgreSQL) |
-| PostgreSQL 18               | private Docker network only | Dokploy database service                                                         | 5432 (not published) | Dokploy                                                                           |
+| App                  | Domain                      | Image                                                                            | Container port       | Health check                                                                      |
+| -------------------- | --------------------------- | -------------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------- |
+| Marketing            | `www.ajkerhisab.com`        | `infrastructure/docker/marketing.Dockerfile` (Astro static → unprivileged Nginx) | 8080                 | `GET /healthz`                                                                    |
+| Web                  | `app.ajkerhisab.com`        | `infrastructure/docker/web.Dockerfile` (Next.js standalone)                      | 3001                 | `GET /healthz`                                                                    |
+| API and MCP (`/mcp`) | `api.ajkerhisab.com`        | `infrastructure/docker/api.Dockerfile` (NestJS)                                  | 4000                 | `GET /health/live` (liveness), `GET /health/ready` (readiness, checks PostgreSQL) |
+| PostgreSQL 18        | private Docker network only | Dokploy database service                                                         | 5432 (not published) | Dokploy                                                                           |
 
 - The apex `ajkerhisab.com` redirects (301) to the canonical public host. `www` is proposed; confirm (Q-05).
 - Dokploy's Traefik terminates HTTPS (Let's Encrypt). Containers serve plain HTTP on the internal network.
@@ -31,15 +31,16 @@
 
 ### Runtime configuration added in Phase 2
 
-| App | Variable                                   | Notes                                                                                                                                             |
-| --- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API | `WEB_ORIGIN`                               | `https://app.ajkerhisab.com`. Better Auth's base URL (emailed links, OAuth callbacks) and the trusted origin for cookies and CSRF. Must be https. |
-| API | `BETTER_AUTH_SECRET`                       | ≥ 32 random characters (`openssl rand -base64 32`), different per environment. Rotating it signs everyone out.                                    |
-| API | `SMTP_URL`, `MAIL_FROM`                    | Production email provider (Q-12). The sending domain needs SPF, DKIM and DMARC.                                                                   |
-| API | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. One OAuth client per environment; redirect URI `https://app.ajkerhisab.com/api/auth/callback/google`.                                   |
-| API | `TRUST_PROXY`, `RATE_LIMIT_PER_MINUTE`     | Proxy hops in front of the API (default 1); `/v1` limit per client per minute.                                                                    |
-| API | `CORS_ORIGINS`                             | Extra browser origins only (e.g. the marketing site if it ever calls the API). The web app needs none: it uses the same-origin proxy.             |
-| Web | `API_INTERNAL_URL`                         | The API on the Dokploy network (e.g. `http://ajkerhisab-api:4000`). The browser never sees it.                                                    |
+| App | Variable                                   | Notes                                                                                                                                               |
+| --- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API | `WEB_ORIGIN`                               | `https://app.ajkerhisab.com`. Better Auth's base URL (emailed links, OAuth callbacks) and the trusted origin for cookies and CSRF. Must be https.   |
+| API | `API_PUBLIC_URL`                           | `https://api.ajkerhisab.com`. AI applications connect to `/mcp` here; access tokens are bound to `${API_PUBLIC_URL}/mcp` (ADR-0010). Must be https. |
+| API | `BETTER_AUTH_SECRET`                       | ≥ 32 random characters (`openssl rand -base64 32`), different per environment. Rotating it signs everyone out.                                      |
+| API | `SMTP_URL`, `MAIL_FROM`                    | Production email provider (Q-12). The sending domain needs SPF, DKIM and DMARC.                                                                     |
+| API | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. One OAuth client per environment; redirect URI `https://app.ajkerhisab.com/api/auth/callback/google`.                                     |
+| API | `TRUST_PROXY`, `RATE_LIMIT_PER_MINUTE`     | Proxy hops in front of the API (default 1); `/v1` limit per client per minute.                                                                      |
+| API | `CORS_ORIGINS`                             | Extra browser origins only (e.g. the marketing site if it ever calls the API). The web app needs none: it uses the same-origin proxy.               |
+| Web | `API_INTERNAL_URL`                         | The API on the Dokploy network (e.g. `http://ajkerhisab-api:4000`). The browser never sees it.                                                      |
 
 Run **one API replica** until Better Auth's rate-limit storage moves to the database or Redis
 (ADR-0008).

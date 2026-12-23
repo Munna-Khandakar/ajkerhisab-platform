@@ -175,7 +175,7 @@ function History({ account }: { account: Account }) {
   const rows = entries.data?.pages.flatMap((p) => p.entries) ?? [];
 
   return (
-    <Card className="grid gap-4" aria-labelledby="history-title">
+    <Card role="region" className="grid gap-4" aria-labelledby="history-title">
       <div>
         <CardTitle id="history-title">{tr('accounts.detail.history')}</CardTitle>
         <CardDescription>{tr('accounts.detail.historySubtitle')}</CardDescription>
@@ -262,7 +262,7 @@ function Reconciliations({ account }: { account: Account }) {
   const rows = reconciliations.data?.reconciliations ?? [];
 
   return (
-    <Card className="mt-6 grid gap-4" aria-labelledby="reconciliations-title">
+    <Card role="region" className="mt-6 grid gap-4" aria-labelledby="reconciliations-title">
       <div>
         <CardTitle id="reconciliations-title">{tr('accounts.reconciliations.title')}</CardTitle>
         <CardDescription>{tr('accounts.reconciliations.subtitle')}</CardDescription>

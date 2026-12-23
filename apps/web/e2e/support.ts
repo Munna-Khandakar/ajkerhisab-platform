@@ -46,7 +46,7 @@ export async function signInWithEmail(page: Page, email: string) {
 export async function completeOnboarding(
   page: Page,
   name = 'Rahim Uddin',
-  accounts: { add?: string[]; opening?: Record<string, string> } = {},
+  accounts: { add?: string[]; opening?: Record<string, string>; objectives?: string[] } = {},
 ) {
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByRole('combobox', { name: 'ভাষা' }).selectOption('en');
@@ -57,6 +57,9 @@ export async function completeOnboarding(
     page.getByRole('heading', { name: 'What would you like to achieve?' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Control my spending' }).click();
+  // More objectives (button names) add their widgets to the default dashboard.
+  for (const goal of accounts.objectives ?? [])
+    await page.getByRole('button', { name: goal }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'Where do you keep your money?' })).toBeVisible();
   for (const choice of accounts.add ?? []) await page.getByRole('button', { name: choice }).click();

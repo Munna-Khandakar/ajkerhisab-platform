@@ -67,6 +67,7 @@
   --color-success: var(--ah-success);
   --color-warning: var(--ah-warning);
   --color-danger: var(--ah-danger);
+  --color-danger-foreground: var(--ah-danger-fg);
   --color-chart-1: var(--ah-chart-1);
   --color-chart-2: var(--ah-chart-2);
   --color-chart-in: var(--ah-chart-in);

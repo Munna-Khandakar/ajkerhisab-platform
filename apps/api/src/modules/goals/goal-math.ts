@@ -74,3 +74,23 @@ export function canMoveGoal(from: string, to: string): boolean {
   };
   return allowed[from]?.includes(to) ?? false;
 }
+
+/**
+ * The most that can be withdrawn on `date` without the goal ever holding less than nothing:
+ * what was saved by the end of that day, and no more than the lowest running total after it
+ * (later withdrawals already spent from it). `rows` are the goal's allocations in history order
+ * (date, then creation); a new allocation sorts after the existing ones on its date.
+ */
+export function withdrawableOn(
+  rows: readonly { amount: bigint; date: string }[],
+  date: string,
+): bigint {
+  let running = 0n;
+  let limit: bigint | null = null; // set once the rows pass `date`
+  for (const r of rows) {
+    if (r.date > date && limit === null) limit = running;
+    running += r.amount;
+    if (limit !== null && running < limit) limit = running;
+  }
+  return limit ?? running;
+}

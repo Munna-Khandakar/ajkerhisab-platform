@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { sql, workspaceMembers } from '@ajkerhisab/db';
+import { eq, notificationReads, sql, workspaceMembers } from '@ajkerhisab/db';
 import { addDays, todayInDhaka } from '../src/common/dates.js';
 import { boot, onboardedUser, ORIGIN, shutdown, signIn, type Harness } from './helpers.js';
 
@@ -161,6 +161,15 @@ describe('notifications', () => {
     expect(after.notifications.at(-1)).toMatchObject({ key: first.key, read: true });
     await api.post(`${url}/read`, { keys: ['not-a-key'] }).expect(400);
     await api.post(`${url}/read`, { keys: [] }).expect(400);
+    // A well-formed key for no current reminder is ignored, not stored.
+    const unknown = first.key.replace(/[0-9a-f]{8}-[0-9a-f]{4}/, '00000000-0000');
+    expect(unknown).not.toBe(first.key);
+    await api.post(`${url}/read`, { keys: [unknown] }).expect(200);
+    const stored = await h.database.db
+      .select({ key: notificationReads.key })
+      .from(notificationReads)
+      .where(eq(notificationReads.key, unknown));
+    expect(stored).toEqual([]);
 
     // A viewer has their own read marks.
     const viewer = await signIn(h);

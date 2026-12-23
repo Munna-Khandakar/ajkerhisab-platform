@@ -16,6 +16,8 @@ export const permissions = [
   // Phase 3+: enforced by Personal Finance endpoints.
   'finance.read',
   'finance.write',
+  // Phase 6: connect AI applications to the workspace (owner and admin).
+  'ai.connect',
 ] as const;
 
 export type Permission = (typeof permissions)[number];

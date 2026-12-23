@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { FeatureState, WorkspaceFeature } from '@ajkerhisab/contracts';
 import {
+  aiGrants,
   and,
   asc,
   eq,
@@ -15,6 +16,7 @@ import {
   workspaceFeatures,
   type DatabaseHandle,
 } from '@ajkerhisab/db';
+import { endGrants } from '../ai-connect/grant-lifecycle.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DATABASE } from '../database/database.module.js';
 import { effectiveStatus } from './availability.js';
@@ -100,6 +102,28 @@ export class FeaturesService {
         },
         tx,
       );
+      // Turning AI Connect off disconnects every application in the workspace (MCP.md §4).
+      if (featureKey === 'ai-connect' && !enabled) {
+        const active = await tx
+          .select()
+          .from(aiGrants)
+          .where(and(eq(aiGrants.workspaceId, workspaceId), eq(aiGrants.status, 'authorized')))
+          .for('update');
+        for (const g of await endGrants(tx, active, 'revoked', 'feature_disabled')) {
+          await this.audit.record(
+            {
+              action: 'ai_grant.revoked',
+              actorUserId,
+              workspaceId,
+              targetType: 'ai_grant',
+              targetId: g.id,
+              metadata: { clientId: g.clientId, reason: 'feature_disabled' },
+              requestId,
+            },
+            tx,
+          );
+        }
+      }
     });
   }
 

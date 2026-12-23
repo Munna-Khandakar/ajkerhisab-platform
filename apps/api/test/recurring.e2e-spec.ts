@@ -329,6 +329,28 @@ describe('recurring templates', () => {
       .expect(400);
   });
 
+  it('keeps the month-end anchor when switching between monthly and yearly', async () => {
+    const s = await setup();
+    // The latest past 31st followed by a 30-day month, e.g. 31 Aug → 30 Sep.
+    let start = '';
+    for (let d = addDays(today, -1); !start; d = addDays(d, -1)) {
+      if (d.endsWith('-31') && addDays(d, 30).endsWith('-30')) start = d;
+    }
+    const t = (
+      await createTemplate(s, salary(s, { frequency: 'monthly', startDate: start })).expect(201)
+    ).body as RecurringTemplate;
+    await skip(s, t.id, start).expect(200);
+    const clamped = addDays(start, 30); // the 30th: the 31st clamped
+    const url = `${base(s.user)}/recurring/${t.id}`;
+    await as(s.user).patch(url, { frequency: 'yearly' }).expect(200);
+    const back = (await as(s.user).patch(url, { frequency: 'monthly' }).expect(200))
+      .body as RecurringTemplate;
+    expect(back.nextDate).toBe(clamped);
+    // Still anchored on the 31st: the month after next ends on the 31st again.
+    expect(back.upcoming[1]).toBe(addDays(clamped, 31));
+    expect(back.upcoming[1]!.endsWith('-31')).toBe(true);
+  });
+
   it('deletes a template but keeps its transactions; lists due first; audits without amounts', async () => {
     const s = await setup();
     const later = (
@@ -463,9 +485,17 @@ describe('authorization and isolation', () => {
         .expect(404);
       await asB.post(`${ws}/recurring/${t.id}/skip`, { occurrenceDate: twoMonthsAgo }).expect(404);
     }
+    await asB.post(`${base(a.user)}/recurring`, salary(a)).expect(404);
     await asB.post(`${base(b.user)}/recurring`, salary(b, { accountId: a.bank.id })).expect(404);
     await asB.post(`${base(b.user)}/recurring`, salary(b, { categoryId: a.income.id })).expect(404);
-    expect((await asB.get(`${base(b.user)}/recurring`).expect(200)).body.templates).toEqual([]);
+    const own = (await createTemplate(b, salary(b)).expect(201)).body as RecurringTemplate;
+    await asB.patch(`${base(b.user)}/recurring/${own.id}`, { accountId: a.bank.id }).expect(404);
+    await asB.patch(`${base(b.user)}/recurring/${own.id}`, { categoryId: a.income.id }).expect(404);
+    expect(
+      (
+        (await asB.get(`${base(b.user)}/recurring`).expect(200)).body.templates as { id: string }[]
+      ).map((x) => x.id),
+    ).toEqual([own.id]);
     expect(
       (
         await as(a.user)

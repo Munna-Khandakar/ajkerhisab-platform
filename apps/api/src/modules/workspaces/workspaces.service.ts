@@ -2,8 +2,6 @@ import { ConflictException, Inject, Injectable, NotFoundException } from '@nestj
 import {
   workspaceSettingsSchema,
   type CompleteOnboardingParsed,
-  type DashboardWidget,
-  type Objective,
   type UpdateWorkspaceSettings,
   type WorkspaceDetail,
   type WorkspaceRole,
@@ -22,22 +20,6 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { DATABASE } from '../database/database.module.js';
 import { rolePermissions } from './permissions.js';
-
-/** Default dashboard widgets per onboarding objective (from the approved prototype). */
-const widgetsFor: Record<Objective, DashboardWidget[]> = {
-  track: ['trend', 'recent', 'accounts'],
-  budget: ['budgets', 'spending', 'pace'],
-  save: ['goals'],
-  bills: ['bills'],
-  debt: ['accounts'],
-  ai: ['recent'],
-};
-
-export function defaultWidgets(objectives: Objective[]): DashboardWidget[] {
-  const set = new Set<DashboardWidget>(['trend']);
-  for (const o of objectives) for (const w of widgetsFor[o]) set.add(w);
-  return [...set];
-}
 
 const toSummary = (w: typeof workspaces.$inferSelect, role: WorkspaceRole): WorkspaceSummary => ({
   id: w.id,
@@ -107,6 +89,8 @@ export class WorkspacesService {
         .for('update');
       if (!w) throw new NotFoundException('Workspace not found.');
       const settings = workspaceSettingsSchema.parse(w.settings);
+      // Deprecated: still accepted and stored, read by nothing (the dashboard layout is per
+      // member, P4-07). Remove after clients stop sending it.
       if (input.widgets) settings.widgets = input.widgets;
       if (input.checklistDismissed !== undefined)
         settings.checklistDismissed = input.checklistDismissed;
@@ -167,11 +151,8 @@ export class WorkspacesService {
 
     if (existing) return { workspace: toSummary(existing, 'owner'), created: false };
 
-    const settings = {
-      objectives: input.objectives,
-      widgets: defaultWidgets(input.objectives),
-      checklistDismissed: false,
-    };
+    // The dashboard's default widgets follow `objectives` (contracts `objectiveWidgets`).
+    const settings = { objectives: input.objectives, checklistDismissed: false };
     const [created] = await tx
       .insert(workspaces)
       .values({ type: 'personal', name: input.workspaceName, settings, createdByUserId: userId })

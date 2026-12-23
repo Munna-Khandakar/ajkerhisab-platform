@@ -32,7 +32,11 @@ export function ExploreFeatures() {
         method: 'PUT',
         json: { enabled },
       }),
-    onSuccess: (data) => qc.setQueryData(keys.features(workspace.id), data.features),
+    onSuccess: async (data) => {
+      qc.setQueryData(keys.features(workspace.id), data.features);
+      // Turning AI Connect off disconnects every application.
+      await qc.invalidateQueries({ queryKey: keys.aiConnect(workspace.id) });
+    },
   });
   const interest = useMutation({
     mutationFn: ({ key, interested }: { key: string; interested: boolean }) =>
@@ -69,6 +73,7 @@ export function ExploreFeatures() {
               return (
                 <li key={f.key} id={f.key}>
                   <Card
+                    role="region"
                     className="grid h-full content-between gap-4"
                     aria-labelledby={`feature-${f.key}`}
                   >

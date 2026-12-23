@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isoDateSchema, moneyMinorSchema, uuidSchema } from './common.js';
 import { debtDirectionSchema } from './debts.js';
 import { monthSchema } from './transactions.js';
+import type { Objective } from './workspaces.js';
 
 /** Dashboard widgets (FR-DASH-002), in their default order. */
 export const dashboardWidgetIds = [
@@ -20,6 +21,30 @@ export const dashboardWidgetIds = [
 ] as const;
 export const dashboardWidgetIdSchema = z.enum(dashboardWidgetIds);
 export type DashboardWidgetId = z.infer<typeof dashboardWidgetIdSchema>;
+
+/** Shown before a member customises the dashboard, whatever they chose at onboarding. */
+export const alwaysShownWidgets: readonly DashboardWidgetId[] = ['insights', 'trend'];
+
+/**
+ * Widgets each onboarding objective shows by default (J1). From the approved prototype, plus
+ * the widgets added since: Debts for `debt`, Recurring for `bills`.
+ */
+export const objectiveWidgets: Record<Objective, readonly DashboardWidgetId[]> = {
+  track: ['trend', 'recent', 'accounts'],
+  budget: ['budgets', 'spending', 'pace'],
+  save: ['goals'],
+  bills: ['bills', 'recurring'],
+  debt: ['debts', 'accounts'],
+  ai: ['recent'],
+};
+
+/** The widgets shown by default for these objectives; every widget when there are none. */
+export function defaultVisibleWidgets(objectives: readonly Objective[]): Set<DashboardWidgetId> {
+  if (objectives.length === 0) return new Set(dashboardWidgetIds);
+  const shown = new Set<DashboardWidgetId>(alwaysShownWidgets);
+  for (const o of objectives) for (const w of objectiveWidgets[o]) shown.add(w);
+  return shown;
+}
 
 export const dashboardLayoutItemSchema = z.object({
   id: dashboardWidgetIdSchema,

@@ -64,7 +64,7 @@ Domain modules expose services. Controllers (REST) and MCP tools are thin adapte
 
 - **Tenancy:** every workspace-owned row carries `workspace_id`. Every protected operation checks
   identity → membership → permission → feature availability on the server. RLS is deferred
-  for V1 ([ADR-0009](../adr/0009-row-level-security.md), proposed); every data endpoint has a
+  for V1 ([ADR-0009](../adr/0009-row-level-security.md), accepted); every data endpoint has a
   cross-workspace leakage test.
 - **Web ↔ API:** the browser calls only the web origin. `apps/web/src/app/api/[...path]`
   proxies `/api/auth/*` and `/api/v1/*` to the API, so the Better Auth session cookie stays

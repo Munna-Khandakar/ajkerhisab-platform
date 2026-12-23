@@ -1,8 +1,28 @@
+import { cimd } from '@better-auth/cimd';
+import { mcp } from '@better-auth/mcp';
+import type { ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { magicLink } from 'better-auth/plugins';
-import { accounts, sessions, users, verifications, type Database } from '@ajkerhisab/db';
+import { createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { jwt, magicLink } from 'better-auth/plugins';
+import { AI_ACCESS_TOKEN_SECONDS, AI_GRANT_IDLE_DAYS, aiScopes } from '@ajkerhisab/contracts';
+import {
+  accounts,
+  oauthAccessTokens,
+  oauthClientAssertions,
+  oauthClientResources,
+  oauthClients,
+  oauthConsents,
+  oauthJwks,
+  oauthRefreshTokens,
+  oauthResources,
+  sessions,
+  users,
+  verifications,
+  type Database,
+} from '@ajkerhisab/db';
 import type { AppEnv } from '../../config/env.js';
+import { expireIdleGrants, personalWorkspaceId } from '../ai-connect/grant-lifecycle.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { MailService } from '../mail/mail.service.js';
 
@@ -14,14 +34,58 @@ export interface AuthDeps {
   db: Database;
   mail: MailService;
   audit: AuditService;
+  /**
+   * Fetches AI applications' Client ID Metadata Documents. Production uses Better Auth's
+   * SSRF-safe fetcher (public addresses only, pinned DNS, no redirects); tests pass a fake.
+   */
+  cimdFetch: ClientMetadataResourceFetch;
 }
+
+/** The MCP endpoint: AI applications' access tokens are bound to this resource (ADR-0010). */
+export const mcpResource = (env: Pick<AppEnv, 'API_PUBLIC_URL'>) =>
+  `${new URL(env.API_PUBLIC_URL).origin}/mcp`;
+
+/** OAuth issuer: Better Auth on the web origin, where browsers reach it (ADR-0008, ADR-0010). */
+export const oauthIssuer = (env: Pick<AppEnv, 'WEB_ORIGIN'>) =>
+  `${new URL(env.WEB_ORIGIN).origin}${AUTH_BASE_PATH}`;
+
+/*
+ * Better Auth endpoints browsers must not reach (404). Session JWTs, client management and
+ * consent management would bypass AjkerHisab's grant record; consent goes through
+ * POST /v1/workspaces/:workspaceId/ai-connect/consent, which calls the consent endpoint
+ * server-side (disabled paths only block HTTP requests). DCR, UserInfo and RP-initiated
+ * logout are not offered. Server-only admin endpoints are unreachable over HTTP already.
+ */
+const DISABLED_OAUTH_PATHS = [
+  '/token',
+  '/oauth2/consent',
+  '/oauth2/continue',
+  '/oauth2/register',
+  '/oauth2/create-client',
+  '/oauth2/get-client',
+  '/oauth2/get-clients',
+  '/oauth2/update-client',
+  '/oauth2/delete-client',
+  '/oauth2/client/rotate-secret',
+  '/oauth2/client/rotate-keys',
+  '/oauth2/public-client',
+  '/oauth2/public-client-prelogin',
+  '/oauth2/get-consent',
+  '/oauth2/get-consents',
+  '/oauth2/update-consent',
+  '/oauth2/delete-consent',
+  '/oauth2/userinfo',
+  '/oauth2/end-session',
+  '/oauth2/end-session/confirm',
+];
 
 /**
  * Better Auth configuration (ADR-0008). Browsers reach it through the web app's same-origin
  * proxy at `${WEB_ORIGIN}/api/auth`, so session cookies are first-party to the web app.
  * Authorization (workspaces, permissions, features) stays in NestJS guards.
  */
-export function createAuth({ env, db, mail, audit }: AuthDeps) {
+export function createAuth({ env, db, mail, audit, cimdFetch }: AuthDeps) {
+  const webOrigin = new URL(env.WEB_ORIGIN).origin;
   return betterAuth({
     appName: 'AjkerHisab',
     baseURL: `${new URL(env.WEB_ORIGIN).origin}${AUTH_BASE_PATH}`,
@@ -41,11 +105,26 @@ export function createAuth({ env, db, mail, audit }: AuthDeps) {
       '/revoke-sessions',
       '/revoke-other-sessions',
       '/update-user',
+      ...DISABLED_OAUTH_PATHS,
     ],
     database: drizzleAdapter(db, {
       provider: 'pg',
       usePlural: true,
-      schema: { users, sessions, accounts, verifications },
+      // Keys are Better Auth's pluralized model names ("jwks" becomes "jwkss").
+      schema: {
+        users,
+        sessions,
+        accounts,
+        verifications,
+        jwkss: oauthJwks,
+        oauthClients,
+        oauthResources,
+        oauthClientResources,
+        oauthRefreshTokens,
+        oauthAccessTokens,
+        oauthConsents,
+        oauthClientAssertions,
+      },
     }),
     // Passwords are not offered: Google or a one-time email link (approved prototype).
     emailAndPassword: { enabled: false },
@@ -78,6 +157,8 @@ export function createAuth({ env, db, mail, audit }: AuthDeps) {
       customRules: {
         '/sign-in/magic-link': { window: 300, max: 5 },
         '/sign-in/social': { window: 60, max: 10 },
+        '/oauth2/authorize': { window: 60, max: 20 },
+        '/oauth2/token': { window: 60, max: 30 },
       },
     },
     advanced: {
@@ -100,7 +181,38 @@ export function createAuth({ env, db, mail, audit }: AuthDeps) {
           await mail.sendMagicLink(email, url, /^bn\b/i.test(lang) ? 'bn' : 'en');
         },
       }),
+      // AI Connect authorization server (ADR-0010). Signs access tokens; the session JWT
+      // header and /token stay off.
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        resource: mcpResource(env),
+        loginPage: `${webOrigin}/sign-in`,
+        consentPage: `${webOrigin}/connect/consent`,
+        scopes: [...aiScopes, 'offline_access'],
+        // No machine-to-machine clients: every token acts for a signed-in user.
+        grantTypes: ['authorization_code', 'refresh_token'],
+        accessTokenExpiresIn: AI_ACCESS_TOKEN_SECONDS,
+        // Refresh tokens rotate on use; an unused one lasts as long as an idle grant.
+        refreshTokenExpiresIn: AI_GRANT_IDLE_DAYS * 24 * 60 * 60,
+        postLogin: {
+          page: `${webOrigin}/connect/consent`,
+          shouldRedirect: () => false,
+          // Consent and tokens are tied to the workspace the grant is for.
+          consentReferenceId: async ({ user }) =>
+            (await personalWorkspaceId(db, user.id)) ?? undefined,
+        },
+      }),
+      cimd({ metadataProfile: 'mcp-2026-07-28', fetchClientMetadataResource: cimdFetch }),
     ],
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        // Expire idle grants before Better Auth looks for remembered consent, so an expired
+        // grant leads to the consent screen rather than a token the API would refuse.
+        if (ctx.path !== '/oauth2/authorize') return;
+        const session = await getSessionFromCtx(ctx);
+        if (session) await expireIdleGrants(db, session.user.id, (e, tx) => audit.record(e, tx));
+      }),
+    },
     databaseHooks: {
       user: {
         create: {

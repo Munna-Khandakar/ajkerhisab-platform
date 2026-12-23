@@ -43,7 +43,7 @@ export function AllocationDialog({
 }
 
 const FIELD_ERRORS: Record<string, { field: 'amount' | 'date'; message: MessageKey }> = {
-  insufficient_savings: { field: 'amount', message: 'goals.allocation.tooMuch' },
+  insufficient_savings: { field: 'amount', message: 'goals.allocation.tooMuchOnDate' },
   future_date: { field: 'date', message: 'goals.allocation.futureDate' },
 };
 
