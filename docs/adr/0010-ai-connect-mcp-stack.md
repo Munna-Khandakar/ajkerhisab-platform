@@ -183,3 +183,13 @@ creating drafts for approval, and to keep a log. Chosen with them:
   Recording from the explorer would create a real transaction attributed to the application.
 - The tool scopes and read-tool inputs now live in `@ajkerhisab/contracts`
   (`aiToolScopes`, `aiReadToolInputSchemas`), used by both the MCP tools and the explorer.
+
+## P6-07 security tests (2026-12-23)
+
+- `mcp-security.e2e-spec.ts` covers SECURITY.md §12's MCP rows that earlier tests did not:
+  tokens refused at `/mcp` (wrong audience, tampered or unsigned, expired, refresh or session
+  token), grant state (revoked and not refreshable, idle-expired, narrowed in the grant record,
+  account deleted), no edit, reverse or delete tool, no argument choosing the workspace,
+  catalog kill switches for Personal Finance and AI Connect, and redaction in logs and audit.
+- Deleting an account deletes its grants and tokens (foreign keys), so the `account_deleted`
+  end reason is never stored; the token stops working because its grant no longer exists.

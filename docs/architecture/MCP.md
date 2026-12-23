@@ -1,6 +1,6 @@
 # AjkerHisab — AI Connect & MCP Architecture
 
-> Status: designed in Phase 0, revised after the P6-01 spike and implemented through P6-06 (2026-12-23, branch `mcp-integration`, pending review). The stack is decided in [ADR-0010](../adr/0010-ai-connect-mcp-stack.md) (proposed) and client findings are in [MCP-COMPATIBILITY.md](MCP-COMPATIBILITY.md). Where this document and ADR-0010 differ, ADR-0010 wins.
+> Status: designed in Phase 0, revised after the P6-01 spike and implemented and security-tested through P6-07 (2026-12-23, branch `mcp-integration`, pending review). The stack is decided in [ADR-0010](../adr/0010-ai-connect-mcp-stack.md) (proposed) and client findings are in [MCP-COMPATIBILITY.md](MCP-COMPATIBILITY.md). Where this document and ADR-0010 differ, ADR-0010 wins.
 > Prototype reference: `design/prototypes/dashboard/assets/connect.js` (routes `#connect`, `#connect/apps`, `#connect/approvals`, `#connect/activity`, `#connect/tools`, `#connect/guide`). The prototype is a local simulation: no MCP server, no OAuth exchange.
 
 ## 1. Goals and non-goals

@@ -96,7 +96,7 @@ Implemented (Phase 2) as Nest guards: global `ThrottlerGuard` → `OriginGuard` 
 - Scopes are least-privilege. There is no "all data" or SQL tool.
 - External clients can record new transactions only with `transactions:write`; they can't edit, reverse or delete any (decided 2026-12-23).
 - Revocation or expiry → immediate 401.
-- Per-grant rate limits and response size caps. Every call is logged in `mcp_activity`.
+- Per-grant rate limits and response size caps. Every call is audited in `audit_events` with its result (P6-06), without arguments or results.
 
 ## 10. Data lifecycle
 
@@ -134,3 +134,5 @@ Implemented (Phase 2) as Nest guards: global `ThrottlerGuard` → `OriginGuard` 
 | Security headers and CSP                                                                                                                                                                    | E2E                                                                          |
 | Dependency audit                                                                                                                                                                            | CI                                                                           |
 | Backup restore drill                                                                                                                                                                        | Operational                                                                  |
+
+MCP rows covered so far (P6-07, 2026-12-23): `apps/api/test/mcp-security.e2e-spec.ts` (tokens: wrong audience, tampered or unsigned, expired, refresh or session token as bearer; grants: revoked with refresh refused, idle-expired, narrowed in the grant record, account deleted; no edit/reverse/delete tool; no argument picks the workspace; Personal Finance and AI Connect kill switches for REST, MCP and the tool explorer; no token, note or amount in logs or the audit trail), `mcp.e2e-spec.ts` (missing scope, rate limits, cross-workspace reads and writes for every tool, oversized and invalid input, browser session refused), `ai-connect.e2e-spec.ts` (consent, closed Better Auth endpoints) and `mcp-options.spec.ts` (no browser origins in production). The generated cross-workspace test over every REST route and the rest of this table remain for P7-07.

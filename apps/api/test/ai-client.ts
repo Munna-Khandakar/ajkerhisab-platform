@@ -43,7 +43,13 @@ export const setAiConnect = (h: Harness, u: User, enabled: boolean) =>
     .expect(200);
 
 /** authorize → consent (approve `granted`) → code → tokens. */
-export async function connectAi(h: Harness, u: User, requested: string, granted: string[]) {
+export async function connectAi(
+  h: Harness,
+  u: User,
+  requested: string,
+  granted: string[],
+  { resource = true }: { resource?: boolean } = {},
+) {
   const q = new URLSearchParams({
     response_type: 'code',
     client_id: CLIENT_ID,
@@ -52,8 +58,8 @@ export async function connectAi(h: Harness, u: User, requested: string, granted:
     state: 'xyz',
     code_challenge: challenge,
     code_challenge_method: 'S256',
-    resource: RESOURCE,
   });
+  if (resource) q.set('resource', RESOURCE);
   const res = await h.http.get(`/api/auth/oauth2/authorize?${q}`).set('Cookie', u.cookie);
   const target = res.status === 302 ? (res.headers.location as string) : res.body.url;
   const consentAt = new URL(target, ORIGIN);
@@ -65,17 +71,22 @@ export async function connectAi(h: Harness, u: User, requested: string, granted:
     .send({ oauthQuery: consentAt.search.slice(1), scopes: granted })
     .expect(200);
   const code = new URL(approved.body.redirectUrl).searchParams.get('code')!;
-  const token = await h.http.post('/api/auth/oauth2/token').type('form').send({
-    grant_type: 'authorization_code',
-    code,
-    redirect_uri: REDIRECT_URI,
-    client_id: CLIENT_ID,
-    code_verifier: verifier,
-    resource: RESOURCE,
-  });
+  const token = await h.http
+    .post('/api/auth/oauth2/token')
+    .type('form')
+    .send({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: REDIRECT_URI,
+      client_id: CLIENT_ID,
+      code_verifier: verifier,
+      ...(resource && { resource: RESOURCE }),
+    });
   expect(token.status, JSON.stringify(token.body)).toBe(200);
   return {
     accessToken: token.body.access_token as string,
+    /** Only when `offline_access` was requested. */
+    refreshToken: token.body.refresh_token as string | undefined,
     grantId: approved.body.grantId as string,
   };
 }

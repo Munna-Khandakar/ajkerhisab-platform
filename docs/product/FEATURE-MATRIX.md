@@ -113,6 +113,7 @@
 | Activity audit                        | —                                                      | Tested (P6-06: every tool call with its result, Activity tab)      |
 | Tool explorer                         | —                                                      | Tested (P6-06: read tools with the grant's own scopes)             |
 | Rate limiting                         | —                                                      | Tested (P6-03: per grant and per user; shown in P6-06)             |
+| Security tests                        | tokens, grants, tool surface, kill switches, redaction | Tested (P6-07, SECURITY.md §12 MCP rows)                           |
 
 ## Marketing site
 
