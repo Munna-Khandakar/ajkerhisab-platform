@@ -1,7 +1,8 @@
 # Deployment (Dokploy on the existing VPS)
 
-> **Status:** staging is being set up (P7-10) by following [STAGING-RUNBOOK.md](STAGING-RUNBOOK.md).
-> Production is not deployed; production deployment requires explicit approval.
+> **Status:** staging runs (P7-10, [STAGING-RUNBOOK.md](STAGING-RUNBOOK.md)). Production is not
+> deployed; the owner deploys it by following [PRODUCTION-RUNBOOK.md](PRODUCTION-RUNBOOK.md)
+> once its go/no-go list is done.
 
 ## Topology
 
@@ -18,15 +19,14 @@ Dokploy (Domains: add `www.ajkerhisab.com`; Advanced → Redirects: the "Redirec
 preset, permanent; if your Dokploy version has no preset, regex `^https?://www\.ajkerhisab\.com/(.*)`
 → `https://ajkerhisab.com/${1}`, permanent). The DNS needs records for both the apex and `www`.
 
-- The apex `ajkerhisab.com` redirects (301) to the canonical public host. `www` is proposed; confirm (Q-05).
 - Dokploy's Traefik terminates HTTPS (Let's Encrypt). Containers serve plain HTTP on the internal network.
 - PostgreSQL is **never** published on a public port. Apps reach it via the Dokploy network hostname.
 - Each environment is a separate Dokploy project, with its own database, credentials, OAuth clients and secrets:
 
-| Environment | Hostnames (proposed)                                                          | Branch                   | Deploy                                                                |
-| ----------- | ----------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------- |
-| Staging     | `staging.ajkerhisab.com`, `app-staging…`, `api-staging…` (decided 2026-12-23) | `main`                   | automatic on push (Dokploy does not wait for CI yet; see the runbook) |
-| Production  | as above                                                                      | `production` (protected) | manual promotion, after CI passes                                     |
+| Environment | Hostnames (decided 2026-12-23)                                                  | Branch    | Deploy                                                        |
+| ----------- | ------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------- |
+| Staging     | `staging.ajkerhisab.com`, `app-staging…`, `api-staging…`, `mail-staging…`       | `develop` | automatic when a pull request is merged into `develop`        |
+| Production  | `ajkerhisab.com` (`www.` redirects), `app.ajkerhisab.com`, `api.ajkerhisab.com` | `main`    | automatic when the release pull request is merged into `main` |
 
 ## Build settings (all three apps)
 
@@ -146,15 +146,15 @@ Fork pull request workflows** at "Require approval for first-time contributors" 
 
 ## Production operations checklist (Phase 7)
 
-| Area                         | Plan                                                                                                                        |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| HTTPS / proxy                | Dokploy Traefik with Let's Encrypt. The web app already sends HSTS (production builds); a nonce-based CSP is pending.       |
-| Logging                      | API logs structured JSON to stdout (Nest `ConsoleLogger` with `json: true`). No secrets, tokens or financial notes in logs. |
-| Error reporting / monitoring | Tool to be decided (Q-13); must scrub PII. Use Dokploy resource monitoring for CPU, memory and disk.                        |
-| Rate limiting                | Traefik middleware per host. Application limits exist since Phase 2 (Better Auth + `/v1` throttler); MCP limits in Phase 6. |
-| Backups                      | Scheduled `pg_dump` (Dokploy backups), encrypted and stored off-site (target: Q-06), with tested retention                  |
-| Restore                      | A documented restore drill into staging every release cycle; it must pass before launch                                     |
-| Volumes                      | PostgreSQL data on a persistent volume. App containers are stateless.                                                       |
+| Area                         | Plan                                                                                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| HTTPS / proxy                | Dokploy Traefik with Let's Encrypt. The web app already sends HSTS (production builds); a nonce-based CSP is pending.                          |
+| Logging                      | API logs structured JSON to stdout (Nest `ConsoleLogger` with `json: true`). No secrets, tokens or financial notes in logs.                    |
+| Error reporting / monitoring | Tool to be decided (Q-13); must scrub PII. Use Dokploy resource monitoring for CPU, memory and disk.                                           |
+| Rate limiting                | Traefik middleware per host. Application limits exist since Phase 2 (Better Auth + `/v1` throttler); MCP limits in Phase 6.                    |
+| Backups                      | Scheduled `pg_dump` (Dokploy backups), encrypted and stored off-site (target: Q-06), with tested retention                                     |
+| Restore                      | A restore drill into a throwaway database (never into staging) every release cycle; it must pass before launch. Steps in PRODUCTION-RUNBOOK.md |
+| Volumes                      | PostgreSQL data on a persistent volume. App containers are stateless.                                                                          |
 
 ## Open items
 
