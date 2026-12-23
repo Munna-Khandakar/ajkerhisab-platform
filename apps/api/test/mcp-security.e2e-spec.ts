@@ -219,6 +219,49 @@ describe('MCP security (P6-07)', () => {
       expect(refreshed.body.access_token).toBeUndefined();
     });
 
+    describe('reconnecting does not revive tokens of the ended grant', () => {
+      /** Reconnect a few seconds later: token `iat` has one-second resolution. */
+      const reconnectLater = async (u: User) => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(Date.now() + 2_000);
+        return connectAi(h, u, 'accounts:read', ['accounts:read']);
+      };
+      const expectOnlyNewTokenWorks = async (oldToken: string, newToken: string) => {
+        expect((await rawPost(oldToken, 'tools/list', {})).status).toBe(401);
+        expect((await rawPost(newToken, 'tools/list', {})).status).toBe(200);
+      };
+
+      it('after a disconnect', async () => {
+        const { u } = await user();
+        const old = await connectAi(h, u, 'accounts:read', ['accounts:read']);
+        await as(u).post(`/ai-connect/applications/${old.grantId}/revoke`, {}).expect(200);
+        const again = await reconnectLater(u);
+        expect(again.grantId).not.toBe(old.grantId);
+        await expectOnlyNewTokenWorks(old.accessToken, again.accessToken);
+      });
+
+      it('after the grant expired unused', async () => {
+        const { u } = await user();
+        const old = await connectAi(h, u, 'accounts:read', ['accounts:read']);
+        await h.database.db
+          .update(aiGrants)
+          .set({ expiresAt: sql`now() - interval '1 minute'` })
+          .where(eq(aiGrants.id, old.grantId));
+        expect((await rawPost(old.accessToken, 'tools/list', {})).status).toBe(401);
+        const again = await reconnectLater(u);
+        await expectOnlyNewTokenWorks(old.accessToken, again.accessToken);
+      });
+
+      it('after AI Connect was switched off and on', async () => {
+        const { u } = await user();
+        const old = await connectAi(h, u, 'accounts:read', ['accounts:read']);
+        await setAiConnect(h, u, false);
+        await setAiConnect(h, u, true);
+        const again = await reconnectLater(u);
+        await expectOnlyNewTokenWorks(old.accessToken, again.accessToken);
+      });
+    });
+
     it('an expired grant is refused at the endpoint', async () => {
       const { u } = await user();
       const { accessToken, grantId } = await connectAi(h, u, 'accounts:read', ['accounts:read']);

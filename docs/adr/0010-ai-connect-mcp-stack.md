@@ -92,9 +92,12 @@ Chosen by the product owner:
 
 1. **Own grant record, checked on every call.** `ai_grants` (workspace, user, client, scopes,
    status `authorized | revoked | expired`, expiry, last use) is created only by an approval on
-   the consent screen. The token check needs a valid JWT **and** an active, unexpired grant in a
-   workspace where AI Connect is on; effective scopes are the token's scopes that the grant
-   still allows. Ending a grant (revoke, idle expiry, AI Connect turned off) also deletes
+   the consent screen. The token check needs a valid JWT **and** an active, unexpired grant,
+   created no later than the token's `iat`, in a workspace where AI Connect is on; effective
+   scopes are the token's scopes that the grant still allows. (The `iat` rule was added after
+   review on 2026-12-23: without it, reconnecting the same application within 15 minutes made
+   the ended grant's unexpired access tokens valid again. Access tokens are JWTs that Better
+   Auth does not store, so revoking rows in `oauth_access_tokens` cannot reach them.) Ending a grant (revoke, idle expiry, AI Connect turned off) also deletes
    Better Auth's remembered consent and revokes its refresh tokens in the same transaction, so
    the next authorization shows the consent screen again.
 2. **AI access survives sign-out.** The token's `sid` is ignored. Better Auth keeps
@@ -191,5 +194,7 @@ creating drafts for approval, and to keep a log. Chosen with them:
   token), grant state (revoked and not refreshable, idle-expired, narrowed in the grant record,
   account deleted), no edit, reverse or delete tool, no argument choosing the workspace,
   catalog kill switches for Personal Finance and AI Connect, and redaction in logs and audit.
+- Reconnecting after a disconnect, an idle expiry or AI Connect switched off and on does not
+  revive the earlier grant's access tokens: tokens issued before the new grant are refused.
 - Deleting an account deletes its grants and tokens (foreign keys), so the `account_deleted`
   end reason is never stored; the token stops working because its grant no longer exists.

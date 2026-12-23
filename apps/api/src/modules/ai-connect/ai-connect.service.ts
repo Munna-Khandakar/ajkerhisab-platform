@@ -351,7 +351,16 @@ export class AiConnectService {
         try {
           [grant] = (await tx
             .insert(aiGrants)
-            .values({ workspaceId, userId, clientId, clientName: client.name, scopes, expiresAt })
+            // createdAt from the API's clock, the one that signs tokens (see verifyAccessToken).
+            .values({
+              workspaceId,
+              userId,
+              clientId,
+              clientName: client.name,
+              scopes,
+              expiresAt,
+              createdAt: now,
+            })
             .returning()) as [AiGrantRow];
         } catch (e) {
           if ((e as { cause?: { code?: string } }).cause?.code === '23505') {
@@ -399,7 +408,8 @@ export class AiConnectService {
 
   /**
    * The resource-server check for every MCP request: a valid access token (signature, issuer,
-   * audience, expiry) AND an active, unexpired grant in a workspace where AI Connect is on.
+   * audience, expiry) AND an active, unexpired grant, created no later than the token was
+   * issued, in a workspace where AI Connect is on.
    * Returns null when the request must get 401. Sign-out does not end AI access (decided
    * 2026-12-23), so the token's session id is ignored.
    */
@@ -424,11 +434,17 @@ export class AiConnectService {
         : typeof claims.azp === 'string'
           ? claims.azp
           : null;
-    if (!userId || !clientId || typeof claims.exp !== 'number') return null;
+    if (!userId || !clientId || typeof claims.exp !== 'number' || typeof claims.iat !== 'number') {
+      return null;
+    }
     const workspaceId = await personalWorkspaceId(this.db, userId);
     if (!workspaceId) return null;
     const grant = await this.activeGrant(workspaceId, userId, clientId);
     if (!grant) return null;
+    // A token issued before this grant belongs to an earlier, ended one (disconnected, expired
+    // or AI Connect switched off) even when the same application reconnected since. `iat` has
+    // one-second resolution, so compare whole seconds.
+    if (claims.iat < Math.floor(grant.createdAt.getTime() / 1000)) return null;
     if (grant.expiresAt <= new Date()) {
       await this.endGrant(grant, 'expired', 'idle', null);
       return null;

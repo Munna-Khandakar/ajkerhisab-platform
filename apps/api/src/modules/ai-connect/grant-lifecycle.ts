@@ -21,7 +21,10 @@ import type { AuditInput } from '../audit/audit.service.js';
  * Invariant: Better Auth's remembered consent and tokens for (user, client, workspace) exist
  * only while the AjkerHisab grant is `authorized`. Ending a grant deletes the consent, so the
  * next authorization shows the consent screen again, and revokes refresh tokens, so the client
- * cannot mint new access tokens. Access tokens still in flight are refused by the grant check.
+ * cannot mint new access tokens. Access tokens already issued are signed JWTs that Better Auth
+ * does not store, so the `revoked` update on oauth_access_tokens below does not reach them: the
+ * resource check refuses them because their grant is no longer active, and, if the application
+ * reconnects, because they were issued before the new grant (AiConnectService.verifyAccessToken).
  */
 
 export type GrantEndReason = 'revoked_by_user' | 'feature_disabled' | 'idle';
