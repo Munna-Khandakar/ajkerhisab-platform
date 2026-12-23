@@ -183,7 +183,7 @@ function HowToConnect({ overview }: { overview: AiConnectOverview }) {
           <li key={step} className="flex items-start gap-3 text-sm">
             <span
               aria-hidden
-              className="grid size-6 shrink-0 place-items-center rounded-full bg-forest text-xs font-bold text-lime"
+              className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-deep text-xs font-bold text-brand-bright"
             >
               {i + 1}
             </span>

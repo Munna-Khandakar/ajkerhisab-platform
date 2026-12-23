@@ -8,10 +8,10 @@ import { Brand } from '@ajkerhisab/ui';
 export function AuthFrame({ story, children }: { story: string; children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
-      <section className="relative hidden flex-col justify-between overflow-hidden bg-forest p-10 text-white lg:flex">
-        <Brand className="[&_b]:text-lime" />
+      <section className="relative hidden flex-col justify-between overflow-hidden bg-brand-deep p-10 text-white lg:flex">
+        <Brand tone="inverse" />
         <div className="grid max-w-md gap-4">
-          <span className="w-fit rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-lime">
+          <span className="w-fit rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-brand-bright">
             <span lang="bn">বাংলাদেশের জন্য তৈরি</span> · Built for Bangladesh
           </span>
           <h1 lang="bn" className="font-bangla text-5xl leading-tight font-extrabold">

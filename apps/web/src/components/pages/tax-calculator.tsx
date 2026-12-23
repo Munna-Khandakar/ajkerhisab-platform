@@ -338,7 +338,7 @@ export function TaxCalculatorPage() {
                 href={BANGLADESH_TAX_RULE.source}
                 target="_blank"
                 rel="noreferrer"
-                className="font-semibold text-emerald underline"
+                className="font-semibold text-brand-accent underline"
               >
                 {tr('taxCalc.source')}
               </a>{' '}
@@ -346,7 +346,7 @@ export function TaxCalculatorPage() {
                 href={BANGLADESH_TAX_RULE.rebateSource}
                 target="_blank"
                 rel="noreferrer"
-                className="font-semibold text-emerald underline"
+                className="font-semibold text-brand-accent underline"
               >
                 {tr('taxCalc.rebateSource')}
               </a>

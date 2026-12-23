@@ -50,7 +50,7 @@ function Steps({ step }: { step: number }) {
   return (
     <div className="grid gap-2">
       <div className="flex items-center justify-between text-xs">
-        <Badge tone="success">{tr('auth.region')}</Badge>
+        <Badge tone="accent">{tr('auth.region')}</Badge>
         <span className="font-semibold text-muted-foreground">
           {tr('onboarding.step', { current: step + 1, total: TOTAL })}
         </span>
@@ -59,7 +59,7 @@ function Steps({ step }: { step: number }) {
         {Array.from({ length: TOTAL }, (_, i) => (
           <span
             key={i}
-            className={cn('h-1.5 rounded-full', i <= step ? 'bg-emerald' : 'bg-muted')}
+            className={cn('h-1.5 rounded-full', i <= step ? 'bg-brand-accent' : 'bg-muted')}
           />
         ))}
       </div>
@@ -223,7 +223,7 @@ function Wizard({ initialName, onLocale }: { initialName: string; onLocale: (l: 
                     className={cn(
                       'flex cursor-pointer items-center justify-center gap-2 rounded-sm border px-2 py-2 text-sm font-semibold has-focus-visible:outline-3 has-focus-visible:outline-ring',
                       values.theme === theme
-                        ? 'border-emerald bg-accent'
+                        ? 'border-brand-accent bg-accent'
                         : 'border-control-border bg-control',
                     )}
                   >
@@ -272,13 +272,13 @@ function Wizard({ initialName, onLocale }: { initialName: string; onLocale: (l: 
                     className={cn(
                       'flex items-center gap-3 rounded-md border p-3 text-left text-sm font-semibold transition-colors focus-visible:outline-3 focus-visible:outline-ring',
                       selected
-                        ? 'border-emerald bg-accent'
+                        ? 'border-brand-accent bg-accent'
                         : 'border-control-border bg-control hover:bg-muted',
                     )}
                   >
-                    <Icon aria-hidden className="size-5 shrink-0 text-emerald" />
+                    <Icon aria-hidden className="size-5 shrink-0 text-brand-accent" />
                     <span className="flex-1">{tr(`onboarding.goal.${id}`)}</span>
-                    {selected ? <Check aria-hidden className="size-4 text-emerald" /> : null}
+                    {selected ? <Check aria-hidden className="size-4 text-brand-accent" /> : null}
                   </button>
                 );
               })}
@@ -306,13 +306,13 @@ function Wizard({ initialName, onLocale }: { initialName: string; onLocale: (l: 
                       className={cn(
                         'flex items-center gap-2 rounded-md border p-3 text-left text-sm font-semibold transition-colors focus-visible:outline-3 focus-visible:outline-ring',
                         selected
-                          ? 'border-emerald bg-accent'
+                          ? 'border-brand-accent bg-accent'
                           : 'border-control-border bg-control hover:bg-muted',
                       )}
                     >
-                      <Icon aria-hidden className="size-5 shrink-0 text-emerald" />
+                      <Icon aria-hidden className="size-5 shrink-0 text-brand-accent" />
                       <span className="flex-1">{accountName(type)}</span>
-                      {selected ? <Check aria-hidden className="size-4 text-emerald" /> : null}
+                      {selected ? <Check aria-hidden className="size-4 text-brand-accent" /> : null}
                     </button>
                   );
                 })}
@@ -384,7 +384,7 @@ function Wizard({ initialName, onLocale }: { initialName: string; onLocale: (l: 
             </dl>
             <div className="flex flex-wrap gap-1.5">
               {values.objectives?.map((id) => (
-                <Badge key={id} tone="success">
+                <Badge key={id} tone="accent">
                   {tr(`onboarding.goal.${id}`)}
                 </Badge>
               ))}

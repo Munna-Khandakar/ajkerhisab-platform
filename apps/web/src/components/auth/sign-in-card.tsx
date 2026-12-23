@@ -115,7 +115,7 @@ export function SignInCard({
   if (sentTo) {
     return (
       <Card className="grid gap-4 p-6" role="status" aria-live="polite">
-        <MailCheck aria-hidden className="size-10 text-emerald" />
+        <MailCheck aria-hidden className="size-10 text-brand-accent" />
         <h1 className="text-2xl font-extrabold tracking-tight">{tr('auth.checkEmail')}</h1>
         <p className="text-muted-foreground">{tr('auth.checkEmailBody', { email: sentTo })}</p>
         <div className="flex flex-wrap gap-2">
@@ -138,7 +138,7 @@ export function SignInCard({
   return (
     <Card className="grid gap-5 p-6">
       <div className="flex items-center justify-between gap-2">
-        <Badge tone="success">{tr('auth.region')}</Badge>
+        <Badge tone="accent">{tr('auth.region')}</Badge>
         <Button
           variant="ghost"
           size="sm"
@@ -157,7 +157,7 @@ export function SignInCard({
           role="note"
           className="flex items-start gap-2 rounded-lg border border-line bg-muted p-3 text-sm"
         >
-          <Plug aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald" />
+          <Plug aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-accent" />
           {tr('auth.oauthNotice')}
         </p>
       ) : null}

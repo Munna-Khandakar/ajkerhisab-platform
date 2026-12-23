@@ -28,7 +28,7 @@ export function ConnectTabs() {
                 className={cn(
                   '-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-semibold outline-offset-2',
                   current
-                    ? 'border-forest text-foreground dark:border-lime'
+                    ? 'border-brand-deep text-foreground dark:border-brand-bright'
                     : 'border-transparent text-muted-foreground hover:text-foreground',
                 )}
               >

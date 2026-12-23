@@ -330,6 +330,28 @@ waits for the language save before navigating.
 | ----- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P7-10 | Staging deployment via Dokploy | 🚧 Decisions (2026-12-23): staging first, the owner clicks through Dokploy following [STAGING-RUNBOOK.md](STAGING-RUNBOOK.md); hostnames `staging.`, `app-staging.`, `api-staging.ajkerhisab.com`; sign-in emails to a password-protected Mailpit inbox on staging (Resend from `no-reply@mail.ajkerhisab.com` before production); email sign-in only. Deployed 2026-12-23: API ready, web ↔ API proxy, marketing staging build (noindex) all verified from outside; Cloudflare's proxy still on (known issue, accepted for staging). Demo users on staging: `node dist/cli/seed.js --staging` with `DEMO_SEED_ALLOWED=true` (staging only; refused without the flag, the variable or a staging `WEB_ORIGIN`; 3 new unit tests; checked in the API image against a throwaway database, including the refusals). Code changes: the API image now migrates as it starts (`dist/cli/start.js`, advisory lock, start-first updates; Dokploy has no pre-deploy step) with a 60 s health start period; marketing gained the `PUBLIC_NOINDEX` build arg so staging stays out of search engines. Checked locally: the API image against a fresh PostgreSQL 18 applied all 23 migrations and reported ready, skipped them on restart and stopped cleanly on SIGTERM; the staging marketing build serves `noindex` pages and a disallow-all robots.txt (production build unchanged); the web image serves `/healthz` and sign-in. Waiting on the owner's deployment and smoke test. |
 
+### Blue brand and new logo (2026-12-23)
+
+The owner supplied a new logo (brand sheet image) and asked for the mark redrawn as SVG and a
+blue theme.
+
+- **Mark:** redrawn as geometry fitted to the sheet (open ring with a dot, stylised taka "t"),
+  not traced; files and notes in [`design/brand/`](../../design/brand/README.md). Used by
+  `Brandmark`/`Brand` (new `tone="inverse"` for deep panels), the web icon and marketing
+  favicon (both switch colours in dark mode), and the regenerated social images. Replace with
+  the designer's vectors if they become available.
+- **Theme:** brand tokens moved from green to blue and were renamed by role (`forest` →
+  `brand-deep`, `emerald` → `brand-accent`, `green` → `brand`, `lime` → `brand-bright`), plus
+  `--ah-logo-*` tokens. Semantic colours (success, danger, warning) and the income/expense chart
+  pair are unchanged. The dark canvas stays charcoal. The prototypes stay green as references
+  (see DESIGN-SYSTEM.md). Badges gained an `accent` tone for neutral labels (region, sign-in
+  method, "new"), leaving `success` for real successes.
+- **Checks:** every text pair was contrast-checked in both themes (lowest: subtle text 4.72:1,
+  success badge on the canvas 4.58:1); screenshots of sign-in, dashboard, reports, tools and the
+  landing page reviewed in light and dark.
+- **Not changed:** the wordmark is set in the site font (Manrope), not the designer's font; the
+  sheet's English tagline is not used, the Bangla slogan stays.
+
 ## Phase 6: AI Connect ✅ (2026-12-23, merged to `main` in PR #2; live connector tests wait for staging)
 
 Decisions (2026-12-23): Claude is the required launch client and ChatGPT is best effort (custom

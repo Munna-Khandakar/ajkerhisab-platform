@@ -207,7 +207,7 @@ export function Dashboard() {
                 aria-valuenow={done}
               >
                 <div
-                  className="h-full rounded-full bg-emerald"
+                  className="h-full rounded-full bg-brand-accent"
                   style={{ width: `${(done / checklist.length) * 100}%` }}
                 />
               </div>

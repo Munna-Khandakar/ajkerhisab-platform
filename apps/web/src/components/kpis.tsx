@@ -15,7 +15,10 @@ export function KpiGrid({ items, className }: { items: readonly Kpi[]; className
         <Card
           key={label}
           // `glass` sets its own background, so the highlight needs `!` to win over it.
-          className={cn('grid gap-1', i === 0 && 'border-transparent bg-forest! text-lime')}
+          className={cn(
+            'grid gap-1',
+            i === 0 && 'border-transparent bg-brand-deep! text-brand-bright',
+          )}
         >
           <dt className="text-xs font-bold tracking-wide uppercase opacity-80">{label}</dt>
           <dd className="text-2xl font-extrabold tracking-tight">{value}</dd>

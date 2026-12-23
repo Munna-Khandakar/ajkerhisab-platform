@@ -63,7 +63,7 @@ export function ConsentScreen({ oauthQuery }: { oauthQuery: string }) {
   if (leaving) {
     return (
       <Card className="grid gap-3 p-6" role="status" aria-live="polite">
-        <LoaderCircle aria-hidden className="size-8 animate-spin text-emerald" />
+        <LoaderCircle aria-hidden className="size-8 animate-spin text-brand-accent" />
         <h1 className="text-xl font-extrabold tracking-tight">{tr('consent.returning')}</h1>
         <p className="text-sm text-muted-foreground">{tr('consent.returningBody')}</p>
       </Card>
@@ -213,11 +213,11 @@ function ScopeForm({
         {ctx.requestedScopes.map((s) => (
           <label
             key={s}
-            className="flex items-start gap-3 rounded-lg border border-line p-3 has-[:checked]:border-emerald"
+            className="flex items-start gap-3 rounded-lg border border-line p-3 has-[:checked]:border-brand-accent"
           >
             <input
               type="checkbox"
-              className="mt-0.5 size-4 accent-forest"
+              className="mt-0.5 size-4 accent-primary"
               checked={chosen.has(s)}
               onChange={(e) => {
                 const next = new Set(chosen);
@@ -267,7 +267,7 @@ function ClientHeader({ ctx, name }: { ctx: AiConsentContext; name: string }) {
     <div className="flex items-start gap-3">
       <span
         aria-hidden
-        className="grid size-12 shrink-0 place-items-center rounded-xl bg-forest text-lg font-extrabold text-lime"
+        className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-deep text-lg font-extrabold text-brand-bright"
       >
         {name.trim().charAt(0).toUpperCase() || <Plug className="size-5" />}
       </span>

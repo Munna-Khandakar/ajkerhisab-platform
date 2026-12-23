@@ -41,7 +41,7 @@
 | Feature availability | Catalog, server enforcement, Explore Features, Notify me                       | Tested                                                                            |
 | App shell            | Nested navigation, breadcrumbs, ⌘K search, theme, language, responsive drawer  | Tested                                                                            |
 |                      | Notifications                                                                  | Tested (in-app: bills, scheduled transactions, debts, budgets; read per member)   |
-| Themes               | Light green glass, charcoal dark, follows device                               | Tested                                                                            |
+| Themes               | Light blue glass (brand since 2026-12-23), charcoal dark, follows device       | Tested                                                                            |
 | Activity / audit log | Append-only, redacted, workspace activity page                                 | Tested (filters: area, who, dates)                                                |
 | Settings             | Profile, preferences, sessions, sign-in methods, data                          | Tested                                                                            |
 | Security baseline    | CSRF (Origin), CORS, headers, rate limits, request ids                         | Tested (CSP pending, Phase 7)                                                     |

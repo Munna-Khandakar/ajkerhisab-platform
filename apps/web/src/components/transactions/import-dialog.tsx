@@ -378,7 +378,7 @@ function RowItem({
           <label className="inline-flex items-center gap-2 font-semibold">
             <input
               type="checkbox"
-              className="size-4 accent-forest"
+              className="size-4 accent-primary"
               checked={kept}
               onChange={(e) => onKeep(e.target.checked)}
             />

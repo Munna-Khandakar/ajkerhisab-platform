@@ -25,7 +25,7 @@
   --muted: var(--ah-neutral-soft);
   --muted-foreground: var(--ah-muted);
   --accent: var(--ah-accent-soft);
-  --accent-foreground: var(--ah-green);
+  --accent-foreground: var(--ah-brand);
   --destructive: var(--ah-danger);
   --border: var(--ah-border);
   --input: var(--ah-control-border);
@@ -52,10 +52,10 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --color-forest: var(--ah-forest);
-  --color-emerald: var(--ah-emerald);
-  --color-brand: var(--ah-green);
-  --color-lime: var(--ah-lime);
+  --color-brand-deep: var(--ah-brand-deep);
+  --color-brand-accent: var(--ah-brand-accent);
+  --color-brand: var(--ah-brand);
+  --color-brand-bright: var(--ah-brand-bright);
   --color-glass: var(--ah-glass);
   --color-glass-strong: var(--ah-glass-strong);
   --color-glass-stroke: var(--ah-glass-stroke);

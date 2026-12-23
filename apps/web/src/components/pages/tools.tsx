@@ -38,7 +38,7 @@ export function ToolsPage() {
         {TOOLS.map(({ href, title, body, icon: Icon }) => (
           <li key={href}>
             <Card className="relative grid h-full content-start gap-3 focus-within:ring-2 focus-within:ring-ring">
-              <Icon aria-hidden className="size-6 text-emerald" />
+              <Icon aria-hidden className="size-6 text-brand-accent" />
               <h2 className="text-lg font-bold">
                 <Link
                   href={href}
@@ -50,7 +50,7 @@ export function ToolsPage() {
               <p className="text-sm text-muted-foreground">{tr(body)}</p>
               <span
                 aria-hidden
-                className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-emerald"
+                className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-brand-accent"
               >
                 {tr('tools.open')}
                 <ArrowRight className="size-4" />

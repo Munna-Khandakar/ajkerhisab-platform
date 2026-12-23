@@ -376,7 +376,7 @@ function Source({
     return (
       <p className="text-sm text-muted-foreground">
         {emptyText}{' '}
-        <Link href={emptyLink.href} className="font-semibold text-emerald underline">
+        <Link href={emptyLink.href} className="font-semibold text-brand-accent underline">
           {emptyLink.label}
         </Link>
       </p>
@@ -453,7 +453,7 @@ function FitCard({ payment, thisMonth }: { payment: string; thisMonth: string })
           <p className="text-xs text-muted-foreground">{tr('loanCalc.fit.note')}</p>
         </>
       )}
-      <Link href="/reports/cashflow" className="text-sm font-semibold text-emerald underline">
+      <Link href="/reports/cashflow" className="text-sm font-semibold text-brand-accent underline">
         {tr('savingsCalc.pace.report')}
       </Link>
     </Card>

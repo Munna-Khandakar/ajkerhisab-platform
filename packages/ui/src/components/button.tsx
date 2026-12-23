@@ -9,7 +9,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          'border-primary bg-primary text-primary-foreground shadow-[0_5px_12px_rgb(10_61_36/0.12)] hover:opacity-90',
+          'border-primary bg-primary text-primary-foreground shadow-[0_5px_12px_rgb(12_45_90/0.12)] hover:opacity-90',
         secondary: 'border-control-border bg-control text-foreground hover:bg-muted',
         ghost: 'border-transparent bg-transparent text-foreground hover:bg-muted',
         destructive: 'border-transparent bg-transparent text-destructive hover:bg-muted',

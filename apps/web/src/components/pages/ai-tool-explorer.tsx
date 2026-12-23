@@ -261,7 +261,7 @@ function Runner({ applications }: { applications: AiApplication[] }) {
                   >
                     <input
                       type="checkbox"
-                      className="size-4 accent-forest"
+                      className="size-4 accent-primary"
                       checked={v === true}
                       onChange={(e) => set(f.name, e.target.checked)}
                     />

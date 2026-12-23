@@ -173,7 +173,7 @@ export function NotificationsPage() {
                   <div className="grid min-w-0 flex-1 gap-0.5">
                     <p className="flex flex-wrap items-center gap-2 font-semibold">
                       {v.title}
-                      {n.read ? null : <Badge tone="success">{tr('notifications.new')}</Badge>}
+                      {n.read ? null : <Badge tone="accent">{tr('notifications.new')}</Badge>}
                     </p>
                     <p className="text-sm text-muted-foreground">{v.detail}</p>
                   </div>

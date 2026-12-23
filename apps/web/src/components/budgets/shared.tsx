@@ -53,7 +53,7 @@ export function BudgetProgress({ budget, label }: { budget: Budget; label: strin
               ? 'bg-danger'
               : budget.percentUsed >= INSIGHT_BUDGET_NEAR_PERCENT
                 ? 'bg-warning'
-                : 'bg-emerald',
+                : 'bg-brand-accent',
           )}
           style={{ width: `${shown}%` }}
         />

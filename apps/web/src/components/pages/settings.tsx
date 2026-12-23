@@ -228,7 +228,7 @@ function SecuritySection() {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">
                   {deviceName(s.userAgent, tr('settings.unknownDevice'))}{' '}
-                  {s.current ? <Badge tone="success">{tr('settings.thisDevice')}</Badge> : null}
+                  {s.current ? <Badge tone="accent">{tr('settings.thisDevice')}</Badge> : null}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {tr('settings.signedIn', { time: when(s.createdAt) })} ·{' '}
@@ -269,14 +269,14 @@ function SecuritySection() {
         <h3 className="text-sm font-bold">{tr('settings.methods')}</h3>
         <ul className="grid gap-1 text-sm">
           <li className="flex items-center gap-2">
-            <Badge tone="success">{tr('settings.method.email')}</Badge>
+            <Badge tone="accent">{tr('settings.method.email')}</Badge>
             <span className="text-muted-foreground">
               {tr('settings.method.emailAlways', { email: me.user.email })}
             </span>
           </li>
           {hasGoogle ? (
             <li>
-              <Badge tone="success">{tr('settings.method.google')}</Badge>
+              <Badge tone="accent">{tr('settings.method.google')}</Badge>
             </li>
           ) : null}
         </ul>

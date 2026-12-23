@@ -106,7 +106,7 @@ function CustomizeForm({ layout, onDone }: { layout: DashboardLayout; onDone: ()
               <label className="flex min-w-0 flex-1 items-center gap-2.5 text-sm font-semibold">
                 <input
                   type="checkbox"
-                  className="size-4 accent-forest"
+                  className="size-4 accent-primary"
                   checked={item.visible}
                   onChange={(e) =>
                     setItems(

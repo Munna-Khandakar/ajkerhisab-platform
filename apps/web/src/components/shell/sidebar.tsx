@@ -17,7 +17,7 @@ import { navIcons } from './icons';
 const linkBase =
   'group flex min-h-9 items-center gap-2.5 rounded-sm px-2.5 text-sm font-semibold text-nav-ink transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-3 focus-visible:outline-ring';
 const activeLink =
-  'bg-forest text-white hover:bg-forest hover:text-white dark:bg-accent dark:text-emerald';
+  'bg-brand-deep text-white hover:bg-brand-deep hover:text-white dark:bg-accent dark:text-brand-accent';
 
 export async function signOut() {
   try {

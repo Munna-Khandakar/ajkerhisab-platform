@@ -1,61 +1,74 @@
 /*
  * AjkerHisab design tokens.
- * Source of truth: design/prototypes/dashboard/assets/glass.css (light "green glass") and
- * connect.css (near-black "charcoal glass" dark theme). See docs/engineering/DESIGN-SYSTEM.md.
- * Theme is selected with <html data-theme="light|dark">.
+ * Layout, glass surfaces and the dark theme come from design/prototypes/dashboard/assets
+ * (glass.css, connect.css). The colours follow the blue brand adopted on 2026-12-23 (logo:
+ * deep blue #1258a2, sky blue #2dadde), replacing the prototypes' green; semantic colours
+ * (success, danger, warning) and the income/expense chart pair are unchanged.
+ * See docs/engineering/DESIGN-SYSTEM.md. Theme is selected with <html data-theme="light|dark">.
  */
 :root {
   color-scheme: light;
 
-  /* Brand palette */
-  --ah-forest: #123b2f;
-  --ah-forest-2: #1b4a3a;
-  --ah-emerald: #14815b;
-  --ah-green: #106b4a;
-  --ah-lime: #c5f175;
+  /* Brand palette (role names: deep surface, accent for icons and links, text brand, highlight) */
+  --ah-brand-deep: #0c2f5a;
+  --ah-brand-deep-2: #12406f;
+  --ah-brand-accent: #1661b0;
+  --ah-brand: #0f4e8f;
+  --ah-brand-bright: #8ad4f4;
+
+  /* Logo (the mark and the wordmark); --ah-logo-inverse-* on deep surfaces in any theme */
+  --ah-logo-ring: #1258a2;
+  --ah-logo-glyph: #2dadde;
+  --ah-logo-ink: #1258a2;
+  --ah-logo-accent: #2dadde;
+  --ah-logo-inverse-ring: #2dadde;
+  --ah-logo-inverse-glyph: #ffffff;
+  --ah-logo-inverse-ink: #ffffff;
+  --ah-logo-inverse-accent: #ffffff;
 
   /* Canvas (page background with soft halos) */
-  --ah-canvas: #edf4ee;
-  --ah-canvas-halo-1: #c9e4d0;
-  --ah-canvas-halo-2: #e9ead8;
-  --ah-canvas-halo-3: #d7e8e5;
+  --ah-canvas: #eef3f9;
+  --ah-canvas-halo-1: #cfe0f3;
+  --ah-canvas-halo-2: #e4eaf4;
+  --ah-canvas-halo-3: #d5e8f2;
 
   /* Glass surfaces */
   --ah-glass: rgb(255 255 255 / 0.72);
   --ah-glass-strong: rgb(255 255 255 / 0.88);
   --ah-glass-stroke: rgb(255 255 255 / 0.9);
-  --ah-glass-shadow: 0 16px 45px rgb(26 62 43 / 0.065), 0 2px 5px rgb(39 70 50 / 0.025);
+  --ah-glass-shadow: 0 16px 45px rgb(22 48 86 / 0.065), 0 2px 5px rgb(34 56 90 / 0.025);
   --ah-blur: blur(22px) saturate(120%);
 
   /* Text */
-  --ah-ink: #20322a;
-  --ah-muted: #5d7065;
-  --ah-subtle: #71867a;
-  --ah-nav-ink: #486156;
+  --ah-ink: #1a2b3d;
+  --ah-muted: #56677a;
+  --ah-subtle: #627387;
+  --ah-nav-ink: #44576c;
 
   /* Controls and lines */
   --ah-control-bg: rgb(255 255 255 / 0.82);
-  --ah-control-border: rgb(105 142 114 / 0.19);
-  --ah-border: #dce7de;
-  --ah-line: rgb(98 129 105 / 0.15);
-  --ah-accent-soft: #dcebe0;
-  --ah-neutral-soft: #edf3ee;
-  --ah-table-head: rgb(233 242 235 / 0.8);
+  --ah-control-border: rgb(100 128 165 / 0.2);
+  --ah-border: #dae3ee;
+  --ah-line: rgb(95 122 160 / 0.15);
+  --ah-accent-soft: #dde9f7;
+  --ah-neutral-soft: #edf2f8;
+  --ah-table-head: rgb(231 239 248 / 0.8);
 
   /* Actions and status */
-  --ah-button: #123b2f;
+  --ah-button: #1258a2;
   --ah-button-fg: #ffffff;
   --ah-success: #127652;
   --ah-danger: #b14a4a;
   /* Text on a danger fill (badges, the account-deletion button). */
   --ah-danger-fg: #ffffff;
   --ah-warning: #985711;
-  --ah-focus: #89ba9b;
+  --ah-focus: #3d86d6;
 
   /* Charts */
-  --ah-chart-grid: #dce8dd;
-  --ah-chart-1: #258663;
-  --ah-chart-2: #a9cda2;
+  --ah-chart-grid: #dae4ef;
+  --ah-chart-1: #1f6fc0;
+  /* Secondary bars (subcategory rows, always labelled with their amounts). */
+  --ah-chart-2: #a6cbee;
   /* Two-series charts (income vs expenses): validated for colour-blind separation. */
   --ah-chart-in: #258663;
   --ah-chart-out: #f47230;
@@ -74,13 +87,18 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --ah-forest: #101318;
-  --ah-forest-2: #1d2128;
-  --ah-emerald: #70d4a8;
-  --ah-green: #8adab7;
-  --ah-lime: #c5f175;
+  --ah-brand-deep: #101318;
+  --ah-brand-deep-2: #1d2128;
+  --ah-brand-accent: #6bbdf2;
+  --ah-brand: #8ecdf5;
+  --ah-brand-bright: #9edcf8;
 
-  /* Near-black canvas — deliberately not green (see design principles). */
+  --ah-logo-ring: #2dadde;
+  --ah-logo-glyph: #ffffff;
+  --ah-logo-ink: #ffffff;
+  --ah-logo-accent: #ffffff;
+
+  /* Near-black canvas — deliberately neutral, not blue (see design principles). */
   --ah-canvas: #0c0e11;
   --ah-canvas-halo-1: #20242e;
   --ah-canvas-halo-2: #181b23;
@@ -101,20 +119,20 @@
   --ah-control-border: rgb(205 215 233 / 0.17);
   --ah-border: #333943;
   --ah-line: rgb(202 211 226 / 0.11);
-  --ah-accent-soft: #26332f;
+  --ah-accent-soft: #1f2a38;
   --ah-neutral-soft: #252930;
   --ah-table-head: rgb(32 36 43 / 0.96);
 
-  --ah-button: #a4e9c5;
-  --ah-button-fg: #14241d;
+  --ah-button: #9acff5;
+  --ah-button-fg: #0d2238;
   --ah-success: #82dab3;
   --ah-danger: #f3a3a8;
-  --ah-danger-fg: #14241d;
+  --ah-danger-fg: #0d2238;
   --ah-warning: #f0c28c;
-  --ah-focus: #70d4a8;
+  --ah-focus: #6bbdf2;
 
   --ah-chart-grid: #343942;
-  --ah-chart-1: #72cba4;
+  --ah-chart-1: #6bb4ee;
   --ah-chart-2: #758094;
   --ah-chart-in: #3aa57e;
   --ah-chart-out: #e76624;

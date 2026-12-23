@@ -43,7 +43,11 @@ export function GoalProgress({ goal, compact = false }: { goal: Goal; compact?: 
         <div
           className={cn(
             'h-full rounded-full',
-            goal.status === 'archived' ? 'bg-subtle' : goal.overdue ? 'bg-warning' : 'bg-emerald',
+            goal.status === 'archived'
+              ? 'bg-subtle'
+              : goal.overdue
+                ? 'bg-warning'
+                : 'bg-brand-accent',
           )}
           style={{ width: `${shown}%` }}
         />

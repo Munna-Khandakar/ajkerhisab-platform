@@ -1,7 +1,14 @@
 # Design system
 
 **Source of truth:** the approved prototypes in `design/prototypes/` (unchanged reference
-files). The production implementation lives in `@ajkerhisab/ui`.
+files) for layout, components and the glass and charcoal surfaces. The production
+implementation lives in `@ajkerhisab/ui`.
+
+**Brand colours changed on 2026-12-23:** the product owner adopted a new blue logo
+([`design/brand/`](../../design/brand/README.md)) and asked for a blue theme. The prototypes
+stay green as historical references; where they disagree on colour, the tokens below win.
+Semantic colours (success green, danger red, warning amber) and the income/expense chart pair
+did not change.
 
 | Prototype file                             | What it defines                                                             |
 | ------------------------------------------ | --------------------------------------------------------------------------- |
@@ -13,20 +20,24 @@ files). The production implementation lives in `@ajkerhisab/ui`.
 
 ## Tokens
 
-`packages/ui/src/styles/tokens.css` holds raw tokens (`--ah-*`), copied from the prototypes, in
-two themes selected by `<html data-theme="light|dark">`:
+`packages/ui/src/styles/tokens.css` holds raw tokens (`--ah-*`) in two themes selected by
+`<html data-theme="light|dark">`. Brand tokens are named by role, not colour (`brand-deep`,
+`brand-accent`, `brand`, `brand-bright`; utilities `bg-brand-deep`, `text-brand-accent`, …), so
+a future palette change doesn't leave misleading names behind.
 
-| Group          | Light                                                                | Dark (charcoal)                           |
-| -------------- | -------------------------------------------------------------------- | ----------------------------------------- |
-| Canvas         | `#edf4ee` + green halos                                              | `#0c0e11` + neutral halos (**not green**) |
-| Glass          | `rgb(255 255 255 / .72)`, blur 22px                                  | `rgb(24 27 33 / .86)`, blur 20px          |
-| Ink / muted    | `#20322a` / `#5d7065`                                                | `#eef0f3` / `#adb1bc`                     |
-| Primary button | forest `#123b2f` on white                                            | mint `#a4e9c5` on `#14241d`               |
-| Brand          | forest `#123b2f`, emerald `#14815b`, lime `#c5f175`                  | emerald `#70d4a8`, lime `#c5f175`         |
-| Status         | success `#127652`, danger `#b14a4a`, warning `#985711`               | `#82dab3`, `#f3a3a8`, `#f0c28c`           |
-| Text on danger | `--color-danger-foreground`: `#ffffff`                               | `#14241d`                                 |
-| Radius         | 10 / 14 / 18 / 25 px                                                 | same                                      |
-| Type           | Manrope, then system fonts; Bangla: Noto Sans Bengali, Hind Siliguri | same                                      |
+| Group          | Light                                                                             | Dark (charcoal)                                                           |
+| -------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Canvas         | `#eef3f9` + blue halos                                                            | `#0c0e11` + neutral halos (**not blue**)                                  |
+| Glass          | `rgb(255 255 255 / .72)`, blur 22px                                               | `rgb(24 27 33 / .86)`, blur 20px                                          |
+| Ink / muted    | `#1a2b3d` / `#56677a` (subtle `#627387`)                                          | `#eef0f3` / `#adb1bc`                                                     |
+| Primary button | logo blue `#1258a2` on white                                                      | sky `#9acff5` on `#0d2238`                                                |
+| Brand          | deep `#0c2f5a`, accent `#1661b0`, brand `#0f4e8f`, bright `#8ad4f4`               | accent `#6bbdf2`, brand `#8ecdf5`, bright `#9edcf8` (deep stays charcoal) |
+| Logo           | ring and "Ajker" `#1258a2`, glyph and "Hisab" `#2dadde`; inverse: sky ring, white | sky ring, white glyph and wordmark                                        |
+| Badges         | `success` green tint (status), `accent` pale blue (neutral labels)                | same                                                                      |
+| Status         | success `#127652`, danger `#b14a4a`, warning `#985711`                            | `#82dab3`, `#f3a3a8`, `#f0c28c`                                           |
+| Text on danger | `--color-danger-foreground`: `#ffffff`                                            | `#0d2238`                                                                 |
+| Radius         | 10 / 14 / 18 / 25 px                                                              | same                                                                      |
+| Type           | Manrope, then system fonts; Bangla: Noto Sans Bengali, Hind Siliguri              | same                                                                      |
 
 `theme.css` maps the tokens to the **shadcn/ui semantic variables** (`--background`,
 `--primary`, `--muted-foreground`, …) and to Tailwind v4 utilities via `@theme inline`
@@ -54,13 +65,13 @@ shadcn/ui ("new-york" style, `packages/ui/components.json`) on Radix primitives.
 must stay framework-agnostic: no `next/*` or `astro:*` imports, so Next.js and Astro islands
 can share them. Framework links are passed in through `asChild`.
 
-| Component                                                                            | Status                       |
-| ------------------------------------------------------------------------------------ | ---------------------------- |
-| `Button` (primary, secondary, ghost, destructive; sizes sm, md, lg, icon; `asChild`) | Phase 1                      |
-| `Card`, `CardTitle`, `CardDescription` (glass)                                       | Phase 1                      |
-| `Brand`, `Brandmark` (three-bar mark)                                                | Phase 1                      |
-| `ThemeToggle`                                                                        | Phase 1                      |
-| Inputs, Select, Dialog, Dropdown, Tabs, Toast, Table, Sidebar                        | Phase 2 (with the app shell) |
+| Component                                                                                        | Status                       |
+| ------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `Button` (primary, secondary, ghost, destructive; sizes sm, md, lg, icon; `asChild`)             | Phase 1                      |
+| `Card`, `CardTitle`, `CardDescription` (glass)                                                   | Phase 1                      |
+| `Brand`, `Brandmark` (blue ring-and-taka mark since 2026-12-23; `tone="inverse"` on deep panels) | Phase 1                      |
+| `ThemeToggle`                                                                                    | Phase 1                      |
+| Inputs, Select, Dialog, Dropdown, Tabs, Toast, Table, Sidebar                                    | Phase 2 (with the app shell) |
 
 ## Navigation hierarchy (from the prototype; built in Phase 2)
 

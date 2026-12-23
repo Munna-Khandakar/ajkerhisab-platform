@@ -112,7 +112,7 @@
 .calculator-check input {
   margin-block-start: 0.3rem;
   flex-shrink: 0;
-  accent-color: var(--ah-emerald);
+  accent-color: var(--ah-brand-accent);
   inline-size: 1rem;
   block-size: 1rem;
 }
@@ -337,7 +337,7 @@ svg {
   left: 0;
   width: 100%;
   height: 2px;
-  background: var(--ah-green);
+  background: var(--ah-brand);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 180ms ease;
@@ -348,7 +348,7 @@ svg {
 }
 .signin-link:hover,
 .site-footer a:hover {
-  color: var(--ah-emerald);
+  color: var(--ah-brand-accent);
 }
 .header-actions {
   display: flex;
@@ -404,9 +404,9 @@ svg {
   background: var(--ah-glass);
   border-color: var(--ah-control-border);
 }
-.landing-button.lime {
-  color: var(--ah-forest);
-  background: var(--ah-lime);
+.landing-button.bright {
+  color: var(--ah-brand-deep);
+  background: var(--ah-brand-bright);
 }
 .landing-button.large {
   min-height: 52px;
@@ -451,7 +451,7 @@ svg {
 }
 .hero-tagline {
   margin: 0 0 21px;
-  color: var(--ah-green);
+  color: var(--ah-brand);
   font-family: var(--ah-font-bangla);
   font-weight: 600;
   font-size: 14px;
@@ -468,7 +468,7 @@ svg {
   position: relative;
   width: fit-content;
   margin-inline: auto;
-  color: var(--ah-green);
+  color: var(--ah-brand);
 }
 .hero-underline {
   position: absolute;
@@ -476,7 +476,7 @@ svg {
   bottom: -16px;
   width: 86%;
   height: 16px;
-  color: var(--ah-lime);
+  color: var(--ah-brand-bright);
 }
 .hero-description {
   max-width: 605px;
@@ -511,7 +511,7 @@ svg {
 }
 .hero-local b {
   font-size: 17px;
-  color: var(--ah-green);
+  color: var(--ah-brand);
 }
 .bd-flag {
   display: inline-block;
@@ -557,7 +557,7 @@ svg {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--ah-green);
+  color: var(--ah-brand);
   font-size: 11px;
   font-style: italic;
   transform: rotate(-6deg);
@@ -577,7 +577,7 @@ svg {
   background: var(--ah-glass-strong);
   box-shadow:
     var(--ah-glass-shadow),
-    0 30px 60px color-mix(in srgb, var(--ah-forest) 9%, transparent);
+    0 30px 60px color-mix(in srgb, var(--ah-brand-deep) 9%, transparent);
   transform: rotate(-0.7deg);
   transition: transform 300ms ease;
 }
@@ -614,7 +614,7 @@ svg {
 }
 .sample-label {
   font-weight: 700;
-  color: var(--ah-green);
+  color: var(--ah-brand);
 }
 .preview-layout {
   display: grid;
@@ -661,7 +661,7 @@ svg {
   border: 1px solid var(--ah-line);
   border-radius: 8px;
   background: var(--ah-accent-soft);
-  color: var(--ah-green);
+  color: var(--ah-brand);
   font-weight: 750;
 }
 .preview-nav-label {
@@ -680,7 +680,7 @@ svg {
 }
 .preview-nav-item.selected {
   background: var(--ah-accent-soft);
-  color: var(--ah-green);
+  color: var(--ah-brand);
   font-weight: 700;
 }
 .preview-sidebar-note {
@@ -700,7 +700,7 @@ svg {
 }
 .eyebrow {
   margin: 0 0 13px;
-  color: var(--ah-green);
+  color: var(--ah-brand);
   font-size: 10px;
   line-height: 1.6;
   font-weight: 750;
@@ -914,7 +914,7 @@ svg {
 .activity-record strong {
   margin-left: auto;
   font-size: 10px;
-  color: var(--ah-green);
+  color: var(--ah-brand);
 }
 .preview-bottom {
   display: flex;
@@ -963,7 +963,7 @@ svg {
 }
 .goal-heading > b:last-child {
   margin-left: auto;
-  color: var(--ah-green);
+  color: var(--ah-brand);
 }
 .goal-amounts {
   display: flex;
@@ -1073,7 +1073,7 @@ svg {
 }
 .scene-card-kicker {
   display: block;
-  color: var(--ah-green);
+  color: var(--ah-brand);
   font-size: 7px;
   letter-spacing: 0.8px;
   font-weight: 750;
@@ -1170,7 +1170,7 @@ svg {
   justify-content: center;
   flex-shrink: 0;
   border-radius: var(--ah-radius-sm);
-  color: var(--ah-green);
+  color: var(--ah-brand);
   background: var(--ah-accent-soft);
   font-size: 23px;
 }
@@ -1193,7 +1193,7 @@ svg {
 }
 .status-badge.available {
   background: var(--ah-accent-soft);
-  color: var(--ah-green);
+  color: var(--ah-brand);
 }
 .story-number {
   display: block;
@@ -1217,7 +1217,7 @@ svg {
   font-size: 38px;
 }
 .story-copy h3 span {
-  color: var(--ah-green);
+  color: var(--ah-brand);
 }
 .story-copy > p:not(.story-number) {
   margin: 0;
@@ -1317,7 +1317,7 @@ svg {
   width: 38px;
   height: 38px;
   background: var(--ah-accent-soft);
-  color: var(--ah-green);
+  color: var(--ah-brand);
   font-weight: 750;
   border-radius: 10px;
   overflow: hidden;
@@ -1361,7 +1361,7 @@ svg {
   width: fit-content;
   font-size: 12px;
   font-weight: 750;
-  color: var(--ah-green);
+  color: var(--ah-brand);
   text-underline-offset: 4px;
 }
 .text-link:hover {
@@ -1408,7 +1408,7 @@ svg {
   background: conic-gradient(
     var(--ah-chart-1) 0 40%,
     var(--ah-chart-2) 40% 61%,
-    var(--ah-lime) 61% 70%,
+    var(--ah-brand-bright) 61% 70%,
     var(--ah-neutral-soft) 70% 100%
   );
 }
@@ -1449,7 +1449,7 @@ svg {
   height: 27px;
   background: var(--ah-accent-soft);
   border-radius: 8px;
-  color: var(--ah-green);
+  color: var(--ah-brand);
 }
 .transaction-mark svg {
   width: 14px;
@@ -1497,7 +1497,7 @@ svg {
 .goal-ring svg {
   width: 21px;
   height: 21px;
-  color: var(--ah-green);
+  color: var(--ah-brand);
   margin-bottom: 4px;
 }
 .goal-ring strong {
@@ -1592,7 +1592,7 @@ svg {
   color: var(--ah-muted);
 }
 .check-list svg {
-  color: var(--ah-green);
+  color: var(--ah-brand);
   width: 16px;
   height: 16px;
 }
@@ -1632,7 +1632,7 @@ svg {
   height: 43px;
   border-radius: 13px;
   background: var(--ah-accent-soft);
-  color: var(--ah-green);
+  color: var(--ah-brand);
 }
 .landing-section .savings-card h2 {
   font-size: 21px;
@@ -1664,7 +1664,7 @@ svg {
   border-radius: var(--ah-radius-sm);
 }
 .savings-card input:focus {
-  border-color: var(--ah-green);
+  border-color: var(--ah-brand);
 }
 .savings-card form > button {
   grid-column: 1 / -1;
@@ -1750,11 +1750,11 @@ svg {
   padding: 36px;
   border: 1px solid var(--ah-line);
   border-radius: var(--ah-radius-xl);
-  background: var(--ah-forest);
+  background: var(--ah-brand-deep);
   color: var(--on-feature);
 }
 .ai-section .eyebrow {
-  color: var(--ah-lime);
+  color: var(--ah-brand-bright);
   margin-bottom: 0;
 }
 .eyebrow-row {
@@ -1764,9 +1764,9 @@ svg {
   margin-bottom: 20px;
 }
 .ai-section .status-badge {
-  color: var(--ah-lime);
+  color: var(--ah-brand-bright);
   background: transparent;
-  border-color: color-mix(in srgb, var(--ah-lime) 35%, transparent);
+  border-color: color-mix(in srgb, var(--ah-brand-bright) 35%, transparent);
 }
 .ai-section h2 {
   font-size: 30px;
@@ -1792,7 +1792,7 @@ svg {
 .ai-policies svg {
   width: 14px;
   height: 14px;
-  color: var(--ah-lime);
+  color: var(--ah-brand-bright);
 }
 .ai-example {
   padding: 23px;
@@ -1817,7 +1817,7 @@ svg {
   padding: 13px;
   border-radius: var(--ah-radius-sm);
   background: var(--ah-accent-soft);
-  color: var(--ah-green);
+  color: var(--ah-brand);
   font-weight: 650;
 }
 .ai-example > small {
@@ -1934,7 +1934,7 @@ svg {
 .faq-list summary svg {
   width: 16px;
   height: 16px;
-  color: var(--ah-green);
+  color: var(--ah-brand);
   transition: transform 180ms;
 }
 .faq-list details[open] summary svg {
@@ -1951,7 +1951,7 @@ svg {
   position: relative;
   isolation: isolate;
   padding-block: 58px;
-  background: var(--ah-forest);
+  background: var(--ah-brand-deep);
   color: var(--on-feature);
   overflow: hidden;
 }
@@ -1964,7 +1964,7 @@ svg {
   right: 40px;
   width: 330px;
   height: 330px;
-  border: 1px solid color-mix(in srgb, var(--ah-lime) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ah-brand-bright) 15%, transparent);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -1981,7 +1981,7 @@ svg {
 }
 .closing-section .hero-tagline {
   grid-column: 1;
-  color: var(--ah-lime);
+  color: var(--ah-brand-bright);
   font-size: 12px;
   margin-bottom: 18px;
 }
@@ -2015,7 +2015,7 @@ svg {
 }
 .footer-brand p {
   margin-block: 15px 6px;
-  color: var(--ah-green);
+  color: var(--ah-brand);
   font-family: var(--ah-font-bangla);
   font-size: 12px;
 }
