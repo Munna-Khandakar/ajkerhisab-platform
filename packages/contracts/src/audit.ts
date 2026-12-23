@@ -49,6 +49,8 @@ export const auditQuerySchema = z
     /** Inclusive calendar days in Asia/Dhaka. */
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
+    /** Only what one AI application did, and changes to its access (its client id). */
+    client: z.string().min(1).max(2048).optional(),
   })
   .refine((q) => !q.from || !q.to || q.from <= q.to, {
     path: ['to'],

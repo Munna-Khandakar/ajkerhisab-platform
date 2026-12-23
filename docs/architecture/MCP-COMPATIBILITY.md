@@ -63,8 +63,9 @@ Library notes from the spike: the documented `verifyAccessToken` is exported as
 
 ## 4. Local proof (`apps/api/spikes/p6-01/mcp-oauth.spike.ts`)
 
-Run: `cd apps/api && pnpm exec vitest run -c spikes/vitest.config.ts` (no database: Better
-Auth's in-memory adapter; the CIMD network fetch is replaced by a canned document).
+Ran with Better Auth's in-memory adapter and a canned CIMD document. The spike code was
+deleted in P6-05; every step below is now covered by `apps/api/test/ai-connect.e2e-spec.ts`
+and `apps/api/test/mcp.e2e-spec.ts` against the real database.
 
 | Step                                                                                                                                                                            | Result |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -85,6 +86,6 @@ one hour by default.
 
 1. Live results from claude.ai, Claude Desktop and ChatGPT Business (staging).
 2. Claude Code against a local server, by hand, during P6-03 (loopback redirect).
-3. Grant expiry default and rate-limit values (MCP.md §11.5): P6-05/P6-06.
+3. ~~Grant expiry default~~ 90 days unused (P6-02, shown on the AI Connect page in P6-05); rate-limit values: P6-06.
 4. ~~Whether hosted clients can show a link to the draft review page~~ No drafts (2026-12-23); `record_transaction` returns a link to the transactions page.
 5. Legal and privacy wording for third-party AI apps (Q-14).

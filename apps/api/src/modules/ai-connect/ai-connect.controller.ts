@@ -1,10 +1,23 @@
-import { Body, Controller, Get, HttpCode, Post, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { fromNodeHeaders } from 'better-auth/node';
 import {
   aiConsentApproveSchema,
   aiConsentContextQuerySchema,
   aiConsentDenySchema,
+  uuidSchema,
+  type AiApplication,
+  type AiConnectOverview,
   type AiConsentApprove,
   type AiConsentContext,
   type AiConsentContextQuery,
@@ -23,7 +36,8 @@ import { WorkspaceGuard } from '../workspaces/workspace.guard.js';
 import { AI_CONNECT_FEATURE, AiConnectService } from './ai-connect.service.js';
 
 /**
- * The AI Connect consent screen (FR-AI-002). Better Auth redirects the browser to
+ * AI Connect: connected applications (FR-AI-006/007) and the consent screen (FR-AI-002).
+ * The consent screen: Better Auth redirects the browser to
  * /connect/consent with a signed query; the page reads the context here and posts the
  * user's decision. Signing in alone grants nothing: only an approval creates a grant.
  */
@@ -70,5 +84,33 @@ export class AiConnectController {
     @Req() req: AppRequest,
   ): Promise<AiConsentResult> {
     return this.ai.deny(user.id, body.oauthQuery, fromNodeHeaders(req.headers), req.requestId);
+  }
+
+  /**
+   * Connected applications. Not gated on the feature: with AI Connect off you still see (and
+   * keep the history of) what was connected. Any member sees only their own grants.
+   */
+  @Get('workspaces/:workspaceId/ai-connect')
+  @UseGuards(WorkspaceGuard)
+  @RequirePermission('workspace.read')
+  overview(
+    @CurrentUser() user: AuthUser,
+    @CurrentWorkspace() ws: WorkspaceContext,
+  ): Promise<AiConnectOverview> {
+    return this.ai.overview(ws.id, user.id);
+  }
+
+  /** Disconnect an application. Always allowed for your own grant, even with AI Connect off. */
+  @Post('workspaces/:workspaceId/ai-connect/applications/:grantId/revoke')
+  @HttpCode(200)
+  @UseGuards(WorkspaceGuard)
+  @RequirePermission('workspace.read')
+  revoke(
+    @CurrentUser() user: AuthUser,
+    @CurrentWorkspace() ws: WorkspaceContext,
+    @Param('grantId', { schema: uuidSchema }) grantId: string,
+    @Req() req: AppRequest,
+  ): Promise<AiApplication> {
+    return this.ai.revoke(ws.id, user.id, grantId, req.requestId);
   }
 }

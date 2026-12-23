@@ -3,6 +3,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type {
   Account,
+  AiConnectOverview,
   TaxIncome,
   TaxIncomeYear,
   TaxScenarioList,
@@ -48,6 +49,8 @@ export const keys = {
   workspace: (id: string) => ['workspace', id] as const,
   features: (id: string) => ['workspace', id, 'features'] as const,
   activity: (id: string) => ['workspace', id, 'activity'] as const,
+  /** Connected AI applications (not under `finance`: grants change without ledger writes). */
+  aiConnect: (id: string) => ['workspace', id, 'ai-connect'] as const,
   /** Everything derived from the ledger; invalidate this after any financial write. */
   finance: (id: string) => ['workspace', id, 'finance'] as const,
   accounts: (id: string) => ['workspace', id, 'finance', 'accounts'] as const,
@@ -113,6 +116,13 @@ export function useWorkspaceDetail(id: string) {
   return useQuery({
     queryKey: keys.workspace(id),
     queryFn: () => api<WorkspaceDetail>(`/workspaces/${id}`),
+  });
+}
+
+export function useAiConnect(id: string) {
+  return useQuery({
+    queryKey: keys.aiConnect(id),
+    queryFn: () => api<AiConnectOverview>(`/workspaces/${id}/ai-connect`),
   });
 }
 

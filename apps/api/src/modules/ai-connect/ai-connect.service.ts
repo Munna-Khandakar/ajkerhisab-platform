@@ -12,16 +12,23 @@ import {
 import { verifyBearerToken } from 'better-auth/oauth2';
 import {
   AI_GRANT_IDLE_DAYS,
+  MAX_LISTED_AI_APPLICATIONS,
   aiScopes,
+  type AiApplication,
+  type AiConnectOverview,
+  type AiConsentClient,
   type AiConsentContext,
+  type AiGrantEndReason,
   type AiConsentResult,
   type AiScope,
 } from '@ajkerhisab/contracts';
 import {
   aiGrants,
   and,
+  desc,
   eq,
   oauthClients,
+  sql,
   workspaces,
   type AiGrantRow,
   type Database,
@@ -34,11 +41,12 @@ import { mcpResource, oauthIssuer, type Auth } from '../auth/auth.factory.js';
 import { AUTH } from '../auth/auth.tokens.js';
 import { DATABASE } from '../database/database.module.js';
 import { FeaturesService } from '../features/features.service.js';
-import { endGrants, personalWorkspaceId } from './grant-lifecycle.js';
+import { endGrants, expireIdleGrants, personalWorkspaceId } from './grant-lifecycle.js';
 
 export const AI_CONNECT_FEATURE = 'ai-connect';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const known = new Set<string>(aiScopes);
+type OauthClientRow = typeof oauthClients.$inferSelect;
 
 /** Requested AjkerHisab scopes in catalog order; OAuth-only scopes (offline_access) dropped. */
 export function knownScopes(scope: string | null | undefined): AiScope[] {
@@ -96,13 +104,7 @@ export class AiConnectService {
       : [];
     const current = workspace ? await this.activeGrant(workspace.id, userId, clientId) : null;
     return {
-      client: {
-        id: client.clientId,
-        name: client.name ?? null,
-        uri: client.uri ?? null,
-        redirectHosts: [...new Set(client.redirectUris.map((u) => safeHost(u)).filter(isString))],
-        verified: false,
-      },
+      client: consentClient(client),
       requestedScopes: knownScopes(scope),
       workspace: workspace ?? null,
       aiConnectEnabled: workspace
@@ -111,6 +113,61 @@ export class AiConnectService {
       currentScopes:
         current && current.expiresAt > new Date() ? (current.scopes as AiScope[]) : null,
     };
+  }
+
+  /**
+   * The AI Connect page (FR-AI-006): the signed-in user's applications in this workspace.
+   * Grants past their idle expiry are marked expired first, so the list shows the truth.
+   */
+  async overview(workspaceId: string, userId: string): Promise<AiConnectOverview> {
+    await expireIdleGrants(this.db, userId, (e, tx) => this.audit.record(e, tx));
+    const rows = await this.db
+      .select({ grant: aiGrants, client: oauthClients })
+      .from(aiGrants)
+      .innerJoin(oauthClients, eq(oauthClients.clientId, aiGrants.clientId))
+      .where(and(eq(aiGrants.workspaceId, workspaceId), eq(aiGrants.userId, userId)))
+      .orderBy(sql`${aiGrants.status} = 'authorized' desc`, desc(aiGrants.createdAt))
+      .limit(MAX_LISTED_AI_APPLICATIONS);
+    return {
+      mcpUrl: mcpResource(this.env),
+      enabled: (await this.features.statusFor(workspaceId, AI_CONNECT_FEATURE)) === 'enabled',
+      applications: rows.map((r) => application(r.grant, r.client)),
+    };
+  }
+
+  /**
+   * Disconnect (FR-AI-007): end the grant now. The application's next call is refused and it
+   * must ask for consent again; transactions it already recorded stay. Revoking a grant that
+   * has already ended changes nothing. Only your own grants, in this workspace.
+   */
+  async revoke(
+    workspaceId: string,
+    userId: string,
+    grantId: string,
+    requestId: string,
+  ): Promise<AiApplication> {
+    const find = async () => {
+      const [row] = await this.db
+        .select({ grant: aiGrants, client: oauthClients })
+        .from(aiGrants)
+        .innerJoin(oauthClients, eq(oauthClients.clientId, aiGrants.clientId))
+        .where(
+          and(
+            eq(aiGrants.id, grantId),
+            eq(aiGrants.workspaceId, workspaceId),
+            eq(aiGrants.userId, userId),
+          ),
+        )
+        .limit(1);
+      if (!row) throw new NotFoundException('This application is not connected.');
+      return row;
+    };
+    const { grant } = await find();
+    if (grant.status === 'authorized') {
+      await this.endGrant(grant, 'revoked', 'revoked_by_user', userId, requestId);
+    }
+    const row = await find();
+    return application(row.grant, row.client);
   }
 
   /**
@@ -345,6 +402,31 @@ export class AiConnectService {
     if (typeof url !== 'string') throw new Error('Better Auth consent returned no redirect');
     return url;
   }
+}
+
+function consentClient(client: OauthClientRow): AiConsentClient {
+  return {
+    id: client.clientId,
+    name: client.name ?? null,
+    uri: client.uri ?? null,
+    redirectHosts: [...new Set(client.redirectUris.map((u) => safeHost(u)).filter(isString))],
+    verified: false,
+  };
+}
+
+function application(grant: AiGrantRow, client: OauthClientRow): AiApplication {
+  const allowed = new Set(grant.scopes);
+  return {
+    grantId: grant.id,
+    client: consentClient(client),
+    scopes: aiScopes.filter((s) => allowed.has(s)),
+    status: grant.status,
+    connectedAt: grant.createdAt.toISOString(),
+    lastUsedAt: grant.lastUsedAt?.toISOString() ?? null,
+    expiresAt: grant.expiresAt.toISOString(),
+    endedAt: grant.endedAt?.toISOString() ?? null,
+    endReason: (grant.endReason as AiGrantEndReason | null) ?? null,
+  };
 }
 
 function activeGrantWhere(workspaceId: string, userId: string, clientId: string) {

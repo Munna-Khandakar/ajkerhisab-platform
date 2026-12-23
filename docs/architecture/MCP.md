@@ -1,6 +1,6 @@
 # AjkerHisab — AI Connect & MCP Architecture
 
-> Status: Phase 0 design, revised after the P6-01 spike (2026-12-23). **Not implemented.** The stack is decided in [ADR-0010](../adr/0010-ai-connect-mcp-stack.md) (proposed) and client findings are in [MCP-COMPATIBILITY.md](MCP-COMPATIBILITY.md). Where this document and ADR-0010 differ, ADR-0010 wins.
+> Status: designed in Phase 0, revised after the P6-01 spike and implemented through P6-05 (2026-12-23, branch `mcp-integration`, pending review). The stack is decided in [ADR-0010](../adr/0010-ai-connect-mcp-stack.md) (proposed) and client findings are in [MCP-COMPATIBILITY.md](MCP-COMPATIBILITY.md). Where this document and ADR-0010 differ, ADR-0010 wins.
 > Prototype reference: `design/prototypes/dashboard/assets/connect.js` (routes `#connect`, `#connect/apps`, `#connect/approvals`, `#connect/activity`, `#connect/tools`, `#connect/guide`). The prototype is a local simulation: no MCP server, no OAuth exchange.
 
 ## 1. Goals and non-goals
@@ -122,6 +122,8 @@ client: record_transaction ──► same validation as the app's form (createTr
 Tracked per grant: client ID and available client metadata (name, logo URI, homepage, with the metadata source and verified flag), connected user, authorized workspace, granted scopes, connection date, last **successful** activity, expiry, status (authorized / revoked / expired) and revocation time. Activity view: tool, result (Succeeded / Denied / Failed), timestamp. No payloads.
 
 UI copy must say "application", not "AI agent" or a model name, unless the client is verified.
+
+Built (P6-05): the AI Connect page at `/connect` shows this per grant (logo not shown: a self-reported image adds nothing verifiable) with Disconnect, and the application's recent activity from the activity log. The per-tool result view (Succeeded / Denied / Failed) is P6-06.
 
 ## 9. Abuse and safety controls
 

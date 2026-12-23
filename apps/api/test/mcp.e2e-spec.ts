@@ -720,4 +720,152 @@ describe('MCP read tools (P6-03)', () => {
       }
     });
   });
+
+  describe('connected applications (P6-05)', () => {
+    const WRITE = ['accounts:read', 'transactions:read', 'transactions:write'];
+    const grantAudits = (grantId: string) =>
+      h.database.db
+        .select()
+        .from(auditEvents)
+        .where(and(eq(auditEvents.targetType, 'ai_grant'), eq(auditEvents.targetId, grantId)));
+
+    it('lists your applications and disconnects one at once, keeping what it recorded', async () => {
+      const s = await seededUser();
+      const { accessToken, grantId } = await connectAi(h, s.u, WRITE.join(' '), WRITE);
+      const client = await mcp(accessToken);
+      expect((await call(client, 'list_accounts')).isError).toBeFalsy();
+      const recorded = await call(client, 'record_transaction', {
+        type: 'expense',
+        amount: '250',
+        account_id: s.bank.id,
+        category_id: s.food.id,
+        description: 'Lunch by AI',
+        idempotency_key: randomUUID(),
+      });
+      expect(recorded.isError).toBeFalsy();
+
+      const overview = (await as(s.u).get('/ai-connect').expect(200)).body;
+      expect(overview).toMatchObject({ mcpUrl: RESOURCE, enabled: true });
+      expect(overview.applications).toHaveLength(1);
+      expect(overview.applications[0]).toMatchObject({
+        grantId,
+        status: 'authorized',
+        scopes: WRITE,
+        client: { id: CLIENT_ID, verified: false },
+        endedAt: null,
+        endReason: null,
+      });
+      expect(overview.applications[0].lastUsedAt).not.toBeNull();
+      expect(Date.parse(overview.applications[0].expiresAt)).toBeGreaterThan(Date.now());
+
+      const revoked = (
+        await as(s.u).post(`/ai-connect/applications/${grantId}/revoke`, {}).expect(200)
+      ).body;
+      expect(revoked).toMatchObject({ grantId, status: 'revoked', endReason: 'revoked_by_user' });
+      expect(revoked.endedAt).not.toBeNull();
+
+      // The very next call is refused, with the same token.
+      expect((await rawPost(accessToken, 'tools/list', {})).status).toBe(401);
+      // What it recorded stays.
+      const list = await as(s.u).get(`/transactions?from=${today}&to=${today}&q=Lunch by AI`);
+      expect(list.body.transactions).toHaveLength(1);
+      expect(list.body.transactions[0]).toMatchObject({ source: 'ai', status: 'posted' });
+
+      // Disconnecting again changes nothing and logs nothing new.
+      await as(s.u).post(`/ai-connect/applications/${grantId}/revoke`, {}).expect(200);
+      const audits = await grantAudits(grantId);
+      const revokes = audits.filter((a) => a.action === 'ai_grant.revoked');
+      expect(revokes).toHaveLength(1);
+      expect(revokes[0]).toMatchObject({ actorType: 'user', actorUserId: expect.any(String) });
+      expect(revokes[0]!.metadata).toEqual({ clientId: CLIENT_ID, reason: 'revoked_by_user' });
+
+      // The application's own activity: access changes, tool calls and what it recorded.
+      const activity = (
+        await as(s.u)
+          .get(`/activity?client=${encodeURIComponent(CLIENT_ID)}&limit=50`)
+          .expect(200)
+      ).body.events as { action: string; actorType: string }[];
+      const actions = activity.map((e) => e.action);
+      expect(actions).toEqual(
+        expect.arrayContaining([
+          'ai_grant.created',
+          'ai_tool.list_accounts',
+          'transaction.created',
+          'ai_grant.revoked',
+        ]),
+      );
+      expect(actions).not.toContain('account.created');
+      expect(activity.find((e) => e.action === 'transaction.created')!.actorType).toBe('client');
+    });
+
+    it('shows a grant unused for its idle period as expired', async () => {
+      const u = await onboardedUser(h);
+      await setAiConnect(h, u, true);
+      const { accessToken, grantId } = await connectAi(h, u, 'accounts:read', ['accounts:read']);
+      await h.database.db
+        .update(aiGrants)
+        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .where(eq(aiGrants.id, grantId));
+      const [app] = (await as(u).get('/ai-connect').expect(200)).body.applications;
+      expect(app).toMatchObject({ grantId, status: 'expired', endReason: 'idle' });
+      expect((await rawPost(accessToken, 'tools/list', {})).status).toBe(401);
+      const expired = (await grantAudits(grantId)).filter((a) => a.action === 'ai_grant.expired');
+      expect(expired).toHaveLength(1);
+      expect(expired[0]!.actorType).toBe('system');
+    });
+
+    it('keeps the list, and disconnecting, when AI Connect is turned off', async () => {
+      const u = await onboardedUser(h);
+      await setAiConnect(h, u, true);
+      const { grantId } = await connectAi(h, u, 'accounts:read', ['accounts:read']);
+      await setAiConnect(h, u, false);
+      const overview = (await as(u).get('/ai-connect').expect(200)).body;
+      expect(overview.enabled).toBe(false);
+      expect(overview.applications).toMatchObject([
+        { grantId, status: 'revoked', endReason: 'feature_disabled' },
+      ]);
+      const again = await as(u).post(`/ai-connect/applications/${grantId}/revoke`, {}).expect(200);
+      expect(again.body).toMatchObject({ status: 'revoked', endReason: 'feature_disabled' });
+    });
+
+    it('never shows or disconnects another workspace’s application', async () => {
+      const a = await onboardedUser(h);
+      await setAiConnect(h, a, true);
+      const { accessToken, grantId } = await connectAi(h, a, 'accounts:read', ['accounts:read']);
+      const b = await onboardedUser(h);
+
+      expect((await as(b).get('/ai-connect').expect(200)).body.applications).toEqual([]);
+      await as(b).post(`/ai-connect/applications/${grantId}/revoke`, {}).expect(404);
+      // B cannot use A's workspace path at all.
+      await h.http
+        .get(`/v1/workspaces/${a.workspaceId}/ai-connect`)
+        .set('Cookie', b.cookie)
+        .expect((res) => expect([403, 404]).toContain(res.status));
+      await h.http
+        .post(`/v1/workspaces/${a.workspaceId}/ai-connect/applications/${grantId}/revoke`)
+        .set('Cookie', b.cookie)
+        .set('Origin', ORIGIN)
+        .send({})
+        .expect((res) => expect([403, 404]).toContain(res.status));
+      // Nor read A's application activity.
+      const events = (
+        await as(b)
+          .get(`/activity?client=${encodeURIComponent(CLIENT_ID)}`)
+          .expect(200)
+      ).body.events;
+      expect(events).toEqual([]);
+      await as(a).post('/ai-connect/applications/not-a-uuid/revoke', {}).expect(400);
+
+      // A's application still works.
+      expect((await as(a).get('/ai-connect').expect(200)).body.applications[0].status).toBe(
+        'authorized',
+      );
+      expect((await rawPost(accessToken, 'tools/list', {})).status).toBe(200);
+    });
+
+    it('needs a signed-in member', async () => {
+      const a = await onboardedUser(h);
+      await h.http.get(`/v1/workspaces/${a.workspaceId}/ai-connect`).expect(401);
+    });
+  });
 });

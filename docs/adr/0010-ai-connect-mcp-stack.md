@@ -61,8 +61,8 @@ scopes })` and `cimd({ metadataProfile: 'mcp-2026-07-28', fetchClientMetadataRes
 5. **Clients:** Claude (claude.ai, desktop, Claude Code) is the supported launch client.
    ChatGPT Business/Enterprise/Edu is built for and documented, best effort. The connection
    guide names the plan limits and claims no universal support.
-6. **Testing:** the spike (`apps/api/spikes/p6-01`) and later integration tests run the full
-   OAuth flow locally with the official SDK client; live Claude and ChatGPT checks happen on
+6. **Testing:** the spike (`apps/api/spikes/p6-01`, deleted in P6-05) and later integration
+   tests run the full OAuth flow locally with the official SDK client; live Claude and ChatGPT checks happen on
    staging before launch.
 
 ## Consequences
@@ -156,3 +156,17 @@ creating drafts for approval, and to keep a log. Chosen with them:
 - `list_categories_and_payees` (read scope) gives the ids recording needs.
 - Consequence: the draft table, approval screen and approval endpoints are not built;
   FR-AI-005 is not planned.
+
+## P6-05 implementation (2026-12-23)
+
+- The AI Connect page (`/connect`) lists the signed-in user's grants in the workspace with the
+  client's self-reported name (always marked unverified), status, connection date, last
+  successful use, idle expiry or end reason, and permissions; details add the application id
+  and its recent activity (activity log filtered by `client`).
+- `GET /v1/workspaces/:id/ai-connect` first expires idle grants (audited as the system), so
+  the list never shows a dead grant as connected. `POST …/applications/:grantId/revoke` ends
+  the user's own grant through `endGrant` (consent deleted, tokens revoked, audited); a
+  repeat is a no-op. Both need only workspace membership, not AI Connect on: turning AI
+  Connect off already ends every grant, and the history stays visible.
+- The P6-01 spike code is deleted; its checks are covered by `ai-connect.e2e-spec.ts` and
+  `mcp.e2e-spec.ts`.

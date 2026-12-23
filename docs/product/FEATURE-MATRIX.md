@@ -108,8 +108,8 @@
 | Read tools                            | accounts, transactions, summary, budgets, goals, bills | Tested (P6-03)                                                     |
 | Record tool                           | record income, expense, transfer, card payment         | Tested (P6-04, replaces drafts: decided 2026-12-23)                |
 | Approvals                             | review, approve, reject                                | Not planned (no drafts: AI records directly, 2026-12-23)           |
-| Connected applications                | list, details, last use, expiry                        | Not started                                                        |
-| Revocation                            | —                                                      | Not started                                                        |
+| Connected applications                | list, details, last use, expiry                        | Tested (P6-05)                                                     |
+| Revocation                            | Disconnect; stops the next call; records stay          | Tested (P6-05)                                                     |
 | Activity audit                        | —                                                      | Tested (P6-03: grants, consent and every tool call)                |
 | Tool explorer                         | —                                                      | Not started                                                        |
 | Rate limiting                         | —                                                      | Tested (P6-03: per grant and per user)                             |

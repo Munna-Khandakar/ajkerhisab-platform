@@ -57,6 +57,7 @@ export class WorkspacesController {
       actor: query.actor,
       from: query.from,
       to: query.to,
+      clientId: query.client,
     });
   }
 }

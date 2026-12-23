@@ -41,6 +41,8 @@ export interface ActivityFilter {
   /** Inclusive YYYY-MM-DD days, Asia/Dhaka (UTC+6, no daylight saving). */
   from?: string;
   to?: string;
+  /** One AI application: events whose metadata names its client id. */
+  clientId?: string;
 }
 
 /** Filters for the activity log (FR-ACT-001), as SQL conditions. */
@@ -55,6 +57,9 @@ function activityConditions(filter: ActivityFilter, viewerUserId: string): SQL[]
     // it recorded is `transaction.created` with actor type `client`).
     if (filter.area === 'ai') prefixes.push(eq(auditEvents.actorType, 'client'));
     conditions.push(or(...prefixes)!);
+  }
+  if (filter.clientId) {
+    conditions.push(sql`${auditEvents.metadata}->>'clientId' = ${filter.clientId}`);
   }
   if (filter.actor === 'you') conditions.push(eq(auditEvents.actorUserId, viewerUserId));
   if (filter.actor === 'others') {

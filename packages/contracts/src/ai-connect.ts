@@ -83,3 +83,45 @@ export interface AiConsentResult {
   /** The grant created or updated by an approval. */
   grantId: string | null;
 }
+
+/** A grant's state (FR-AI-006). Authorization status, not whether the application is online. */
+export const aiGrantStatuses = ['authorized', 'revoked', 'expired'] as const;
+export type AiGrantStatus = (typeof aiGrantStatuses)[number];
+
+/** Why a grant stopped working. */
+export const aiGrantEndReasons = [
+  'revoked_by_user',
+  'feature_disabled',
+  'idle',
+  'account_deleted',
+] as const;
+export type AiGrantEndReason = (typeof aiGrantEndReasons)[number];
+
+/** One connected application: a grant you approved, with the client it was approved for. */
+export interface AiApplication {
+  grantId: string;
+  client: AiConsentClient;
+  /** What you allowed, in catalog order. Changing them takes a new consent from the application. */
+  scopes: AiScope[];
+  status: AiGrantStatus;
+  connectedAt: string;
+  /** Last successful tool call. Not an "online" indicator. */
+  lastUsedAt: string | null;
+  /** When an authorized grant stops working unless used again (it slides forward with use). */
+  expiresAt: string;
+  endedAt: string | null;
+  endReason: AiGrantEndReason | null;
+}
+
+/** The AI Connect page (GET /v1/workspaces/:workspaceId/ai-connect). */
+export interface AiConnectOverview {
+  /** The URL to add in an AI application. */
+  mcpUrl: string;
+  /** AI Connect must be on for applications to connect or work. */
+  enabled: boolean;
+  /** Your applications in this workspace: authorized first, then newest first. */
+  applications: AiApplication[];
+}
+
+/** Most applications listed (ended grants are kept as history). */
+export const MAX_LISTED_AI_APPLICATIONS = 100;
