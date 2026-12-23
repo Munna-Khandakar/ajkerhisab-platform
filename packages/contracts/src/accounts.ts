@@ -20,6 +20,24 @@ export const accountTypes = [
 export const accountTypeSchema = z.enum(accountTypes);
 export type AccountType = z.infer<typeof accountTypeSchema>;
 
+/**
+ * Types a user can create. `other_liability` is no longer offered (decided 2026-12-23): an
+ * account can't be paid down by transfer, so it could only change through income or expense,
+ * which counts loan principal as income or spending. Money owed or lent belongs in Debt &
+ * lending. Existing other-liability accounts keep working (listed, renamed, archived).
+ */
+export const creatableAccountTypes = [
+  'cash',
+  'bank',
+  'bkash',
+  'nagad',
+  'rocket',
+  'mobile_wallet',
+  'savings',
+  'other_asset',
+  'credit_card',
+] as const satisfies readonly AccountType[];
+
 export const liabilityAccountTypes: readonly AccountType[] = ['credit_card', 'other_liability'];
 /** Counted in "Liquid balance": cash, bank, mobile wallets and savings accounts. */
 export const liquidAccountTypes: readonly AccountType[] = [
@@ -48,7 +66,9 @@ const institutionLabelSchema = z.string().trim().max(80);
 
 export const createAccountSchema = z.strictObject({
   name: accountNameSchema,
-  type: accountTypeSchema,
+  type: z.enum(creatableAccountTypes, {
+    error: 'Choose an account type. Record money you owe or lent in Debt & lending.',
+  }),
   /** Opening balance; for liabilities, the amount owed. Posted against opening equity. */
   openingBalance: nonNegativeAmountSchema.default('0'),
   /** Date of the opening balance (Asia/Dhaka). Defaults to today; never in the future. */

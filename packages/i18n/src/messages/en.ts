@@ -654,6 +654,7 @@ export const en = {
   'accounts.form.create': 'Create account',
   'accounts.form.invalidAmount': 'Enter a valid amount, e.g. 1,250.50',
   'accounts.form.futureDate': 'The date can’t be in the future.',
+  'accounts.form.debtHint': 'Owe someone or lent money? Record it in',
   'accounts.form.depositHint':
     'Liquid balance counts cash, bank, wallet and savings accounts. Record locked deposits such as DPS, FDR or sanchayapatra as “Other asset”: they count in net worth, not in liquid balance.',
   'accounts.form.typeLocked':

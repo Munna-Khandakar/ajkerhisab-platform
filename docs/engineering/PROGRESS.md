@@ -171,6 +171,7 @@ product owner).
 | Abandoned import previews (with the file's cells) were deleted only when the same workspace uploaded again, and could pile up                                            | Minor     | Hourly sweep across workspaces; at most 5 open previews per workspace                                                                                                                                                                                                                            |
 | Leakage and role tests missing for some cases (no exploit: guards and composite keys already block them)                                                                 | Minor     | Added: outsider creating an account group, B's lists exclude A's accounts and groups, A's tags on B's edits and refunds, viewer edits of groups, payees and tags, Personal Finance kill switch over every Phase 3 REST route                                                                     |
 | Groups page hid a failed move; a hard-coded colour; `aria-labelledby` on plain `div`s                                                                                    | Minor     | Error shown on the row; `DEFAULT_CATEGORY_COLOR`; cards labelled as regions                                                                                                                                                                                                                      |
+| _Other liability_ accounts could only change through income or expense (loan principal counted as income or spending)                                                    | Important | No longer offered: refused at create with a pointer to Debt & lending (form, API); existing accounts keep working                                                                                                                                                                                |
 | Docs drift                                                                                                                                                               | Minor     | PENDING verification rows, TESTING.md counts and suites, DATABASE.md §4.2 `journal_entries`, ADR-0009 status, FR-TX-006 (descriptive edits in place), FR-TX-009 (import audited per batch), FR-ORG-002/003 (no delete), FR-ACC-004 matrix note, built routes, matrix date, a malformed table row |
 
 Also fixed: the P6-07 tampered-signature test changed the last base64url character, which
@@ -178,10 +179,10 @@ carries only 2 bits, so about 1 run in 256 the signature was unchanged and the t
 
 ### Known issues and follow-ups (Phase 3)
 
-- **Decision needed:** an _Other liability_ account can only change through income or expense
-  (transfers refuse liabilities), which counts loan principal as income or spending. Either
-  allow transfers between asset and other-liability accounts, or stop offering the type and
-  use Debts.
+- ~~An _Other liability_ account could only change through income or expense~~: resolved
+  2026-12-23 (product owner chose to stop offering the type). New ones are refused with a
+  pointer to Debt & lending; existing ones still list, edit and archive. The database value
+  stays (backward-compatible).
 - Archiving an account or category at the moment a transaction posts to it can let that
   posting through (no row lock in the archived check); the ledger stays balanced.
 - The card-payment limit uses today's card balance, whatever the payment's date; a card can
@@ -195,13 +196,13 @@ carries only 2 bits, so about 1 run in 256 the signature was unchanged and the t
 
 ### Verification (2026-12-23, Phase 3 review fixes)
 
-| Check                                 | Result                                                                                                |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks                                                                        |
-| `pnpm test`                           | ✅ 464 unit tests (API 174, 10 new: safe error logging, error filter, cursors)                        |
-| `pnpm test:integration`               | ✅ 294 (db 26, API 268; 3 new, 6 extended). One earlier full run had 1 unexplained failure, see above |
-| `pnpm build`                          | ✅ 9/9                                                                                                |
-| `pnpm test:e2e` (web)                 | ✅ 95 (+1 skip), desktop and mobile. Marketing unchanged, not re-run                                  |
+| Check                                 | Result                                                                                                                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks                                                                                                                                            |
+| `pnpm test`                           | ✅ 464 unit tests (API 174, 10 new: safe error logging, error filter, cursors)                                                                                            |
+| `pnpm test:integration`               | ✅ 295 (db 26, API 269; 4 new, 6 extended, including Other liability refused while existing ones keep working). One earlier full run had 1 unexplained failure, see above |
+| `pnpm build`                          | ✅ 9/9                                                                                                                                                                    |
+| `pnpm test:e2e` (web)                 | ✅ 95 (+1 skip), desktop and mobile. Marketing unchanged, not re-run                                                                                                      |
 
 ### Verification (2026-12-21, after P3-14)
 

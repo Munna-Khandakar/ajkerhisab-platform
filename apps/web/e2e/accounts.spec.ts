@@ -29,6 +29,14 @@ test('accounts: onboarding balances, add, details, edit, archive and groups', as
   await page.getByRole('button', { name: 'Add account' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Account name').fill('City Bank');
+  // Money owed or lent is recorded in Debt & lending, not as an account type.
+  const typeSelect = dialog.getByRole('combobox', { name: 'Account type' });
+  await expect(typeSelect.locator('option', { hasText: 'Other liability' })).toHaveCount(0);
+  await expect(typeSelect).toHaveAccessibleDescription(/Owe someone or lent money/);
+  await expect(dialog.getByRole('link', { name: 'Debt & lending' })).toHaveAttribute(
+    'href',
+    '/debt',
+  );
   // Cash needs no hint; bank, savings and other assets say where locked deposits go.
   await expect(dialog.getByText(/DPS, FDR or sanchayapatra/)).toHaveCount(0);
   await dialog.getByRole('combobox', { name: 'Account type' }).selectOption('bank');

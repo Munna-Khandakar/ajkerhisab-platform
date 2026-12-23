@@ -8,7 +8,15 @@ import type {
 } from '@ajkerhisab/contracts';
 import { auditEvents, eq, sql, workspaceMembers } from '@ajkerhisab/db';
 import { addDays, shiftMonth, todayInDhaka } from '../src/common/dates.js';
-import { boot, onboardedUser, ORIGIN, shutdown, signIn, type Harness } from './helpers.js';
+import {
+  boot,
+  legacyOtherLiability,
+  onboardedUser,
+  ORIGIN,
+  shutdown,
+  signIn,
+  type Harness,
+} from './helpers.js';
 
 /** Bills and subscriptions (FR-BILL-*) over real HTTP. */
 let h: Harness;
@@ -53,7 +61,7 @@ async function setup() {
     ).body as { id: string };
   const bank = await account({ name: 'Bank', type: 'bank', openingBalance: '10000000' });
   const card = await account({ name: 'Card', type: 'credit_card' });
-  const loan = await account({ name: 'Family loan', type: 'other_liability' });
+  const loan = await legacyOtherLiability(h, user);
   const cats: Category[] = (
     await as(user)
       .get(`${base(user)}/categories`)

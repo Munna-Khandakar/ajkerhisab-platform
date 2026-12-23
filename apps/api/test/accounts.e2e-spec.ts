@@ -11,6 +11,7 @@ import {
 import { LedgerService } from '../src/modules/ledger/ledger.service.js';
 import {
   boot,
+  legacyOtherLiability,
   onboardedUser,
   onboardingBody,
   ORIGIN,
@@ -378,6 +379,31 @@ describe('accounts', () => {
       .get(`${base(u)}/accounts`)
       .expect(200);
     expect(list.body.accounts).toHaveLength(1);
+  });
+
+  it('no longer creates Other liability accounts; existing ones keep working', async () => {
+    const u = await onboardedUser(h);
+    const refused = await createAccount(u, { name: 'Family loan', type: 'other_liability' }, 400);
+    expect(JSON.stringify(refused)).toMatch(/Debt & lending/);
+
+    const legacy = await legacyOtherLiability(h, u, 'Old loan');
+    const listed = (
+      await as(u)
+        .get(`${base(u)}/accounts`)
+        .expect(200)
+    ).body.accounts as {
+      id: string;
+      type: string;
+    }[];
+    expect(listed).toContainEqual(
+      expect.objectContaining({ id: legacy.id, type: 'other_liability' }),
+    );
+    const path = `${base(u)}/accounts/${legacy.id}`;
+    await as(u).get(path).expect(200);
+    await as(u).patch(path, { name: 'Loan from uncle' }).expect(200);
+    const archived = await as(u).patch(path, { archived: true }).expect(200);
+    expect(archived.body).toMatchObject({ name: 'Loan from uncle', archived: true });
+    await as(u).patch(path, { archived: false }).expect(200);
   });
 });
 

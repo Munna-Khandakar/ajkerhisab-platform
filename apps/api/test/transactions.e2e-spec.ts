@@ -10,7 +10,15 @@ import {
 import { MAX_EXPORT_ROWS } from '@ajkerhisab/contracts';
 import { todayInDhaka } from '../src/common/dates.js';
 import { TransactionsService } from '../src/modules/transactions/transactions.service.js';
-import { boot, onboardedUser, ORIGIN, shutdown, signIn, type Harness } from './helpers.js';
+import {
+  boot,
+  legacyOtherLiability,
+  onboardedUser,
+  ORIGIN,
+  shutdown,
+  signIn,
+  type Harness,
+} from './helpers.js';
 
 /** Income and expense transactions (FR-TX-001, 006 edit, 007, 009, 010) over real HTTP. */
 let h: Harness;
@@ -1105,7 +1113,7 @@ describe('transfers and card payments', () => {
   it('checks the accounts fit the kind', async () => {
     const s = await setup();
     const bkash = await account(s, 'bKash', 'bkash');
-    const loan = await account(s, 'Family loan', 'other_liability');
+    const loan = await legacyOtherLiability(h, s.user);
     const codes = async (body: Record<string, unknown>, status = 400) =>
       (await create(s, movement(s, body), status)).code;
 
