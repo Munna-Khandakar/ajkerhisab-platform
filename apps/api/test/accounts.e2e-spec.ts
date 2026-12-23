@@ -457,6 +457,11 @@ describe('authorization and isolation', () => {
     await v.post(`${base(owner)}/accounts`, { name: 'x', type: 'cash' }).expect(403);
     await v.patch(`${base(owner)}/accounts/${account.id}`, { name: 'x' }).expect(403);
     await v.post(`${base(owner)}/account-groups`, { name: 'x' }, null).expect(403);
+    const [group] = (await v.get(`${base(owner)}/account-groups`).expect(200)).body.groups as {
+      id: string;
+    }[];
+    await v.patch(`${base(owner)}/account-groups/${group!.id}`, { name: 'x' }).expect(403);
+    await v.delete(`${base(owner)}/account-groups/${group!.id}`).expect(403);
   });
 
   it('never leaks accounts or groups across workspaces', async () => {
@@ -480,6 +485,7 @@ describe('authorization and isolation', () => {
       await asB.get(`${base(a)}${path}`).expect(404);
     }
     await asB.post(`${base(a)}/accounts`, { name: 'x', type: 'cash' }).expect(404);
+    await asB.post(`${base(a)}/account-groups`, { name: 'x' }, null).expect(404);
     await asB.patch(`${base(a)}/accounts/${account.id}`, { name: 'x' }).expect(404);
     await asB.delete(`${base(a)}/account-groups/${group.id}`).expect(404);
 
@@ -492,6 +498,15 @@ describe('authorization and isolation', () => {
     await createAccount(b, { name: 'Mine', type: 'cash', groupId: group.id }, 404);
     const ownCash = await createAccount(b, { name: 'Mine', type: 'cash' });
     await asB.patch(`${base(b)}/accounts/${ownCash.id}`, { groupId: group.id }).expect(404);
+    // B's own lists hold only B's accounts and groups.
+    const listed = (await asB.get(`${base(b)}/accounts`).expect(200)).body.accounts as {
+      id: string;
+    }[];
+    expect(listed.map((x) => x.id)).toEqual([ownCash.id]);
+    const groups = (await asB.get(`${base(b)}/account-groups`).expect(200)).body.groups as {
+      id: string;
+    }[];
+    expect(groups.map((g) => g.id)).not.toContain(group.id);
 
     const still = await as(a)
       .get(`${base(a)}/accounts/${account.id}`)

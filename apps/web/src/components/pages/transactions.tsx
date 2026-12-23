@@ -2,7 +2,12 @@
 
 import { ArrowLeftRight, CreditCard, Plus, Split, Undo2 } from 'lucide-react';
 import { useState } from 'react';
-import { isMovementKind, type Transaction, type TransactionKind } from '@ajkerhisab/contracts';
+import {
+  DEFAULT_CATEGORY_COLOR,
+  isMovementKind,
+  type Transaction,
+  type TransactionKind,
+} from '@ajkerhisab/contracts';
 import type { MessageKey } from '@ajkerhisab/i18n';
 import { Badge, Button, Card, CardDescription, cn, Input } from '@ajkerhisab/ui';
 import { useTransactions, type TransactionFilter } from '@/lib/queries';
@@ -308,7 +313,7 @@ function TransactionRow({
             )}
           </span>
         ) : (
-          <Swatch color={category?.color ?? '#9ca99d'} icon={category?.icon} />
+          <Swatch color={category?.color ?? DEFAULT_CATEGORY_COLOR} icon={category?.icon} />
         )}
         <span className="grid min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">

@@ -4,6 +4,7 @@ import {
   type ActivityArea,
   type AuditEvent,
   type AuditEventPage,
+  uuidSchema,
 } from '@ajkerhisab/contracts';
 import {
   and,
@@ -22,6 +23,7 @@ import {
 } from '@ajkerhisab/db';
 import { redactRecord } from '../../common/redact.js';
 import { DATABASE } from '../database/database.module.js';
+import { safeError } from '../../common/safe-error.js';
 
 export interface AuditInput {
   action: string;
@@ -82,7 +84,8 @@ export function decodeCursor(cursor: string | undefined): { at: Date; id: string
   if (!cursor) return null;
   const [at, id] = cursor.split('|');
   const date = at ? new Date(at) : null;
-  if (!date || Number.isNaN(date.getTime()) || !id || !/^[0-9a-f-]{36}$/.test(id)) return null;
+  if (!date || Number.isNaN(date.getTime()) || !id || !uuidSchema.safeParse(id).success)
+    return null;
   return { at: date, id };
 }
 
@@ -115,7 +118,7 @@ export class AuditService {
       await this.record(input);
     } catch (error) {
       this.logger.error(
-        `Failed to record audit event ${input.action}: ${(error as Error).message}`,
+        `Failed to record audit event ${input.action}: ${safeError(error).summary}`,
       );
     }
   }

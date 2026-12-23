@@ -1018,6 +1018,7 @@ describe('authorization and isolation', () => {
       .patch(`${base(b.user)}/transactions/${own.id}`, { categoryId: a.expense.id })
       .expect(404);
     await asB.patch(`${base(b.user)}/transactions/${own.id}`, { payeeId: payee.id }).expect(404);
+    await asB.patch(`${base(b.user)}/transactions/${own.id}`, { tagIds: [tagA.id] }).expect(404);
 
     const bList = (await asB.get(`${base(b.user)}/transactions`).expect(200)).body.transactions;
     expect(bList.map((t: { id: string }) => t.id)).toEqual([own.id]);
@@ -1188,6 +1189,29 @@ describe('transfers and card payments', () => {
       })
       .expect(200);
     expect(changed.body).toMatchObject({ kind: 'card_payment', toAccountId: s.card.id });
+  });
+
+  it('renames a card payment that paid the card in full', async () => {
+    const s = await setup();
+    await create(s, expenseBody(s, { accountId: s.card.id, amount: '120000' }));
+    const pay = await create(
+      s,
+      movement(s, { kind: 'card_payment', toAccountId: s.card.id, amount: '120000' }),
+    );
+    const path = `${base(s.user)}/transactions/${pay.id}`;
+    // The card owes nothing now; a descriptive edit (even resending the amount) is not a new payment.
+    const renamed = await as(s.user)
+      .patch(path, { description: 'Card bill, December', note: 'paid early', amount: '120000' })
+      .expect(200);
+    expect(renamed.body).toMatchObject({
+      id: pay.id,
+      description: 'Card bill, December',
+      edited: false,
+    });
+    expect(await balanceOf(s, s.card.id)).toBe('0');
+    // A real change is still checked against what the card owes.
+    const over = await as(s.user).patch(path, { amount: '120001' }).expect(400);
+    expect(over.body.code).toBe('exceeds_card_balance');
   });
 
   it('lists movements on their own and alongside income and expense', async () => {
@@ -1778,6 +1802,26 @@ describe('refunds and reversals', () => {
     await asB.post(`${base(b.user)}/transactions/${tx.id}/reverse`, {}).expect(404);
     expect(await balanceOf(a, a.cash.id)).toBe('74950');
     expect((await detail(a, tx.id)).status).toBe('posted');
+
+    // B's own refunds can't carry A's tags, when recorded or edited.
+    const [tagA] = (
+      await as(a.user)
+        .get(`${base(a.user)}/tags`)
+        .expect(200)
+    ).body.tags as {
+      id: string;
+    }[];
+    const own = await create(b, expenseBody(b));
+    await asB
+      .post(`${base(b.user)}/transactions/${own.id}/refunds`, refundBody({ tagIds: [tagA!.id] }))
+      .expect(404);
+    const ownRefund = (
+      await asB.post(`${base(b.user)}/transactions/${own.id}/refunds`, refundBody()).expect(201)
+    ).body as { id: string };
+    await asB
+      .patch(`${base(b.user)}/transactions/${ownRefund.id}`, { tagIds: [tagA!.id] })
+      .expect(404);
+    expect((await detail(b, ownRefund.id)).tagIds).toEqual([]);
   });
 
   it('requires an Idempotency-Key to refund or reverse', async () => {

@@ -131,7 +131,7 @@ function KindPanel({
     return count ? tr('categories.subCount', { count }) : tr('categories.main');
   };
   return (
-    <Card className="grid gap-3" aria-labelledby={`kind-${kind}`}>
+    <Card role="region" className="grid gap-3" aria-labelledby={`kind-${kind}`}>
       <CardTitle id={`kind-${kind}`} className="text-base">
         {tr(kind === 'income' ? 'categories.income' : 'categories.expense')}
       </CardTitle>

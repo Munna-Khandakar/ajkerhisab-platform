@@ -56,6 +56,7 @@ import { AUTH } from '../auth/auth.tokens.js';
 import { DATABASE } from '../database/database.module.js';
 import { FeaturesService } from '../features/features.service.js';
 import { endGrants, expireIdleGrants, personalWorkspaceId } from './grant-lifecycle.js';
+import { safeError } from '../../common/safe-error.js';
 
 export const AI_CONNECT_FEATURE = 'ai-connect';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -536,7 +537,7 @@ export class AiConnectService {
         body: { accept, oauth_query: oauthQuery, ...(accept ? { scope: scopes.join(' ') } : {}) },
       });
     } catch (e) {
-      this.logger.warn(`OAuth consent failed: ${(e as Error).message}`);
+      this.logger.warn(`OAuth consent failed: ${safeError(e).summary}`);
       throw new BadRequestException({
         code: 'invalid_consent_request',
         message: 'This connection request has expired or is not valid. Start again from the app.',

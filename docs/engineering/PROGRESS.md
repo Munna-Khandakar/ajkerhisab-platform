@@ -99,7 +99,7 @@ sources, legal decisions and reproducible verification commands.
 | P2-09 | App shell                      | Prototype navigation (4 groups, nested branches), breadcrumbs, ⌘K search (en + bn labels), language and theme switches, collapsible sidebar, mobile drawer, skip link. Unbuilt pages show an honest "being built" state |
 | P2-10 | Themes                         | Light / dark / follow device, saved to the profile, applied before paint                                                                                                                                                |
 | P2-11 | Audit                          | Append-only `audit_events` (DB trigger), redaction, activity page with cursor paging                                                                                                                                    |
-| P2-12 | RLS ADR                        | [ADR-0009](../adr/0009-row-level-security.md) **proposed**: app-layer isolation for V1 with leakage tests; needs your confirmation                                                                                      |
+| P2-12 | RLS ADR                        | [ADR-0009](../adr/0009-row-level-security.md) **accepted** (2026-12-20): app-layer isolation for V1 with leakage tests                                                                                                  |
 | P2-13 | Settings                       | Profile, preferences, sessions, sign-in methods, data export, account deletion (fresh session + typed email)                                                                                                            |
 | P2-14 | Security baseline              | Origin-based CSRF on all cookie writes, CORS allow-list, request ids, uniform errors, rate limits (Better Auth + `/v1` throttler), COOP + HSTS on web. **CSP pending** (Phase 7)                                        |
 | —     | Reference data                 | Fixed a Phase 1 gap: migrations now upsert the feature catalog, so production never starts with an empty catalog                                                                                                        |
@@ -127,7 +127,7 @@ sources, legal decisions and reproducible verification commands.
 - Full Bangla copy review by a native speaker is still needed (P5-01).
 - Phase 1 follow-ups still open: web container exit code 143 on SIGTERM; self-hosted fonts.
 
-## Phase 3: Personal Finance core ✅ (2026-12-20 – 2026-12-21, review pending)
+## Phase 3: Personal Finance core ✅ (2026-12-20 – 2026-12-21, reviewed 2026-12-23)
 
 Decisions recorded before any ledger code: ledger design approved (DATABASE.md §4), RLS
 deferred ([ADR-0009](../adr/0009-row-level-security.md) accepted), edits shown as the latest
@@ -141,7 +141,7 @@ version with history in details, splits up to 10 lines.
 | P3-04 | Accounts                      | ✅ API (create with idempotent opening balance against equity, list with KPIs, detail, edit, archive/restore, history with running balance) and groups (defaults created in the user's language, CRUD, assign); web Accounts, account detail and Groups pages; dashboard accounts panel; data export now includes the complete ledger                                                                                                                                                                                                                                                                                                                                                                                                  |
 | P3-15 | Onboarding accounts step      | ✅ Four-step onboarding: chosen accounts and opening balances are created in the same transaction as the workspace                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | P3-05 | Categories, payees, tags      | ✅ Migrations 0006 (tables) and 0007 (category integrity trigger). Each category owns an income/expense ledger account, archived with it so archived categories refuse new postings. Kind fixed at creation; one level of subcategories; archiving a main category archives its subcategories. 17 default categories and 5 default tags seeded once in the user's language (onboarding, or first use for older workspaces). API + web Categories, Payees and Tags pages; data export includes them                                                                                                                                                                                                                                     |
-| P3-06 | Income and expense            | ✅ Migration 0008 (`journal_entries.payee_id`, `entry_tags`). Create, list (by month and kind, keyset paging), details with version history, edit. Changing type, amount, date, account or category = reversal + linked replacement (shown as Edited); description, note, payee and tags change in place. Dates today or earlier (Asia/Dhaka). Edits may keep archived references already in use, never switch to new archived ones. Global Add transaction dialog; dashboard checklist step is live                                                                                                                                                                                                                                   |     |
+| P3-06 | Income and expense            | ✅ Migration 0008 (`journal_entries.payee_id`, `entry_tags`). Create, list (by month and kind, keyset paging), details with version history, edit. Changing type, amount, date, account or category = reversal + linked replacement (shown as Edited); description, note, payee and tags change in place. Dates today or earlier (Asia/Dhaka). Edits may keep archived references already in use, never switch to new archived ones. Global Add transaction dialog; dashboard checklist step is live                                                                                                                                                                                                                                   |
 | P3-07 | Transfers and card payments   | ✅ Same `/transactions` resource (kinds `transfer`, `card_payment`), no migration. Transfer: two different asset accounts (cash, bank, wallets, savings, other assets). Card payment: asset account → credit card, at most what the card owes (card row locked; an edited payment's own amount still counts). No category or payee; never income or expense; fees are separate expenses. Edits stay within income ↔ expense or transfer ↔ card payment. Web: kind toggle with From/To accounts, Transfers and Account transfers pages, Transfer button on Accounts                                                                                                                                                                     |
 | P3-08 | Splits                        | ✅ No migration: a split expense is one entry with one debit per expense category (2–10, each category once) and a single account credit; the lines must add up exactly to the total (checked in the contract, the service and the form). Expenses only. `splits` on create/edit replaces `categoryId`; editing the breakdown is a correction; a new amount needs a new breakdown. Web: Split expense button, breakdown editor with a live "left to assign" check, split lines in details and history                                                                                                                                                                                                                                  |
 | P3-09 | Refunds and reversals         | ✅ No migration. `POST /transactions/:id/refunds` (unsplit expenses; into the expense's account and category; total ≤ the expense, locked against concurrent refunds; dated on or after the expense) and `POST /transactions/:id/reverse` (mirror entry on the original date). Reversed transactions stay listed with `status: reversed`. Decisions (2026-12-21): refund to the original account; an expense with refunds can't change its amount, date, account or category, or be reversed, until its refunds are reversed; refunds allow text edits only; reversed rows struck through with a badge. Web: Record refund and Reverse (with confirmation) in details, refunds listed with expenses, locked edit form, activity labels |
@@ -156,21 +156,68 @@ version with history in details, splits up to 10 lines.
 _development_ database (`apps/api/.env` had no `TEST_DATABASE_URL`). They now require a
 database whose name ends in `_test` and apply migrations themselves.
 
+### Review (2026-12-23)
+
+Three parallel reviews (financial integrity; security and tenant isolation; requirements, done
+criteria and docs), each finding checked against the code. Nothing critical: no floating-point
+money, no unbalanced or mixed-currency path, no in-place change to posted amounts, no
+cross-workspace access. Fixes are on the `mcp-integration` branch with Phase 6 (decided by the
+product owner).
+
+| Finding                                                                                                                                                                  | Severity  | Fix                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A failed query logged its SQL and parameters (descriptions, notes, amounts, search text); a forged cursor (month 13, an id of dashes) triggered it on demand as a 500    | Important | Unexpected errors log only the error class, PostgreSQL code, constraint, table, column and stack frames (`common/safe-error.ts`), in the error filter, audit, MCP gate and consent logs; cursors need a real calendar date and a UUID, else 400                                                  |
+| Editing only the description, note, payee or tags of a card payment failed with `exceeds_card_balance` (the payment was checked against what the card owes after itself) | Important | Descriptive edits skip the owed check; financial edits are still checked                                                                                                                                                                                                                         |
+| Abandoned import previews (with the file's cells) were deleted only when the same workspace uploaded again, and could pile up                                            | Minor     | Hourly sweep across workspaces; at most 5 open previews per workspace                                                                                                                                                                                                                            |
+| Leakage and role tests missing for some cases (no exploit: guards and composite keys already block them)                                                                 | Minor     | Added: outsider creating an account group, B's lists exclude A's accounts and groups, A's tags on B's edits and refunds, viewer edits of groups, payees and tags, Personal Finance kill switch over every Phase 3 REST route                                                                     |
+| Groups page hid a failed move; a hard-coded colour; `aria-labelledby` on plain `div`s                                                                                    | Minor     | Error shown on the row; `DEFAULT_CATEGORY_COLOR`; cards labelled as regions                                                                                                                                                                                                                      |
+| Docs drift                                                                                                                                                               | Minor     | PENDING verification rows, TESTING.md counts and suites, DATABASE.md §4.2 `journal_entries`, ADR-0009 status, FR-TX-006 (descriptive edits in place), FR-TX-009 (import audited per batch), FR-ORG-002/003 (no delete), FR-ACC-004 matrix note, built routes, matrix date, a malformed table row |
+
+Also fixed: the P6-07 tampered-signature test changed the last base64url character, which
+carries only 2 bits, so about 1 run in 256 the signature was unchanged and the test failed.
+
+### Known issues and follow-ups (Phase 3)
+
+- **Decision needed:** an _Other liability_ account can only change through income or expense
+  (transfers refuse liabilities), which counts loan principal as income or spending. Either
+  allow transfers between asset and other-liability accounts, or stop offering the type and
+  use Debts.
+- Archiving an account or category at the moment a transaction posts to it can let that
+  posting through (no row lock in the archived check); the ledger stays balanced.
+- The card-payment limit uses today's card balance, whatever the payment's date; a card can
+  end up in credit after a purchase is refunded or reversed.
+- A few rules are enforced by the app, not the database: refunds total at most the original,
+  a reversal mirrors the original, `reversed` status needs a reversal entry.
+- Earlier values of descriptive fields (description, note, payee, tags) are not kept.
+- Group reordering exists in the API (`sortOrder`) but not in the UI.
+- One unexplained failure of the organize payees test in a full integration run on
+  2026-12-23; not reproduced in two more full runs and three runs of the file.
+
+### Verification (2026-12-23, Phase 3 review fixes)
+
+| Check                                 | Result                                                                                                |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks                                                                        |
+| `pnpm test`                           | ✅ 464 unit tests (API 174, 10 new: safe error logging, error filter, cursors)                        |
+| `pnpm test:integration`               | ✅ 294 (db 26, API 268; 3 new, 6 extended). One earlier full run had 1 unexplained failure, see above |
+| `pnpm build`                          | ✅ 9/9                                                                                                |
+| `pnpm test:e2e` (web)                 | ✅ 95 (+1 skip), desktop and mobile. Marketing unchanged, not re-run                                  |
+
 ### Verification (2026-12-21, after P3-14)
 
-| Check                                 | Result                         |
-| ------------------------------------- | ------------------------------ |
-| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks |
-| `pnpm test`                           | PENDING                        |
-| `pnpm test:integration`               | PENDING                        |
+| Check                                 | Result                                                                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `format:check` / `lint` / `typecheck` | ✅ / ✅ 15 tasks / ✅ 15 tasks                                                                    |
+| `pnpm test`                           | Not recorded at the time; passed at the next recorded run (after P4-01) and in the Phase 3 review |
+| `pnpm test:integration`               | Not recorded at the time; passed at the next recorded run (after P4-01) and in the Phase 3 review |
 
 ### Verification (2026-12-21, after P3-16)
 
 | Check                                 | Result                                                                                                                                                            |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format:check` / `lint` / `typecheck` | PENDING                                                                                                                                                           |
-| `pnpm test`                           | PENDING                                                                                                                                                           |
-| `pnpm test:integration`               | PENDING                                                                                                                                                           |
+| `format:check` / `lint` / `typecheck` | Not recorded at the time; passed at the next recorded run (after P4-01) and in the Phase 3 review                                                                 |
+| `pnpm test`                           | Not recorded at the time; passed at the next recorded run (after P4-01) and in the Phase 3 review                                                                 |
+| `pnpm test:integration`               | Not recorded at the time; passed at the next recorded run (after P4-01) and in the Phase 3 review                                                                 |
 | Seed command                          | ✅ Against the test database: both scenarios created (167 transactions, ~3 s), a second run skips them; refuses `NODE_ENV=production` and a remote `DATABASE_URL` |
 
 ### Verification (2026-12-21, after P3-13)

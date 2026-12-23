@@ -82,7 +82,11 @@ export function GroupsPage() {
                 const members = active.filter((a) => a.groupId === g.id);
                 return (
                   <li key={g.id}>
-                    <Card className="grid h-full content-start gap-3" aria-labelledby={`g-${g.id}`}>
+                    <Card
+                      role="region"
+                      className="grid h-full content-start gap-3"
+                      aria-labelledby={`g-${g.id}`}
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <CardTitle id={`g-${g.id}`} className="text-base">
                           {g.name}
@@ -121,7 +125,7 @@ export function GroupsPage() {
             </ul>
           )}
           {ungrouped.length ? (
-            <Card className="grid gap-3" aria-labelledby="ungrouped-title">
+            <Card role="region" className="grid gap-3" aria-labelledby="ungrouped-title">
               <CardTitle id="ungrouped-title" className="text-base">
                 {tr('accounts.ungrouped')}
               </CardTitle>
@@ -187,6 +191,9 @@ function AccountRows({
                 </option>
               ))}
             </Select>
+          ) : null}
+          {move.isError && move.variables?.id === a.id ? (
+            <FieldError className="basis-full">{tr('common.error')}</FieldError>
           ) : null}
         </li>
       ))}

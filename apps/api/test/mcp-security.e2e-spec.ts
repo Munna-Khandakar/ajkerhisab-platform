@@ -172,8 +172,12 @@ describe('MCP security (P6-07)', () => {
       // No signature at all.
       const none = part({ alg: 'none', typ: 'JWT' });
       expect((await rawPost(`${none}.${payload}.`, 'tools/list', {})).status).toBe(401);
-      // A broken signature.
-      const flipped = signature.slice(0, -2) + (signature.endsWith('A') ? 'BB' : 'AA');
+      // A broken signature. Change a character in the middle: the last base64url character
+      // carries only 2 bits, so changing it can leave the decoded signature the same.
+      const i = Math.floor(signature.length / 2);
+      const flipped =
+        signature.slice(0, i) + (signature[i] === 'A' ? 'B' : 'A') + signature.slice(i + 1);
+      expect(Buffer.from(flipped, 'base64url')).not.toEqual(Buffer.from(signature, 'base64url'));
       expect((await rawPost(`${header}.${payload}.${flipped}`, 'tools/list', {})).status).toBe(401);
     });
 
@@ -390,17 +394,42 @@ describe('MCP security (P6-07)', () => {
       h.database.db.update(featureCatalog).set({ state }).where(eq(featureCatalog.key, key));
 
     it('Personal Finance switched off for everyone: REST, MCP and the explorer all refuse', async () => {
-      const { u } = await user();
+      const { u, bank, food } = await user();
       const { accessToken, grantId } = await connectAi(h, u, 'accounts:read', ['accounts:read']);
       const [original] = await h.database.db
         .select({ state: featureCatalog.state })
         .from(featureCatalog)
         .where(eq(featureCatalog.key, 'personal-finance'));
+      const before = await transactionCount(u.workspaceId);
       await setCatalog('personal-finance', 'disabled');
       try {
-        await as(u)
-          .get('/accounts')
-          .expect((res) => expect([403, 404]).toContain(res.status));
+        // Every Personal Finance REST route (all behind FeatureGuard) refuses alike.
+        const refusal = (await as(u).get('/accounts')).status;
+        expect([403, 404]).toContain(refusal);
+        for (const path of [
+          `/accounts/${bank.id}`,
+          `/accounts/${bank.id}/entries`,
+          `/accounts/${bank.id}/reconciliations`,
+          '/account-groups',
+          '/categories',
+          '/payees',
+          '/tags',
+          '/transactions',
+          '/transactions/export',
+          `/summary?month=${today.slice(0, 7)}`,
+        ]) {
+          expect([path, (await as(u).get(path)).status]).toEqual([path, refusal]);
+        }
+        const write = await as(u).post('/transactions', {
+          kind: 'expense',
+          amount: '100',
+          date: today,
+          accountId: bank.id,
+          categoryId: food.id,
+          description: 'While switched off',
+        });
+        expect(write.status).toBe(refusal);
+        expect(await transactionCount(u.workspaceId)).toBe(before);
         const res = await callTool(accessToken, 'list_accounts');
         expect(res.body.result).toMatchObject({
           isError: true,

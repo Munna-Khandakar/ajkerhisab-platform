@@ -15,6 +15,7 @@ import { FeaturesService } from '../features/features.service.js';
 import { can, type Permission } from '../workspaces/permissions.js';
 import { WorkspacesService } from '../workspaces/workspaces.service.js';
 import { WindowRateLimiter } from './rate-limiter.js';
+import { safeError } from '../../common/safe-error.js';
 
 export const AI_TOOL_LIMITS = Symbol('AI_TOOL_LIMITS');
 export type AiToolLimits = { grant: number; user: number };
@@ -225,7 +226,7 @@ export class AiToolGate {
         metadata: { clientId: caller.clientId, tool, error: code },
       });
     } catch (error) {
-      this.logger.error(`Failed to audit ai_tool.${result}: ${(error as Error).message}`);
+      this.logger.error(`Failed to audit ai_tool.${result}: ${safeError(error).summary}`);
     }
   }
 }

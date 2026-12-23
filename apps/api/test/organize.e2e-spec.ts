@@ -501,6 +501,15 @@ describe('authorization and isolation', () => {
       await v.post(`${base(owner)}${path}`, { name: 'x', kind: 'expense' }).expect(403);
     }
     await v.patch(`${base(owner)}/categories/${cat.id}`, { name: 'x' }).expect(403);
+    const payee = (
+      await as(owner)
+        .post(`${base(owner)}/payees`, { name: 'Shop' })
+        .expect(201)
+    ).body as { id: string };
+    const [tag] = (await v.get(`${base(owner)}/tags`).expect(200)).body.tags as { id: string }[];
+    await v.patch(`${base(owner)}/payees/${payee.id}`, { name: 'x' }).expect(403);
+    await v.patch(`${base(owner)}/tags/${tag!.id}`, { name: 'x' }).expect(403);
+    await v.patch(`${base(owner)}/tags/${tag!.id}`, { archived: true }).expect(403);
   });
 
   it('never leaks categories, payees or tags across workspaces', async () => {
