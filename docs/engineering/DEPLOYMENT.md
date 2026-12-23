@@ -19,7 +19,7 @@
 
 | Environment | Hostnames (proposed)                                                          | Branch                   | Deploy                                                                |
 | ----------- | ----------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------- |
-| Staging     | `staging.ajkerhisab.com`, `app.staging…`, `api.staging…` (decided 2026-12-23) | `main`                   | automatic on push (Dokploy does not wait for CI yet; see the runbook) |
+| Staging     | `staging.ajkerhisab.com`, `app-staging…`, `api-staging…` (decided 2026-12-23) | `main`                   | automatic on push (Dokploy does not wait for CI yet; see the runbook) |
 | Production  | as above                                                                      | `production` (protected) | manual promotion, after CI passes                                     |
 
 ## Build settings (all three apps)

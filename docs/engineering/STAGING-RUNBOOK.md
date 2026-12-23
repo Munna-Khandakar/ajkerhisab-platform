@@ -4,15 +4,15 @@ Step by step, for the first staging deployment (P7-10). The person with Dokploy 
 does the clicking; nothing here contains a secret, and none should ever be added (this
 repository is public). Background and rules: [DEPLOYMENT.md](DEPLOYMENT.md).
 
-Decided 2026-12-23: staging first; hostnames below; email through Resend from
+Decided 2026-12-23: staging first; flat hostnames below, DNS only; email through Resend from
 `no-reply@mail.ajkerhisab.com`; email sign-in only (Google later, by environment variables);
 the API migrates as it starts.
 
 | Service   | Dokploy name (suggested) | Public host                  | Container port |
 | --------- | ------------------------ | ---------------------------- | -------------- |
 | Marketing | `marketing`              | `staging.ajkerhisab.com`     | 8080           |
-| Web       | `web`                    | `app.staging.ajkerhisab.com` | 3001           |
-| API + MCP | `api`                    | `api.staging.ajkerhisab.com` | 4000           |
+| Web       | `web`                    | `app-staging.ajkerhisab.com` | 3001           |
+| API + MCP | `api`                    | `api-staging.ajkerhisab.com` | 4000           |
 | Database  | `db` (PostgreSQL 18)     | none, internal only          | 5432           |
 
 Dokploy field names below follow its documentation (December 2026). Where the UI differs, the
@@ -35,17 +35,19 @@ At the DNS provider for `ajkerhisab.com`, add (TTL 300 is fine):
 | Type | Name          | Value      |
 | ---- | ------------- | ---------- |
 | A    | `staging`     | the VPS IP |
-| A    | `app.staging` | the VPS IP |
-| A    | `api.staging` | the VPS IP |
+| A    | `app-staging` | the VPS IP |
+| A    | `api-staging` | the VPS IP |
 
 Add AAAA records too only if the VPS has IPv6 and Dokploy listens on it. If the DNS provider is
-Cloudflare, set these to **DNS only** (grey cloud): the API counts exactly one proxy hop
-(`TRUST_PROXY=1`, Traefik), and Let's Encrypt needs to reach Traefik directly.
+Cloudflare, set all three to **DNS only** (grey cloud): the API counts exactly one proxy hop
+(`TRUST_PROXY=1`, Traefik), and Traefik's Let's Encrypt certificates are served directly.
+The names are flat (`app-staging`, not `app.staging`; decided 2026-12-23) so they stay one
+level below `ajkerhisab.com`, which wildcard certificates such as Cloudflare's cover.
 
 Check before going on (each should print the VPS IP):
 
 ```bash
-dig +short staging.ajkerhisab.com app.staging.ajkerhisab.com api.staging.ajkerhisab.com
+dig +short staging.ajkerhisab.com app-staging.ajkerhisab.com api-staging.ajkerhisab.com
 ```
 
 ## 2. Resend (sign-in emails)
@@ -94,8 +96,8 @@ implicit TLS).
    LOG_LEVEL=log
    DATABASE_URL=<internal connection URL from step 3>
    DATABASE_POOL_MAX=10
-   WEB_ORIGIN=https://app.staging.ajkerhisab.com
-   API_PUBLIC_URL=https://api.staging.ajkerhisab.com
+   WEB_ORIGIN=https://app-staging.ajkerhisab.com
+   API_PUBLIC_URL=https://api-staging.ajkerhisab.com
    TRUST_PROXY=1
    BETTER_AUTH_SECRET=<openssl rand -base64 32, staging only>
    SMTP_URL=smtps://resend:<Resend API key>@smtp.resend.com:465
@@ -116,13 +118,13 @@ implicit TLS).
    Leave Health Check empty: the image's own `HEALTHCHECK` (`/health/live`) is used.
    `start-first` keeps the old container serving while the new one migrates and starts.
 
-7. Domains → Add Domain: Host `api.staging.ajkerhisab.com`, Path `/`, Container Port `4000`,
+7. Domains → Add Domain: Host `api-staging.ajkerhisab.com`, Path `/`, Container Port `4000`,
    HTTPS on, Certificate Provider **Let's Encrypt**.
 8. Deploy. In the logs expect `Migrations applied in … ms`, then `API listening on
 http://0.0.0.0:4000`. Then:
 
    ```bash
-   curl -s https://api.staging.ajkerhisab.com/health/ready
+   curl -s https://api-staging.ajkerhisab.com/health/ready
    # {"status":"ok","checks":{"database":"ok"}}
    ```
 
@@ -148,8 +150,8 @@ http://0.0.0.0:4000`. Then:
    ```
 
 5. Advanced: Replicas 1; Update Config as for the API.
-6. Domain: `app.staging.ajkerhisab.com`, Container Port `3001`, HTTPS, Let's Encrypt.
-7. Deploy, then `curl -s https://app.staging.ajkerhisab.com/healthz` prints `ok`.
+6. Domain: `app-staging.ajkerhisab.com`, Container Port `3001`, HTTPS, Let's Encrypt.
+7. Deploy, then `curl -s https://app-staging.ajkerhisab.com/healthz` prints `ok`.
 
 ## 6. Marketing
 
@@ -161,7 +163,7 @@ http://0.0.0.0:4000`. Then:
 
    ```dotenv
    PUBLIC_SITE_URL=https://staging.ajkerhisab.com
-   PUBLIC_APP_URL=https://app.staging.ajkerhisab.com
+   PUBLIC_APP_URL=https://app-staging.ajkerhisab.com
    PUBLIC_NOINDEX=true
    ```
 
@@ -174,10 +176,10 @@ http://0.0.0.0:4000`. Then:
 
 ## 7. Smoke test
 
-- [ ] `https://api.staging.ajkerhisab.com/health/ready` is ok; certificates valid on all three hosts.
+- [ ] `https://api-staging.ajkerhisab.com/health/ready` is ok; certificates valid on all three hosts.
 - [ ] `https://staging.ajkerhisab.com`: loads in Bangla and at `/en/`; "Sign in" goes to the
       staging app; calculators work.
-- [ ] `https://app.staging.ajkerhisab.com/sign-in`: the sign-in email arrives (check spam;
+- [ ] `https://app-staging.ajkerhisab.com/sign-in`: the sign-in email arrives (check spam;
       Resend → Emails shows delivery), the link signs you in, onboarding completes.
 - [ ] Record an income and an expense; the dashboard and reports reflect them; switch to
       Bangla; export your data (JSON and CSV).
@@ -187,7 +189,7 @@ http://0.0.0.0:4000`. Then:
       show migrations skipped quickly.
 
 Then report the results so PROGRESS.md (P7-10) can be updated. The live Claude and ChatGPT
-connector tests (MCP at `https://api.staging.ajkerhisab.com/mcp`) come next.
+connector tests (MCP at `https://api-staging.ajkerhisab.com/mcp`) come next.
 
 ## Not covered yet
 
