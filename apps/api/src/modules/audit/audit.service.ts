@@ -51,6 +51,9 @@ function activityConditions(filter: ActivityFilter, viewerUserId: string): SQL[]
     const prefixes = activityAreaPrefixes[filter.area].map(
       (p) => sql`${auditEvents.action} like ${p.replaceAll('_', '\\_') + '%'}`,
     );
+    // "AI applications" also lists everything an AI application did elsewhere (a transaction
+    // it recorded is `transaction.created` with actor type `client`).
+    if (filter.area === 'ai') prefixes.push(eq(auditEvents.actorType, 'client'));
     conditions.push(or(...prefixes)!);
   }
   if (filter.actor === 'you') conditions.push(eq(auditEvents.actorUserId, viewerUserId));

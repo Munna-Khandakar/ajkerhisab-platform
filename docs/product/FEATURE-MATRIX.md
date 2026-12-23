@@ -106,8 +106,8 @@
 | Compatibility spike                   | ChatGPT, Claude, other clients                         | Done (P6-01, desk research and local proof; live tests on staging) |
 | MCP transport and OAuth authorization | OAuth server, consent screen, grants, token check      | Tested (P6-02 OAuth and consent; P6-03 transport)                  |
 | Read tools                            | accounts, transactions, summary, budgets, goals, bills | Tested (P6-03)                                                     |
-| Draft tools                           | create, status, cancel                                 | Not started                                                        |
-| Approvals                             | review, approve, reject                                | Not started                                                        |
+| Record tool                           | record income, expense, transfer, card payment         | Tested (P6-04, replaces drafts: decided 2026-12-23)                |
+| Approvals                             | review, approve, reject                                | Not planned (no drafts: AI records directly, 2026-12-23)           |
 | Connected applications                | list, details, last use, expiry                        | Not started                                                        |
 | Revocation                            | —                                                      | Not started                                                        |
 | Activity audit                        | —                                                      | Tested (P6-03: grants, consent and every tool call)                |

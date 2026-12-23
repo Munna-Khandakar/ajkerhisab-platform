@@ -1,6 +1,11 @@
 import { z } from 'zod';
-import { isoDateSchema, uuidSchema } from './common.js';
-import { monthSchema } from './transactions.js';
+import { idempotencyKeySchema, isoDateSchema, uuidSchema } from './common.js';
+import {
+  monthSchema,
+  noteSchema,
+  recordableKinds,
+  transactionDescriptionSchema,
+} from './transactions.js';
 
 /*
  * MCP read tools (P6-03, MCP.md §6, FR-AI-003): the inputs AI applications send. Tools never
@@ -46,6 +51,41 @@ export const monthInputSchema = z.object({
 
 export const getGoalStatusInputSchema = z.object({});
 
+export const listCategoriesAndPayeesInputSchema = z.object({});
+
+/**
+ * record_transaction (P6-04, decided 2026-12-23): AI applications record transactions directly.
+ * The fields are checked by the same rules as the app's own form (`createTransactionSchema`):
+ * income and expense need a category; transfers and card payments need `to_account_id` and
+ * take no category or payee. They can never edit, reverse or delete one.
+ */
+export const recordTransactionInputSchema = z.object({
+  type: z
+    .enum(recordableKinds)
+    .describe('income, expense, transfer (between asset accounts) or card_payment (to a card).'),
+  amount: z
+    .string()
+    .max(40)
+    .describe('Taka as a decimal string, e.g. "1500.50": positive, at most 2 decimal places.'),
+  date: isoDateSchema
+    .optional()
+    .describe('YYYY-MM-DD, today or earlier (Asia/Dhaka). Defaults to today.'),
+  account_id: uuidSchema.describe(
+    'Income: the account paid into. Otherwise the account the money leaves. From list_accounts.',
+  ),
+  to_account_id: uuidSchema.optional().describe('Transfers and card payments: where it goes.'),
+  category_id: uuidSchema
+    .optional()
+    .describe('Income and expense: a category of the same kind, from list_categories_and_payees.'),
+  payee_id: uuidSchema.optional().describe('Income and expense, optional: from the same list.'),
+  description: transactionDescriptionSchema.describe('A short label, e.g. "Lunch".'),
+  note: noteSchema.optional(),
+  idempotency_key: idempotencyKeySchema.describe(
+    'A new random id (e.g. a UUID) for each transaction. Send the same one only to retry the ' +
+      'same request; it is then recorded once.',
+  ),
+});
+
 export const listUpcomingBillsInputSchema = z.object({
   days_ahead: z
     .number()
@@ -72,8 +112,14 @@ export const aiReadTools = [
   'get_budget_status',
   'get_goal_status',
   'list_upcoming_bills',
+  'list_categories_and_payees',
 ] as const;
 export type AiReadTool = (typeof aiReadTools)[number];
+
+/** Tools that change data. Recording is audited as `transaction.created` by the client. */
+export const aiWriteTools = ['record_transaction'] as const;
+export type AiWriteTool = (typeof aiWriteTools)[number];
+export type AiTool = AiReadTool | AiWriteTool;
 
 /** Tool-call limits per minute (MCP.md §9): per grant, and per user across their grants. */
 export const AI_TOOL_CALLS_PER_MINUTE = { grant: 60, user: 120 } as const;

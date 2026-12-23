@@ -103,6 +103,26 @@ describe('AiToolGate', () => {
   });
 });
 
+describe('AiToolGate write tools', () => {
+  it('need finance.write and leave the audit record to the write itself', async () => {
+    const { g, deps } = gate({ role: 'owner' });
+    const res = await g.run('record_transaction', ctx(), () => Promise.resolve({ ok: 1 }), {
+      write: true,
+    });
+    expect(res.isError).toBeUndefined();
+    expect(deps.audit.record).not.toHaveBeenCalled();
+    expect(deps.aiConnect.recordUse).toHaveBeenCalledWith('g1');
+  });
+
+  it('refuses a role without finance.write', async () => {
+    const { g } = gate({ role: 'viewer' });
+    const res = await g.run('record_transaction', ctx(), () => Promise.resolve({}), {
+      write: true,
+    });
+    expect(errorCode(res)).toBe('GRANT_REVOKED');
+  });
+});
+
 describe('callerOf', () => {
   it('needs grant, user, workspace and client', () => {
     expect(callerOf(ctx())).toEqual({ ...caller, clientId: 'https://c.test' });

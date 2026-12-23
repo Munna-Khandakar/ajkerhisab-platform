@@ -101,15 +101,15 @@
 
 ## Phase 6 — AI Connect
 
-| ID    | Item                                                                                         | Pri | Depends      | Acceptance                          |
-| ----- | -------------------------------------------------------------------------------------------- | --- | ------------ | ----------------------------------- |
-| P6-01 | **Compatibility and authorization spike** (ChatGPT, Claude, Inspector; SDK vs `@nestjs/mcp`) | P0  | P2-01        | Compatibility table + ADR (Q-03)    |
-| P6-02 | OAuth authorization server / resource-server integration, consent screen                     | P0  | P6-01        | FR-AI-002                           |
-| P6-03 | MCP transport + read tools                                                                   | P0  | P6-02, P4-06 | FR-AI-001/003                       |
-| P6-04 | Drafts + approval workflow                                                                   | P0  | P6-03        | FR-AI-004/005. Idempotent approval. |
-| P6-05 | Connected applications, revocation, expiry                                                   | P0  | P6-02        | FR-AI-006/007                       |
-| P6-06 | Activity, rate limits, tool explorer                                                         | P1  | P6-03        | FR-AI-008..010                      |
-| P6-07 | MCP security tests                                                                           | P0  | P6-05        | SECURITY.md §12 MCP rows            |
+| ID    | Item                                                                                         | Pri | Depends      | Acceptance                       |
+| ----- | -------------------------------------------------------------------------------------------- | --- | ------------ | -------------------------------- |
+| P6-01 | **Compatibility and authorization spike** (ChatGPT, Claude, Inspector; SDK vs `@nestjs/mcp`) | P0  | P2-01        | Compatibility table + ADR (Q-03) |
+| P6-02 | OAuth authorization server / resource-server integration, consent screen                     | P0  | P6-01        | FR-AI-002                        |
+| P6-03 | MCP transport + read tools                                                                   | P0  | P6-02, P4-06 | FR-AI-001/003                    |
+| P6-04 | Record tool (replaces drafts + approvals, decided 2026-12-23)                                | P0  | P6-03        | FR-AI-004. Idempotent recording. |
+| P6-05 | Connected applications, revocation, expiry                                                   | P0  | P6-02        | FR-AI-006/007                    |
+| P6-06 | Activity, rate limits, tool explorer                                                         | P1  | P6-03        | FR-AI-008..010                   |
+| P6-07 | MCP security tests                                                                           | P0  | P6-05        | SECURITY.md §12 MCP rows         |
 
 ## Phase 7 — Marketing and launch readiness
 

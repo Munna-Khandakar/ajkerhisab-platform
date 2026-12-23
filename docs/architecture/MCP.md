@@ -5,13 +5,13 @@
 
 ## 1. Goals and non-goals
 
-| Goals                                                                                         | Non-goals                                                            |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Let authorized external MCP clients read scoped financial data and propose transaction drafts | AI as an authoritative calculator or ledger writer                   |
-| Explicit user consent per workspace and scope                                                 | Direct posting, editing or deleting of transactions by clients       |
-| Real connected-client management: grants, last use, expiry, revoke                            | Identifying the underlying AI model (only the OAuth client is known) |
-| Same domain services as REST                                                                  | Unrestricted queries or SQL tools                                    |
-|                                                                                               | A separate MCP deployment (until operationally justified)            |
+| Goals                                                                                      | Non-goals                                                            |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Let authorized external MCP clients read scoped financial data and record new transactions | AI as an authoritative calculator or ledger writer                   |
+| Explicit user consent per workspace and scope                                              | Editing, reversing or deleting transactions by clients               |
+| Real connected-client management: grants, last use, expiry, revoke                         | Identifying the underlying AI model (only the OAuth client is known) |
+| Same domain services as REST                                                               | Unrestricted queries or SQL tools                                    |
+|                                                                                            | A separate MCP deployment (until operationally justified)            |
 
 ## 2. Architecture
 
@@ -24,8 +24,8 @@ api.ajkerhisab.com/mcp ──► NestJS `ai-connect` module
                              ├─ OAuth resource-server guard (token → grant → user + workspace + scopes)
                              ├─ Scope + feature + rate-limit checks
                              └─ calls domain services ──► accounts / transactions / reports / budgets / goals / bills
-                                                         └─ drafts service (create / status / cancel)
-User (app.ajkerhisab.com) ──► REST ──► drafts approval, grants list/revoke, activity  (session auth)
+                                                         └─ transactions service (record only)
+User (app.ajkerhisab.com) ──► REST ──► grants list/revoke, activity  (session auth)
 ```
 
 - Runs inside the NestJS modular monolith (`apps/api/src/modules/ai-connect`).
@@ -59,39 +59,37 @@ User (app.ajkerhisab.com) ──► REST ──► drafts approval, grants list/
 | Consent screen                   | Client name and metadata (flagged _unverified_ unless verified), redirect host, workspace (V1: the personal workspace), requested scopes as checkboxes (user may narrow), Approve / Deny. Deny → audit `denied`. At least one scope is required.                                                                                                   |
 | Tokens                           | Audience/resource-bound to the MCP resource URL. Short-lived access token. Rotating refresh token. Stored as hashes. Bound to one grant.                                                                                                                                                                                                           |
 | Grant                            | `oauth_grants(workspace, user, client, scopes, status, created_at, last_used_at, expires_at)`                                                                                                                                                                                                                                                      |
-| Expiry                           | **Decided:** 90 days without successful use (`ai_grants.expires_at` slides forward on use). Access tokens last 15 minutes. Expiry cancels pending drafts (P6-04).                                                                                                                                                                                  |
-| Revocation                       | From Connected applications. Revokes all tokens immediately and cancels pending drafts. Already-approved entries stay.                                                                                                                                                                                                                             |
-| Feature toggle                   | Disabling AI Connect for the workspace makes all grants inactive and cancels pending drafts (prototype `toggleConnect`).                                                                                                                                                                                                                           |
+| Expiry                           | **Decided:** 90 days without successful use (`ai_grants.expires_at` slides forward on use). Access tokens last 15 minutes.                                                                                                                                                                                                                         |
+| Revocation                       | From Connected applications. Revokes all tokens immediately. Transactions it recorded stay.                                                                                                                                                                                                                                                        |
+| Feature toggle                   | Disabling AI Connect for the workspace ends all grants (P6-02).                                                                                                                                                                                                                                                                                    |
 
 ## 5. Scopes
 
-The prototype uses two coarse scopes (`finance:read`, `transactions:draft`). Production uses granular scopes as required by the master instructions:
+The prototype uses two coarse scopes (`finance:read`, `transactions:draft`). Production uses granular scopes, and `transactions:write` replaces the draft scope (decided 2026-12-23):
 
-| Scope                | Allows                                                       | Tools                                                                      |
-| -------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `accounts:read`      | Account list and balances                                    | `list_accounts`                                                            |
-| `transactions:read`  | Transaction list and search (paginated, minimal fields)      | `list_transactions`                                                        |
-| `summary:read`       | Income, expense, cash flow and net-worth summaries           | `get_financial_summary`                                                    |
-| `budgets:read`       | Budget status                                                | `get_budget_status`                                                        |
-| `goals:read`         | Savings goal progress                                        | `get_goal_status`                                                          |
-| `bills:read`         | Upcoming bills                                               | `list_upcoming_bills`                                                      |
-| `transactions:draft` | Propose drafts, read their status, cancel own pending drafts | `create_transaction_draft`, `get_draft_status`, `cancel_transaction_draft` |
+| Scope                | Allows                                                   | Tools                                             |
+| -------------------- | -------------------------------------------------------- | ------------------------------------------------- |
+| `accounts:read`      | Account list and balances                                | `list_accounts`                                   |
+| `transactions:read`  | Transaction list and search; categories and payees       | `list_transactions`, `list_categories_and_payees` |
+| `summary:read`       | Income, expense, cash flow and net-worth summaries       | `get_financial_summary`                           |
+| `budgets:read`       | Budget status                                            | `get_budget_status`                               |
+| `goals:read`         | Savings goal progress                                    | `get_goal_status`                                 |
+| `bills:read`         | Upcoming bills                                           | `list_upcoming_bills`                             |
+| `transactions:write` | Record new income, expenses, transfers and card payments | `record_transaction`                              |
 
 Open: whether to also offer a convenience bundle (`finance:read`) in the consent UI that expands to the read scopes.
 
 ## 6. Tools (initial)
 
-| Tool                       | Input (Zod contract)                                                                                 | Output notes                                                                      |
-| -------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `list_accounts`            | `include_archived?`                                                                                  | id, name, type, currency, balance (integer-string minor units + formatted)        |
-| `list_transactions`        | date range (max span), account?, category?, type?, cursor, limit ≤ 50                                | id, date, type, amount, category, account, payee name. Notes excluded by default. |
-| `get_financial_summary`    | period (month/year/range)                                                                            | income, expense, net, liquid balance, net worth                                   |
-| `get_budget_status`        | month                                                                                                | per budget: limit, spent, remaining, overspent flag                               |
-| `get_goal_status`          | —                                                                                                    | target, allocated, %, target date, estimated completion                           |
-| `list_upcoming_bills`      | days ahead ≤ 60                                                                                      | name, amount, due date, status                                                    |
-| `create_transaction_draft` | type (income/expense/transfer), amount (decimal string BDT), date, account, category?, payee?, note? | draft id, status `pending`, link for the user to review. **Never posts.**         |
-| `get_draft_status`         | draft id (must belong to this grant)                                                                 | pending / approved / rejected / cancelled                                         |
-| `cancel_transaction_draft` | draft id                                                                                             | only if `pending` and created by this grant                                       |
+| Tool                    | Input (Zod contract)                                                                                                                                          | Output notes                                                                      |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `list_accounts`         | `include_archived?`                                                                                                                                           | id, name, type, currency, balance (integer-string minor units + formatted)        |
+| `list_transactions`     | date range (max span), account?, category?, type?, cursor, limit ≤ 50                                                                                         | id, date, type, amount, category, account, payee name. Notes excluded by default. |
+| `get_financial_summary` | period (month/year/range)                                                                                                                                     | income, expense, net, liquid balance, net worth                                   |
+| `get_budget_status`     | month                                                                                                                                                         | per budget: limit, spent, remaining, overspent flag                               |
+| `get_goal_status`       | —                                                                                                                                                             | target, allocated, %, target date, estimated completion                           |
+| `list_upcoming_bills`   | days ahead ≤ 60                                                                                                                                               | name, amount, due date, status                                                    |
+| `record_transaction`    | type (income/expense/transfer/card_payment), amount (decimal string BDT), date?, account, to account?, category?, payee?, description, note?, idempotency key | the recorded transaction, posted at once. **Never edits, reverses or deletes.**   |
 
 **Read tools built in P6-03** (`apps/api/src/modules/mcp/ai-read-tools.ts`, inputs in `@ajkerhisab/contracts` `ai-tools.ts`). Choices made while building them:
 
@@ -103,19 +101,21 @@ Open: whether to also offer a convenience bundle (`finance:read`) in the consent
 
 Rules: every response is minimal, paginated and size-capped. Money serialization follows `@ajkerhisab/money` (integer string of poisha plus display string). Errors use stable codes (`INSUFFICIENT_SCOPE`, `FEATURE_UNAVAILABLE`, `GRANT_REVOKED`, `VALIDATION_FAILED`, `RATE_LIMITED`).
 
-## 7. Draft-only write model
+## 7. Write model (decided 2026-12-23, replaces drafts)
+
+The product owner chose direct recording over drafts and approvals:
 
 ```
-client: create_transaction_draft ──► drafts.status = pending  (no journal entry)
-user (session, app): review → optional edit → Approve
-        └─ single DB transaction: LedgerService.post(validated) + drafts.status=approved + approved_entry_id (unique) + audit
-user: Reject ──► status=rejected
-grant revoked/expired / AI Connect disabled ──► all pending drafts of that grant → cancelled
+client: record_transaction ──► same validation as the app's form (createTransactionSchema)
+        └─ one DB transaction: idempotency key + LedgerService.post (source = ai) + audit
+           (transaction.created, actor type client, metadata { kind, source, clientId })
 ```
 
-- Approval runs only via the user's session. OAuth tokens can't call approval endpoints, whatever their scope.
-- Approval is idempotent (unique `approved_entry_id` plus an idempotency key). A double click can't double-post.
-- The approved entry has `source = ai_draft` and references the grant, for traceability.
+- Needs the `transactions:write` scope, workspace membership with `finance.write`, AI Connect and Personal Finance on.
+- Amounts are taka as typed (`"1500.50"`, Bangla digits and `৳` accepted), converted to poisha exactly; more than two decimal places is refused, never rounded.
+- Every call carries an idempotency key, so a retry records once; the same key with a different request is refused.
+- Clients can never edit, reverse or delete a transaction, whatever their scope. The user corrects a mistake by reversing it in the app. The transaction shows **Recorded by AI**.
+- The activity log lists it under **AI applications** as done by the application.
 
 ## 8. Connected applications (UI data model)
 
@@ -127,7 +127,7 @@ UI copy must say "application", not "AI agent" or a model name, unless the clien
 
 - Rate limits per grant and per user: **60 and 120 tool calls a minute** (P6-03, in memory; one API process in V1). The per-IP limit also applies to `/mcp` requests.
 - Date-range and page-size caps to prevent bulk exfiltration.
-- Prompt-injection posture: tool outputs are data. Server-side behavior never depends on text returned by clients. Draft fields are validated like any user input.
+- Prompt-injection posture: tool outputs are data. Server-side behavior never depends on text returned by clients. Recorded fields are validated like any user input.
 - All calls are audited as `ai_tool.<tool>` (actor type `client`, no amounts or arguments) and appear in the activity log under **AI applications**. Anomalies (many denials, high volume) surface in activity.
 
 ## 10. Compatibility spike plan (Phase 6, before depending on MCP)
@@ -149,5 +149,5 @@ UI copy must say "application", not "AI agent" or a model name, unless the clien
 4. ~~`@nestjs/mcp` vs the official SDK~~ Resolved: `@nestjs/mcp` (ADR-0010).
 5. Grant expiry defaults and rate-limit thresholds.
 6. ~~Whether clients need GET/SSE streams~~ Resolved: no; `@nestjs/mcp` serves stateless `POST` (SSE only for progress).
-7. Whether any client can show a link to the AjkerHisab draft review page.
+7. ~~Whether any client can show a link to the AjkerHisab draft review page~~ No drafts (decided 2026-12-23); `record_transaction` returns a link to the transactions page.
 8. Legal and privacy wording for sharing data with third-party AI applications.

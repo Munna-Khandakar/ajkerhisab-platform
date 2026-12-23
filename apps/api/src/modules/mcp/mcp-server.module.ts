@@ -10,12 +10,14 @@ import { BillsModule } from '../bills/bills.module.js';
 import { BudgetsModule } from '../budgets/budgets.module.js';
 import { FeaturesModule } from '../features/features.module.js';
 import { GoalsModule } from '../goals/goals.module.js';
+import { LedgerModule } from '../ledger/ledger.module.js';
 import { OrganizeModule } from '../organize/organize.module.js';
 import { SummaryModule } from '../summary/summary.module.js';
 import { TransactionsModule } from '../transactions/transactions.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { AI_TOOL_LIMITS, AiToolGate, DEFAULT_AI_TOOL_LIMITS } from './ai-tool-gate.js';
 import { AiReadTools } from './ai-read-tools.js';
+import { AiWriteTools } from './ai-write-tools.js';
 import { mcpOptions } from './mcp-options.js';
 
 /**
@@ -34,6 +36,7 @@ import { mcpOptions } from './mcp-options.js';
     BudgetsModule,
     GoalsModule,
     BillsModule,
+    LedgerModule,
     OrganizeModule,
     McpModule.forRootAsync({
       path: 'mcp',
@@ -46,6 +49,7 @@ import { mcpOptions } from './mcp-options.js';
   providers: [
     AiToolGate,
     AiReadTools,
+    AiWriteTools,
     { provide: AI_TOOL_LIMITS, useValue: DEFAULT_AI_TOOL_LIMITS },
   ],
 })

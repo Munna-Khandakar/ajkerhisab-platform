@@ -158,8 +158,9 @@ export const bn: Record<MessageKey, string> = {
   'scope.budgets:read': 'আপনার বাজেটের অবস্থা দেখা',
   'scope.goals:read': 'আপনার সঞ্চয় লক্ষ্য দেখা',
   'scope.bills:read': 'আপনার আসন্ন বিল দেখা',
-  'scope.transactions:draft': 'আপনার অনুমোদনের জন্য লেনদেন প্রস্তাব করা',
-  'scope.transactions:draft.desc': 'শুধু খসড়া তৈরি করে। আপনি অনুমোদন না করা পর্যন্ত কিছুই লেখা হয় না।',
+  'scope.transactions:write': 'নতুন লেনদেন রেকর্ড করা',
+  'scope.transactions:write.desc':
+    'আয়, খরচ, ট্রান্সফার ও কার্ডের বিল সঙ্গে সঙ্গে রেকর্ড হবে, এই অ্যাপ্লিকেশন রেকর্ড করেছে বলে চিহ্নিত থাকবে। কোনো লেনদেন বদলাতে, বাতিল করতে বা মুছতে পারবে না।',
 
   'onboarding.step': 'ধাপ {current} / {total}',
   'onboarding.you.title': 'আপনার পরিচয়',
@@ -310,7 +311,7 @@ export const bn: Record<MessageKey, string> = {
   'feature.personal-finance.desc': 'BDT-তে অ্যাকাউন্ট, লেনদেন, বাজেট, লক্ষ্য, বিল, ধার-ঋণ ও রিপোর্ট।',
   'feature.ai-connect': 'AI সংযোগ',
   'feature.ai-connect.desc':
-    'আপনার অনুমোদিত AI সহকারী তথ্য পড়তে ও খসড়া তৈরি করতে পারবে — কখনো পোস্ট করতে পারবে না।',
+    'আপনার অনুমোদিত AI সহকারী তথ্য পড়তে ও আপনার হয়ে নতুন লেনদেন রেকর্ড করতে পারবে — কখনো বদলাতে বা মুছতে পারবে না।',
   'feature.family-finance': 'পারিবারিক হিসাব',
   'feature.family-finance.desc': 'পরিবারের সদস্যদের সাথে সংসারের বাজেট ও খরচ।',
   'feature.automations': 'অটোমেশন',
@@ -1527,6 +1528,7 @@ export const bn: Record<MessageKey, string> = {
   'transactions.transfer': 'স্থানান্তর',
   'transactions.kind.refund': 'ফেরত',
   'transactions.reversed': 'বাতিল',
+  'transactions.byAi': 'AI রেকর্ড করেছে',
   'transactions.detail.refundOf': 'যে ব্যয়ের ফেরত',
   'transactions.detail.openExpense': 'ব্যয়টি খুলুন',
   'transactions.detail.refunded': 'ফেরত পাওয়া',

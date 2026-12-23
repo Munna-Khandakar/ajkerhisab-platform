@@ -82,6 +82,8 @@ export const journalEntrySource = pgEnum('journal_entry_source', [
   'ai_draft',
   'bill',
   'system',
+  // Recorded directly by an AI application through MCP (P6-04). `ai_draft` is unused.
+  'ai',
 ]);
 
 const currencyCheck = (column: string) => sql.raw(`${column} ~ '^[A-Z]{3}$'`);

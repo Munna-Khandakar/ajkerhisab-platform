@@ -2,7 +2,7 @@ import { HttpException, Inject, Injectable } from '@nestjs/common';
 import type { McpContext } from '@nestjs/mcp';
 import {
   AI_TOOL_CALLS_PER_MINUTE,
-  type AiReadTool,
+  type AiTool,
   type AiToolErrorCode,
   type ToolMoney,
 } from '@ajkerhisab/contracts';
@@ -10,7 +10,7 @@ import { formatMoney, money, type CurrencyCode } from '@ajkerhisab/money';
 import { AuditService } from '../audit/audit.service.js';
 import { AiConnectService } from '../ai-connect/ai-connect.service.js';
 import { FeaturesService } from '../features/features.service.js';
-import { can } from '../workspaces/permissions.js';
+import { can, type Permission } from '../workspaces/permissions.js';
 import { WorkspacesService } from '../workspaces/workspaces.service.js';
 import { WindowRateLimiter } from './rate-limiter.js';
 
@@ -79,11 +79,17 @@ export class AiToolGate {
     @Inject(AI_TOOL_LIMITS) private readonly limits: AiToolLimits,
   ) {}
 
+  /**
+   * `write` tools need `finance.write` and leave their own audit record (with the client as
+   * actor) inside the write's transaction, so the gate adds none.
+   */
   async run<T extends object>(
-    tool: AiReadTool,
+    tool: AiTool,
     ctx: McpContext,
     read: (caller: AiCaller) => Promise<T>,
+    { write = false }: { write?: boolean } = {},
   ): Promise<ToolResult> {
+    const permission: Permission = write ? 'finance.write' : 'finance.read';
     const caller = callerOf(ctx);
     if (!caller) return toolError('GRANT_REVOKED', 'This connection is no longer authorized.');
     const allowed = this.limiter.take([
@@ -93,7 +99,7 @@ export class AiToolGate {
     if (!allowed) return toolError('RATE_LIMITED', 'Too many requests. Try again in a minute.');
 
     const role = await this.workspaces.getRole(caller.workspaceId, caller.userId);
-    if (!role || !can(role, 'finance.read')) {
+    if (!role || !can(role, permission)) {
       return toolError('GRANT_REVOKED', 'This connection is no longer authorized.');
     }
     if ((await this.features.statusFor(caller.workspaceId, FINANCE_FEATURE)) !== 'enabled') {
@@ -111,15 +117,17 @@ export class AiToolGate {
       throw e;
     }
 
-    await this.audit.record({
-      action: `ai_tool.${tool}`,
-      actorType: 'client',
-      actorUserId: caller.userId,
-      workspaceId: caller.workspaceId,
-      targetType: 'ai_grant',
-      targetId: caller.grantId,
-      metadata: { clientId: caller.clientId },
-    });
+    if (!write) {
+      await this.audit.record({
+        action: `ai_tool.${tool}`,
+        actorType: 'client',
+        actorUserId: caller.userId,
+        workspaceId: caller.workspaceId,
+        targetType: 'ai_grant',
+        targetId: caller.grantId,
+        metadata: { clientId: caller.clientId },
+      });
+    }
     await this.aiConnect.recordUse(caller.grantId);
     return {
       content: [{ type: 'text', text: JSON.stringify(data) }],

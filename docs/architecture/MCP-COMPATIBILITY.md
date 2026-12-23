@@ -86,5 +86,5 @@ one hour by default.
 1. Live results from claude.ai, Claude Desktop and ChatGPT Business (staging).
 2. Claude Code against a local server, by hand, during P6-03 (loopback redirect).
 3. Grant expiry default and rate-limit values (MCP.md §11.5): P6-05/P6-06.
-4. Whether hosted clients can show a link to the draft review page (MCP.md §11.7): P6-04.
+4. ~~Whether hosted clients can show a link to the draft review page~~ No drafts (2026-12-23); `record_transaction` returns a link to the transactions page.
 5. Legal and privacy wording for third-party AI apps (Q-14).

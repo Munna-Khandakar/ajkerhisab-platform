@@ -15,7 +15,7 @@ const query = new URLSearchParams({
   response_type: 'code',
   client_id: CLIENT_ID,
   redirect_uri: 'https://client.example.test/callback',
-  scope: 'accounts:read transactions:read transactions:draft offline_access',
+  scope: 'accounts:read transactions:read transactions:write offline_access',
   state: 'xyz',
   code_challenge: 'c'.repeat(43),
   code_challenge_method: 'S256',
@@ -31,7 +31,7 @@ const context = (over: Partial<AiConsentContext> = {}): AiConsentContext => ({
     redirectHosts: ['client.example.test'],
     verified: false,
   },
-  requestedScopes: ['accounts:read', 'transactions:read', 'transactions:draft'],
+  requestedScopes: ['accounts:read', 'transactions:read', 'transactions:write'],
   workspace: { id: '00000000-0000-4000-8000-000000000001', name: 'Rahim’s money' },
   aiConnectEnabled: true,
   currentScopes: null,
@@ -77,7 +77,7 @@ test('consent: narrow the permissions, approve, and go back to the application',
   const boxes = page.getByRole('checkbox');
   await expect(boxes).toHaveCount(3);
   for (const box of await boxes.all()) await expect(box).toBeChecked();
-  await expect(page.getByText('Nothing is recorded until you approve it.')).toBeVisible();
+  await expect(page.getByText('It can’t edit, reverse or delete any transaction.')).toBeVisible();
 
   // Nothing ticked: Allow is unavailable (still focusable) and the page says why.
   for (const box of await boxes.all()) await box.uncheck();

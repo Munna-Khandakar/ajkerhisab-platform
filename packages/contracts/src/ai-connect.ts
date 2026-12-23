@@ -14,7 +14,7 @@ export const aiScopes = [
   'budgets:read',
   'goals:read',
   'bills:read',
-  'transactions:draft',
+  'transactions:write',
 ] as const;
 export const aiScopeSchema = z.enum(aiScopes);
 export type AiScope = z.infer<typeof aiScopeSchema>;

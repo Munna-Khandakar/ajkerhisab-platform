@@ -20,10 +20,10 @@
 | ---------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Spoofing               | Stolen session cookie, forged OAuth client                                         | httpOnly + Secure + SameSite cookies, session rotation, server-side sessions, PKCE, redirect URI allow-list, client metadata shown as unverified                                     |
 | Tampering              | Editing another workspace's entry (IDOR), altering posted history                  | Workspace scoping on every query, composite FKs, immutable posted lines (DB triggers), reversal-only corrections                                                                     |
-| Repudiation            | "I didn't approve that AI draft"                                                   | Append-only audit events with actor, grant and source                                                                                                                                |
+| Repudiation            | "I didn't record that transaction"                                                 | Append-only audit events with actor, grant and source                                                                                                                                |
 | Information disclosure | Cross-workspace read, verbose logs, cached authenticated pages, public build leaks | Tenant guard + RLS evaluation, log redaction, `Cache-Control: private, no-store` on authenticated responses, no shared caches for user data, static marketing build without API data |
 | Denial of service      | Login brute force, MCP tool flooding, large CSV                                    | Rate limits per IP/user/grant, body size limits, CSV row limits, pagination caps                                                                                                     |
-| Elevation of privilege | AI client approving its own draft, member acting as owner                          | Scope checks per tool, draft approval only via user session, permission checks per action                                                                                            |
+| Elevation of privilege | AI client editing or deleting records, member acting as owner                      | Scope checks per tool, no edit/reverse/delete tools, permission checks per action                                                                                                    |
 
 ## 3. Tenant isolation
 
@@ -86,7 +86,7 @@ Implemented (Phase 2) as Nest guards: global `ThrottlerGuard` → `OriginGuard` 
 
 - Append-only `audit_events`, enforced by a database trigger that rejects UPDATE, DELETE and TRUNCATE (migration `0002`). The only exception is account deletion, which sets `ajkerhisab.audit_erasure = 'on'` for its own transaction so the user's data can be erased. (Separate DB roles are a Phase 7 hardening item.)
 - Metadata passes through `redact()` (`apps/api/src/common/redact.ts`) before insert: keys that look like secrets, tokens, notes, descriptions, IPs or user agents are replaced with `[redacted]`; depth and size are bounded.
-- Covers: sign-in and sign-out, session revoke, workspace and feature changes, every financial write (post, reverse, refund, import commit, draft approve and reject), OAuth consent, deny, revoke and expiry, data export, account deletion.
+- Covers: sign-in and sign-out, session revoke, workspace and feature changes, every financial write (post, reverse, refund, import commit, AI-recorded transactions), OAuth consent, deny, revoke and expiry, data export, account deletion.
 - Metadata holds IDs and the changed field names, not sensitive values.
 
 ## 9. MCP / AI client authorization (see [MCP.md](MCP.md))
@@ -94,8 +94,8 @@ Implemented (Phase 2) as Nest guards: global `ThrottlerGuard` → `OriginGuard` 
 - **Login ≠ AI authorization.** A Google session never authorizes an MCP client. Each client needs an OAuth grant with explicit consent for one workspace and specific scopes.
 - Tokens are audience-bound to `https://api.ajkerhisab.com/mcp`. Short-lived access tokens. Refresh tokens rotate. Only hashes are stored.
 - Scopes are least-privilege. There is no "all data" or SQL tool.
-- External clients can't post, edit or delete transactions, and can't approve drafts.
-- Revocation or expiry → immediate 401 and pending drafts cancelled.
+- External clients can record new transactions only with `transactions:write`; they can't edit, reverse or delete any (decided 2026-12-23).
+- Revocation or expiry → immediate 401.
 - Per-grant rate limits and response size caps. Every call is logged in `mcp_activity`.
 
 ## 10. Data lifecycle
@@ -123,10 +123,10 @@ Implemented (Phase 2) as Nest guards: global `ThrottlerGuard` → `OriginGuard` 
 | Test                                                                                                                                                                                        | Type                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | **Cross-workspace leakage:** for every REST endpoint and MCP tool, user A with workspace A attempts to read and write resources of workspace B by ID → 404/403, and no data in the response | Integration (generated from the route list so new endpoints can't be missed) |
-| IDOR on nested resources (entry lines, drafts, grants, import batches)                                                                                                                      | Integration                                                                  |
+| IDOR on nested resources (entry lines, grants, import batches)                                                                                                                              | Integration                                                                  |
 | Permission matrix (owner, viewer)                                                                                                                                                           | Integration                                                                  |
 | Feature-disabled enforcement (REST + MCP)                                                                                                                                                   | Integration                                                                  |
-| MCP: missing scope, revoked grant, expired grant, wrong audience token, draft self-approval attempt                                                                                         | Integration                                                                  |
+| MCP: missing scope, revoked grant, expired grant, wrong audience token, recording into another workspace                                                                                    | Integration                                                                  |
 | CSRF rejection without token or with bad origin                                                                                                                                             | Integration                                                                  |
 | Session fixation and revocation                                                                                                                                                             | Integration/E2E                                                              |
 | Rate limiting                                                                                                                                                                               | Integration                                                                  |

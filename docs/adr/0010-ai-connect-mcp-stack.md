@@ -137,3 +137,22 @@ Implementation choices (reversible):
   an `ai_tool.<name>` audit record (actor type `client`, metadata `{ clientId }` only) and
   `recordUse`. The per-IP throttler still applies to the HTTP request; it skips the tool calls.
 - Tools take no workspace id (ADR-0009). A cross-workspace test covers every tool.
+
+## P6-04 decision (2026-12-23): record directly, no drafts
+
+The product owner chose to let AI applications record transactions directly instead of
+creating drafts for approval, and to keep a log. Chosen with them:
+
+- AI applications may **record new** income, expenses, transfers and card payments; they can
+  never edit, reverse or delete one (AGENTS.md updated). The user corrects a mistake by
+  reversing it in the app.
+- A separate scope, `transactions:write` ("Record new transactions"), replaces the unused
+  `transactions:draft`. A client without it can only read.
+- `record_transaction` uses the app's own validation and `TransactionsService.create` in one
+  database transaction with an idempotency key; the entry's source is `ai` (migration 0021,
+  additive) and shows **Recorded by AI**. Its audit record is `transaction.created` with actor
+  type `client` and the client id; the activity filter **AI applications** includes every
+  event an AI application caused.
+- `list_categories_and_payees` (read scope) gives the ids recording needs.
+- Consequence: the draft table, approval screen and approval endpoints are not built;
+  FR-AI-005 is not planned.

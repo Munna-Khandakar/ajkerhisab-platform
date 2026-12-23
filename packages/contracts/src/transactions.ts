@@ -41,7 +41,7 @@ export const transactionDescriptionSchema = z
   .trim()
   .min(1, 'Enter a description')
   .max(200);
-const noteSchema = z.string().trim().max(1000);
+export const noteSchema = z.string().trim().max(1000);
 /** Up to 10 distinct tags. */
 const tagIdsSchema = z
   .array(uuidSchema)
@@ -203,7 +203,8 @@ export const transactionSchema = z.object({
   note: z.string().nullable(),
   payeeId: uuidSchema.nullable(),
   tagIds: z.array(uuidSchema),
-  source: z.enum(['manual', 'import', 'recurring', 'ai_draft', 'bill', 'system']),
+  /** `ai`: recorded by a connected AI application (P6-04). */
+  source: z.enum(['manual', 'import', 'recurring', 'ai_draft', 'bill', 'system', 'ai']),
   /** True when this version replaced an earlier one. */
   edited: z.boolean(),
   /** `reversed`: cancelled by a reversal; it no longer counts in balances or totals. */

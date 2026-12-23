@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { aiReadTools, type Category } from '@ajkerhisab/contracts';
+import { aiReadTools, aiWriteTools, type Category } from '@ajkerhisab/contracts';
 import { aiGrants, and, auditEvents, eq, sql } from '@ajkerhisab/db';
 import { addDays, todayInDhaka } from '../src/common/dates.js';
 import { CIMD_FETCH } from '../src/modules/auth/auth.tokens.js';
@@ -201,8 +201,10 @@ describe('MCP read tools (P6-03)', () => {
     const client = await mcp(accessToken);
 
     const tools = (await client.listTools()).tools;
-    expect(tools.map((t) => t.name).sort()).toEqual([...aiReadTools].sort());
-    expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+    // Read tools and record_transaction; nothing that edits, reverses or deletes.
+    expect(tools.map((t) => t.name).sort()).toEqual([...aiReadTools, ...aiWriteTools].sort());
+    const readOnly = new Set<string>(aiReadTools);
+    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(readOnly.has(t.name));
     // No tool lets the caller choose a workspace.
     for (const t of tools) {
       expect(Object.keys(t.inputSchema.properties ?? {}).join()).not.toMatch(/workspace/i);
@@ -341,7 +343,9 @@ describe('MCP read tools (P6-03)', () => {
       );
     expect(audits).toHaveLength(10);
     expect(new Set(audits.map((a) => a.action))).toEqual(
-      new Set(aiReadTools.map((t) => `ai_tool.${t}`)),
+      new Set(
+        aiReadTools.filter((t) => t !== 'list_categories_and_payees').map((t) => `ai_tool.${t}`),
+      ),
     );
     for (const a of audits) {
       expect(a.actorType).toBe('client');
@@ -463,5 +467,257 @@ describe('MCP read tools (P6-03)', () => {
       .set('Accept', 'application/json, text/event-stream')
       .send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
     expect(res.status).toBe(401);
+  });
+  describe('record_transaction (P6-04)', () => {
+    const WRITE = ['accounts:read', 'transactions:read', 'transactions:write'];
+
+    async function writer() {
+      const s = await seededUser();
+      const cash = (
+        await as(s.u)
+          .post('/accounts', {
+            name: 'Wallet cash',
+            type: 'cash',
+            openingBalance: '500000',
+            openingDate: '2025-01-01',
+          })
+          .expect(201)
+      ).body as { id: string };
+      const { accessToken, grantId } = await connectAi(h, s.u, WRITE.join(' '), WRITE);
+      const client = await mcp(accessToken);
+      const lists = await call(client, 'list_categories_and_payees');
+      const categories = lists.structuredContent!.categories as {
+        id: string;
+        name: string;
+        kind: string;
+      }[];
+      const payees = lists.structuredContent!.payees as { id: string; name: string }[];
+      return { ...s, cash, client, grantId, categories, payees };
+    }
+
+    const balances = async (u: User) =>
+      Object.fromEntries(
+        ((await as(u).get('/accounts').expect(200)).body.accounts as Structured[]).map((a) => [
+          a.name,
+          a.balance,
+        ]),
+      );
+
+    it('records all four kinds as the user, marked as recorded by the application', async () => {
+      const w = await writer();
+      const groceries = w.categories.find((c) => c.name.endsWith('› Groceries'))!;
+      const salary = w.categories.find((c) => c.kind === 'income')!;
+      expect(w.payees.map((p) => p.name)).toContain('Shwapno');
+      const before = await balances(w.u);
+
+      const expense = await call(w.client, 'record_transaction', {
+        type: 'expense',
+        amount: '1,500.50',
+        account_id: w.bank.id,
+        category_id: groceries.id,
+        payee_id: w.payees.find((p) => p.name === 'Shwapno')!.id,
+        description: 'Groceries',
+        idempotency_key: randomUUID(),
+      });
+      expect(expense.isError).toBeFalsy();
+      expect(expense.structuredContent).toMatchObject({
+        recorded: true,
+        already_recorded: false,
+        transaction: {
+          type: 'expense',
+          status: 'posted',
+          date: today,
+          amount: { minor: '150050', formatted: '৳1,500.50' },
+          account: 'City Bank',
+          category: groceries.name,
+          payee: 'Shwapno',
+        },
+        view_url: `${ORIGIN}/transactions`,
+      });
+      const ok = (r: { isError?: boolean; structuredContent?: Structured }) => {
+        expect(r.isError, JSON.stringify(r.structuredContent)).toBeFalsy();
+        return r;
+      };
+      ok(
+        await call(w.client, 'record_transaction', {
+          type: 'income',
+          amount: '25000',
+          account_id: w.cash.id,
+          category_id: salary.id,
+          description: 'Tuition fee',
+          idempotency_key: randomUUID(),
+        }),
+      );
+      ok(
+        await call(w.client, 'record_transaction', {
+          type: 'transfer',
+          amount: '1000',
+          account_id: w.bank.id,
+          to_account_id: w.cash.id,
+          description: 'ATM withdrawal',
+          idempotency_key: randomUUID(),
+        }),
+      );
+      ok(
+        await call(w.client, 'record_transaction', {
+          type: 'card_payment',
+          amount: '50',
+          account_id: w.bank.id,
+          to_account_id: w.card.id,
+          description: 'Card bill',
+          idempotency_key: randomUUID(),
+        }),
+      );
+
+      // Exact poisha, through the real ledger.
+      const after = await balances(w.u);
+      expect(BigInt(after['City Bank']!)).toBe(
+        BigInt(before['City Bank']!) - 150050n - 100000n - 5000n,
+      );
+      expect(BigInt(after['Wallet cash']!)).toBe(
+        BigInt(before['Wallet cash']!) + 2500000n + 100000n,
+      );
+      expect(BigInt(after['Visa card']!)).toBe(BigInt(before['Visa card']!) - 5000n);
+
+      const id = (expense.structuredContent!.transaction as Structured).id as string;
+      const detail = (await as(w.u).get(`/transactions/${id}`).expect(200)).body;
+      expect(detail).toMatchObject({ source: 'ai', description: 'Groceries' });
+
+      // The log: transaction.created by the client, without amounts or descriptions.
+      const created = await h.database.db
+        .select()
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.workspaceId, w.u.workspaceId),
+            eq(auditEvents.action, 'transaction.created'),
+            eq(auditEvents.actorType, 'client'),
+          ),
+        );
+      expect(created).toHaveLength(4);
+      expect(new Set(created.map((a) => (a.metadata as Structured).kind))).toEqual(
+        new Set(['expense', 'income', 'transfer', 'card_payment']),
+      );
+      for (const a of created) {
+        expect(a.actorUserId).not.toBeNull();
+        expect(a.metadata).toEqual({
+          kind: expect.any(String),
+          source: 'ai',
+          clientId: CLIENT_ID,
+        });
+      }
+      const activity = (await as(w.u).get('/activity?area=ai&limit=100').expect(200)).body
+        .events as { action: string; actorType: string }[];
+      expect(activity.filter((e) => e.action === 'transaction.created')).toHaveLength(4);
+      const [grant] = await h.database.db.select().from(aiGrants).where(eq(aiGrants.id, w.grantId));
+      expect(grant!.lastUsedAt).not.toBeNull();
+    });
+
+    it('records a retried request once, and refuses a reused key for another request', async () => {
+      const w = await writer();
+      const expense = w.categories.find((c) => c.kind === 'expense')!;
+      const input = {
+        type: 'expense',
+        amount: '120',
+        account_id: w.bank.id,
+        category_id: expense.id,
+        description: 'Tea',
+        idempotency_key: randomUUID(),
+      };
+      const first = await call(w.client, 'record_transaction', input);
+      const again = await call(w.client, 'record_transaction', input);
+      expect(again.structuredContent).toMatchObject({ recorded: false, already_recorded: true });
+      expect((again.structuredContent!.transaction as Structured).id).toBe(
+        (first.structuredContent!.transaction as Structured).id,
+      );
+      const teas = (await as(w.u).get(`/transactions?from=${today}&to=${today}&q=Tea`).expect(200))
+        .body.transactions as unknown[];
+      expect(teas).toHaveLength(1);
+
+      const reused = await call(w.client, 'record_transaction', { ...input, amount: '130' });
+      expect(reused.structuredContent).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+    });
+
+    it('refuses amounts and fields the app would refuse, naming the tool’s fields', async () => {
+      const w = await writer();
+      const expense = w.categories.find((c) => c.kind === 'expense')!;
+      const base = {
+        type: 'expense',
+        account_id: w.bank.id,
+        category_id: expense.id,
+        description: 'Bad',
+      };
+      const error = async (args: Record<string, unknown>) => {
+        const r = await call(w.client, 'record_transaction', {
+          ...base,
+          idempotency_key: randomUUID(),
+          ...args,
+        });
+        expect(r.isError).toBe(true);
+        return JSON.stringify(r.structuredContent ?? r.content);
+      };
+      for (const amount of ['10.555', '-5', '0', 'ten', '']) {
+        expect(await error({ amount })).toContain('amount');
+      }
+      expect(await error({ amount: '10', category_id: undefined })).toContain('category_id');
+      expect(
+        await error({
+          type: 'transfer',
+          amount: '10',
+          to_account_id: w.cash.id,
+          category_id: expense.id,
+        }),
+      ).toContain('category_id: not used for this type');
+      await error({ amount: '10', date: addDays(today, 3) });
+      const before = await as(w.u).get(`/transactions?from=${today}&to=${today}&q=Bad`);
+      expect(before.body.transactions).toEqual([]);
+    });
+
+    it('needs the write permission', async () => {
+      const s = await seededUser();
+      const { accessToken } = await connectAi(h, s.u, 'transactions:read', ['transactions:read']);
+      const res = await rawPost(accessToken, 'tools/call', {
+        name: 'record_transaction',
+        arguments: {
+          type: 'expense',
+          amount: '10',
+          account_id: s.bank.id,
+          category_id: s.food.id,
+          description: 'No',
+          idempotency_key: randomUUID(),
+        },
+      });
+      expect(res.status).toBe(403);
+      expect(res.headers.get('www-authenticate')).toMatch(/insufficient_scope.*transactions:write/);
+    });
+
+    it('cannot record into another workspace', async () => {
+      const a = await seededUser();
+      const w = await writer();
+      const before = await balances(a.u);
+      const res = await call(w.client, 'record_transaction', {
+        type: 'expense',
+        amount: '10',
+        account_id: a.bank.id,
+        category_id: a.food.id,
+        description: 'Not yours',
+        idempotency_key: randomUUID(),
+      });
+      expect(res.isError).toBe(true);
+      const moved = await call(w.client, 'record_transaction', {
+        type: 'transfer',
+        amount: '10',
+        account_id: w.bank.id,
+        to_account_id: a.bank.id,
+        description: 'Not yours',
+        idempotency_key: randomUUID(),
+      });
+      expect(moved.isError).toBe(true);
+      expect(await balances(a.u)).toEqual(before);
+      for (const u of [a.u, w.u]) {
+        const list = await as(u).get(`/transactions?from=${today}&to=${today}&q=Not yours`);
+        expect(list.body.transactions).toEqual([]);
+      }
+    });
   });
 });

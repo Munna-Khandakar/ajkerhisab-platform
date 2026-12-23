@@ -66,8 +66,16 @@ export interface NewTransaction {
   payeeId?: string | null;
   tagIds?: string[];
   note?: string;
-  /** Where it came from: `recurring` from a template, `bill` for a bill payment. */
-  source?: 'manual' | 'recurring' | 'bill';
+  /**
+   * Where it came from: `recurring` from a template, `bill` for a bill payment, `ai` from a
+   * connected AI application (P6-04).
+   */
+  source?: 'manual' | 'recurring' | 'bill' | 'ai';
+}
+
+/** Who recorded it, when not the user in person: an AI application acting for them. */
+export interface RecordedBy {
+  clientId: string;
 }
 
 /** What a transaction consists of, in domain terms. */
@@ -527,6 +535,7 @@ export class TransactionsService {
     actorUserId: string,
     input: NewTransaction,
     requestId: string,
+    recordedBy?: RecordedBy,
   ): Promise<TransactionDetail> {
     const shape: Shape = {
       ...input,
@@ -562,11 +571,13 @@ export class TransactionsService {
         workspaceId,
         targetType: 'transaction',
         targetId: entry.id,
+        ...(recordedBy && { actorType: 'client' as const }),
         // Kind and source only: amounts and descriptions stay out of the audit trail.
         metadata: {
           kind: shape.kind,
           source: input.source ?? 'manual',
           ...(shape.splits.length ? { splitLines: shape.splits.length } : {}),
+          ...(recordedBy && { clientId: recordedBy.clientId }),
         },
         requestId,
       },

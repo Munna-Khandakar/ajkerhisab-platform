@@ -160,8 +160,9 @@ export const en = {
   'scope.budgets:read': 'See how your budgets are going',
   'scope.goals:read': 'See your savings goals',
   'scope.bills:read': 'See your upcoming bills',
-  'scope.transactions:draft': 'Suggest transactions for you to approve',
-  'scope.transactions:draft.desc': 'Creates drafts only. Nothing is recorded until you approve it.',
+  'scope.transactions:write': 'Record new transactions',
+  'scope.transactions:write.desc':
+    'Income, expenses, transfers and card payments are recorded right away, marked as recorded by this application. It can’t edit, reverse or delete any transaction.',
 
   'onboarding.step': 'Step {current} of {total}',
   'onboarding.you.title': 'Let’s get to know you.',
@@ -317,7 +318,7 @@ export const en = {
     'Accounts, transactions, budgets, goals, bills, debts and reports in BDT.',
   'feature.ai-connect': 'AI Connect',
   'feature.ai-connect.desc':
-    'Let AI assistants you approve read your data and prepare drafts — never post them.',
+    'Let AI assistants you approve read your data and record new transactions for you — never edit or delete them.',
   'feature.family-finance': 'Family Finance',
   'feature.family-finance.desc': 'Shared household budgets and expenses with family members.',
   'feature.automations': 'Automations',
@@ -1559,6 +1560,7 @@ export const en = {
   'transactions.transfer': 'Transfer',
   'transactions.kind.refund': 'Refund',
   'transactions.reversed': 'Reversed',
+  'transactions.byAi': 'Recorded by AI',
   'transactions.detail.refundOf': 'Refund of',
   'transactions.detail.openExpense': 'Open the expense',
   'transactions.detail.refunded': 'Refunded',

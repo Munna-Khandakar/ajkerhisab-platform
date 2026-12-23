@@ -4,6 +4,7 @@ import { SkipThrottle } from '@nestjs/throttler';
 import type { z } from 'zod';
 import {
   getGoalStatusInputSchema,
+  listCategoriesAndPayeesInputSchema,
   listAccountsInputSchema,
   listTransactionsInputSchema,
   listUpcomingBillsInputSchema,
@@ -23,10 +24,14 @@ import { SummaryService } from '../summary/summary.service.js';
 import { TransactionsService } from '../transactions/transactions.service.js';
 import { AiToolGate, toolMoney } from './ai-tool-gate.js';
 
-const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
+export const READ_ONLY = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  openWorldHint: false,
+} as const;
 
 /** "Food › Groceries" for a subcategory, the name for a main category. */
-function categoryNames(categories: Category[]): Map<string, string> {
+export function categoryNames(categories: Category[]): Map<string, string> {
   const byId = new Map(categories.map((c) => [c.id, c]));
   return new Map(
     categories.map((c) => {
@@ -260,6 +265,32 @@ export class AiReadTools {
             amount: toolMoney(b.amount),
             outstanding: toolMoney(b.outstanding),
           })),
+      };
+    });
+  }
+
+  @Tool({
+    title: 'Categories and payees',
+    description:
+      'Active income and expense categories and payees, with the ids record_transaction needs. ' +
+      'Subcategories show as "Main › Sub".',
+    scopes: ['transactions:read'],
+    inputSchema: listCategoriesAndPayeesInputSchema,
+    annotations: READ_ONLY,
+  })
+  list_categories_and_payees(
+    _input: z.infer<typeof listCategoriesAndPayeesInputSchema>,
+    ctx: McpContext,
+  ) {
+    return this.gate.run('list_categories_and_payees', ctx, async ({ workspaceId, userId }) => {
+      const [categories, payees] = await Promise.all([
+        this.categories.list(workspaceId, userId, false),
+        this.payees.list(workspaceId, false),
+      ]);
+      const name = categoryNames(categories);
+      return {
+        categories: categories.map((c) => ({ id: c.id, name: name.get(c.id)!, kind: c.kind })),
+        payees: payees.map((p) => ({ id: p.id, name: p.name })),
       };
     });
   }

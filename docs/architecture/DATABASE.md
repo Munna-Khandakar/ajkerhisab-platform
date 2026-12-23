@@ -37,7 +37,7 @@ users ─┬─ auth_identities (provider, subject)      [shape owned by the cho
                                            ├─ import_batches, import_rows, account_reconciliations
                                            ├─ idempotency_keys
                                            ├─ tax_scenarios
-                                           └─ oauth_clients*, oauth_grants, mcp_activity, transaction_drafts
+                                           └─ oauth_* (Better Auth), ai_grants
 ```
 
 `*` `oauth_clients` is global (not tenant-owned). Grants are workspace-scoped.
@@ -150,7 +150,7 @@ Reports = sums of `journal_lines` over account classes and date ranges, excludin
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `idempotency_keys` | workspace_id, actor_user_id, key, request_hash, response jsonb, created_at, expires_at; PK(workspace_id, actor_user_id, key) | Inserted in the same DB transaction as the write. Same key + same hash → stored response. Same key + different hash → 422. TTL ≥ 24 h. |
 
-Recurring occurrences, bill-generated next occurrences, import rows and AI draft approvals all have **natural unique constraints** too (below), so retries can't duplicate even without a client key.
+Recurring occurrences, bill-generated next occurrences, and import rows all have **natural unique constraints** too (below), so retries can't duplicate even without a client key.
 
 ### 4.5 Corrections
 
@@ -181,13 +181,13 @@ Recurring occurrences, bill-generated next occurrences, import rows and AI draft
 
 ## 6. AI Connect tables (Phase 6)
 
-| Table                | Key columns                                                                                                                                                             | Notes                                                                                                              |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `oauth_clients`      | id, client_id, name, metadata jsonb, metadata_source (`dcr`,`cimd`,`preregistered`), verified bool, redirect_uris, created_at                                           | Global. Created by dynamic registration or a client metadata document, never by the user manually.                 |
-| `oauth_grants`       | id, workspace_id, user_id, client_id, scopes text[], status (`authorized`,`revoked`,`expired`), created_at, last_used_at, expires_at, revoked_at                        | Workspace-scoped consent                                                                                           |
-| `oauth_tokens`       | id, grant_id, token_hash, type (`access`/`refresh`), expires_at, revoked_at                                                                                             | Store hashes only (exact shape depends on the authorization-server choice)                                         |
-| `mcp_activity`       | id, workspace_id, grant_id, tool, result (`succeeded`,`denied`,`failed`), error_code, created_at                                                                        | No request or response payloads                                                                                    |
-| `transaction_drafts` | id, workspace_id, grant_id, proposed jsonb (validated contract), status (`pending`,`approved`,`rejected`,`cancelled`), approved_entry_id unique, decided_by, decided_at | Approval = one transaction posting the entry + setting status. `approved_entry_id` unique ensures it's idempotent. |
+| Table                    | Key columns                                                                                                                                      | Notes                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `oauth_clients`          | id, client_id, name, metadata jsonb, metadata_source (`dcr`,`cimd`,`preregistered`), verified bool, redirect_uris, created_at                    | Global. Created by dynamic registration or a client metadata document, never by the user manually. |
+| `oauth_grants`           | id, workspace_id, user_id, client_id, scopes text[], status (`authorized`,`revoked`,`expired`), created_at, last_used_at, expires_at, revoked_at | Workspace-scoped consent                                                                           |
+| `oauth_tokens`           | id, grant_id, token_hash, type (`access`/`refresh`), expires_at, revoked_at                                                                      | Store hashes only (exact shape depends on the authorization-server choice)                         |
+| `mcp_activity`           | id, workspace_id, grant_id, tool, result (`succeeded`,`denied`,`failed`), error_code, created_at                                                 | No request or response payloads                                                                    |
+| ~~`transaction_drafts`~~ | Not built: AI applications record transactions directly (source `ai`), decided 2026-12-23 (ADR-0010).                                            | —                                                                                                  |
 
 ## 7. Row Level Security (evaluated — deferred for V1, [ADR-0009](../adr/0009-row-level-security.md), proposed)
 
@@ -208,8 +208,8 @@ ledger rule applies. Implemented in P3-16:
 | `new-user`          | `new.user@example.test`: onboarded in Bangla, default categories and tags, no accounts or activity                                                                                                                                                                                                                                                                                                                                                       |
 | `salaried-employee` | `salaried@example.test`: cash, bank, bKash, Nagad, credit card and DPS savings; six months up to today of salary, rent, bills, transfers, card payments, a split, a refund, a reversal, payees and tags; six budgets per month; two savings goals with monthly allocations; three monthly recurring templates; two upcoming monthly bills (electricity, internet); a family loan owed from before (one repayment) and money lent from the bank (English) |
 
-AI drafts join the salaried scenario when
-those features exist (Phases 4 and 6). All names, institutions and amounts are fictional. Never
+AI-recorded transactions join the salaried scenario when
+that feature exists (Phase 6). All names, institutions and amounts are fictional. Never
 use real customer data. The feature catalog is reference data: `runMigrations` upserts it after
 every migration run (all environments).
 

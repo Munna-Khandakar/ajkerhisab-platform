@@ -11,10 +11,10 @@ import { useT } from '../i18n-provider';
 
 /** Scopes whose label needs a second line of explanation. */
 const DESCRIPTIONS: Partial<
-  Record<AiScope, 'scope.transactions:read.desc' | 'scope.transactions:draft.desc'>
+  Record<AiScope, 'scope.transactions:read.desc' | 'scope.transactions:write.desc'>
 > = {
   'transactions:read': 'scope.transactions:read.desc',
-  'transactions:draft': 'scope.transactions:draft.desc',
+  'transactions:write': 'scope.transactions:write.desc',
 };
 
 /**

@@ -1,0 +1,1 @@
+ALTER TYPE "public"."journal_entry_source" ADD VALUE 'ai';
