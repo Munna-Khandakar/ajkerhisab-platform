@@ -7,7 +7,7 @@ import { defineConfig } from 'astro/config';
 // Static-first: the production build is plain files served by Nginx
 // (infrastructure/docker/marketing.Dockerfile). No Node.js runtime in production.
 export default defineConfig({
-  site: process.env.PUBLIC_SITE_URL ?? 'https://www.ajkerhisab.com',
+  site: process.env.PUBLIC_SITE_URL ?? 'https://ajkerhisab.com',
   output: 'static',
   trailingSlash: 'ignore',
   i18n: { defaultLocale: 'bn', locales: ['bn', 'en'] },

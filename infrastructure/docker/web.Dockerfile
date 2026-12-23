@@ -17,7 +17,7 @@ COPY --from=prune /repo/out/json/ .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile
 COPY --from=prune /repo/out/full/ .
 # NEXT_PUBLIC_* values are inlined into browser JavaScript at build time. Never pass secrets.
-ARG NEXT_PUBLIC_MARKETING_URL=https://www.ajkerhisab.com
+ARG NEXT_PUBLIC_MARKETING_URL=https://ajkerhisab.com
 ENV NEXT_PUBLIC_MARKETING_URL=${NEXT_PUBLIC_MARKETING_URL}
 RUN pnpm exec turbo run build --filter=@ajkerhisab/web...
 

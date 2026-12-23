@@ -7,7 +7,7 @@ authoritative backend.
 ```
                     Browser                               External AI client (Phase 6)
            ┌───────────┴───────────┐                                 │  OAuth 2.1 + MCP
-   www.ajkerhisab.com      app.ajkerhisab.com                        │
+     ajkerhisab.com        app.ajkerhisab.com                        │
    ┌───────────────┐       ┌────────────────┐ /api/auth, /api/v1 ▼
                                     (same-origin proxy, cookie forwarded)
    │ apps/marketing│       │   apps/web     │──────────────►┌──────────────────────┐

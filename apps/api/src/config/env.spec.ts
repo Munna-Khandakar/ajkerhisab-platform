@@ -36,9 +36,9 @@ describe('parseEnv', () => {
   it('merges trusted origins without duplicates', () => {
     const env = parseEnv({
       ...valid,
-      CORS_ORIGINS: 'http://localhost:3001, https://www.ajkerhisab.com/',
+      CORS_ORIGINS: 'http://localhost:3001, https://ajkerhisab.com/',
     });
-    expect(env.TRUSTED_ORIGINS).toEqual(['http://localhost:3001', 'https://www.ajkerhisab.com']);
+    expect(env.TRUSTED_ORIGINS).toEqual(['http://localhost:3001', 'https://ajkerhisab.com']);
   });
 
   it('enables Google only when both credentials are present', () => {
