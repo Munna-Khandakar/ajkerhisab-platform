@@ -177,7 +177,7 @@ http://0.0.0.0:4000`. Then:
 3. Watch Paths: the **Marketing** list from DEPLOYMENT.md.
 4. Environment tab → the **Build Time Arguments** box, not the environment variables box (no
    runtime environment needed). Values typed in the wrong box are ignored and the site is built
-   with the production defaults (canonical `www`, links to `app.ajkerhisab.com`):
+   with the production defaults (canonical `ajkerhisab.com`, links to `app.ajkerhisab.com`):
 
    ```dotenv
    PUBLIC_SITE_URL=https://staging.ajkerhisab.com
@@ -237,25 +237,10 @@ Staging starts empty. To load the synthetic demo users (the same as local develo
   staging; production needs a decision: DNS only, or keep the proxy and read Cloudflare's
   `CF-Connecting-IP` with the firewall limited to Cloudflare's ranges.
 
-## Before production: real email (Resend)
+## Before production
 
-Staging uses Mailpit, so real delivery (Resend, spam folders, SPF/DKIM) is still untested.
-Set this up and try it (for example on staging, temporarily) before the production deploy:
-
-1. Resend → Domains → Add domain: `mail.ajkerhisab.com`.
-2. Add exactly the DNS records Resend shows (MX and SPF TXT for its sending subdomain, the DKIM
-   TXT record). Copy names and values from Resend; don't retype them from memory.
-3. Add a DMARC record if the domain has none: TXT `_dmarc.mail.ajkerhisab.com` =
-   `v=DMARC1; p=none;` (monitoring only; tighten later).
-4. Wait until Resend shows the domain as **Verified**.
-5. API Keys → Create: name `ajkerhisab-production`, permission **Sending access**, domain
-   `mail.ajkerhisab.com`. Copy it into the password manager (it's shown once).
-
-The SMTP URL is then `smtps://resend:<API key>@smtp.resend.com:465`. Some VPS providers block
-outgoing port 465 on new servers; if sign-in emails time out, use port `2465` instead (also
-implicit TLS).
-
-Production sends from `MAIL_FROM=AjkerHisab <no-reply@mail.ajkerhisab.com>`.
+Real email (Resend, tested on staging first), backups and the restore drill, and the
+production deployment itself are in [PRODUCTION-RUNBOOK.md](PRODUCTION-RUNBOOK.md).
 
 ## Not covered yet
 
@@ -263,8 +248,5 @@ Production sends from `MAIL_FROM=AjkerHisab <no-reply@mail.ajkerhisab.com>`.
   requests whose CI checks passed, so a merge has already been tested; Dokploy still builds
   without checking CI itself. Option if that's not enough: turn off Dokploy auto-deploy and
   have CI call each app's deploy webhook (a CI change, needs a go-ahead).
-- **Backups** (P7-09): pick the off-site target (Q-06), set the database's scheduled backups
-  to it, and rehearse a restore before production.
-- **Monitoring and error reporting** (P7-08, Q-13).
-- **Production** (P7-11): a separate Dokploy project, its own database, secrets, Resend key and
-  hostnames; deployed only with explicit approval.
+- **Backups** (P7-09), **monitoring** (P7-08, Q-13) and **production** (P7-11): see
+  [PRODUCTION-RUNBOOK.md](PRODUCTION-RUNBOOK.md).

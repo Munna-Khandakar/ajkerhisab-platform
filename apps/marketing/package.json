@@ -4,7 +4,7 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
-  "description": "AjkerHisab public website (Astro, static output) — www.ajkerhisab.com.",
+  "description": "AjkerHisab public website (Astro, static output) — ajkerhisab.com.",
   "scripts": {
     "dev": "astro dev --port ${MARKETING_PORT:-3000}",
     "build": "astro build",

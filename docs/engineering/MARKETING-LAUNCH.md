@@ -13,8 +13,9 @@ database, authentication or ledger behavior changes are part of this increment.
   The generator uses shared tokens and the existing licensed local fonts.
 - `robots.txt` is generated from `PUBLIC_SITE_URL`; its sitemap host matches canonical URLs.
   `/bn/` redirects to `/`. Draft legal pages and the legacy redirect are excluded from sitemap.
-- Confirm the intended canonical host and `PUBLIC_APP_URL` in the deployment build. The
-  existing defaults remain `https://www.ajkerhisab.com` and `https://app.ajkerhisab.com`.
+- Canonical host decided 2026-12-23: `https://ajkerhisab.com` (apex); `www.ajkerhisab.com`
+  redirects to it. Build defaults: `PUBLIC_SITE_URL=https://ajkerhisab.com`,
+  `PUBLIC_APP_URL=https://app.ajkerhisab.com`.
 
 ## Public calculators
 

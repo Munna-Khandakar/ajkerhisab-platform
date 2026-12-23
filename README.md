@@ -23,7 +23,7 @@ Full guide: [LOCAL-DEVELOPMENT.md](docs/engineering/LOCAL-DEVELOPMENT.md).
 
 ```
 apps/
-  marketing/   Astro 7 static site + React islands         → www.ajkerhisab.com
+  marketing/   Astro 7 static site + React islands         → ajkerhisab.com
   web/         Next.js 16 App Router (UI/BFF)               → app.ajkerhisab.com
   api/         NestJS 12 modular monolith (REST, MCP later) → api.ajkerhisab.com
 packages/
