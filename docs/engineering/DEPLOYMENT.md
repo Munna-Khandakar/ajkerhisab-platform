@@ -90,13 +90,53 @@ settings in the same pull request. CI fails until this file matches. Changes to 
 
 ## Release flow
 
-1. Pull request → CI (lint, typecheck, unit, integration, e2e, build, audit, Docker builds) must pass. Branch protection blocks merging on failure.
-2. Merge to `main` → Dokploy staging rebuilds only the apps whose watch paths changed → the new API container migrates, then serves.
+Decided 2026-12-23: `develop` feeds staging and `main` feeds production (replacing the earlier
+plan for a separate `production` branch).
+
+1. Work happens on a short-lived branch from `develop` (e.g. `feat/goal-sharing`), opened as a
+   pull request into `develop`. CI must pass.
+2. Merge into `develop` → Dokploy staging rebuilds only the apps whose watch paths changed → the
+   new API container migrates, then serves.
 3. QA on staging.
-4. Promote by fast-forwarding `production` (protected: required checks and approval). Dokploy production deploys the same way.
+4. Release: a pull request from `develop` into `main`. CI and the branch-policy check must pass.
+   Dokploy production deploys from `main` the same way.
 
 Production deployments must not bypass required checks. Configure the Dokploy production
-applications to deploy only from the protected `production` branch.
+applications to deploy only from `main`.
+
+## Branches and protection
+
+Only the owner has write access (no collaborators), so nobody else can push or merge: outside
+contributors fork and open pull requests, which only the owner can merge. Branch rules make the
+owner follow the same path. Set them in GitHub → repository **Settings → Rules → Rulesets →
+New ruleset → New branch ruleset** (one ruleset per branch):
+
+| Setting                           | `develop` ruleset                                         | `main` ruleset                                     |
+| --------------------------------- | --------------------------------------------------------- | -------------------------------------------------- |
+| Enforcement status                | Active                                                    | Active                                             |
+| Bypass list                       | Empty (the owner follows the rules too)                   | Empty                                              |
+| Target branches                   | Include by pattern: `develop`                             | Include default branch (`main`)                    |
+| Restrict deletions                | On                                                        | On                                                 |
+| Block force pushes                | On                                                        | On                                                 |
+| Require a pull request            | On, required approvals **0** (you can't approve your own) | Same                                               |
+| Require status checks to pass     | On, "Require branches to be up to date" on                | On, "Require branches to be up to date" **off** ¹  |
+| Required checks (type, then pick) | the CI checks below                                       | the CI checks below **plus** the branch-policy one |
+
+¹ Every release merge adds a merge commit to `main` that `develop` never gets, so "up to date"
+on `main` would block each release until `main` is merged back into `develop`. `develop` itself
+was already tested, so leave it off on `main`.
+
+CI checks (they appear in the picker after they have run once on a pull request):
+`Lint, typecheck, unit tests, build`, `Integration tests (PostgreSQL, Mailpit)`,
+`End-to-end tests (Playwright)`, `Dependency and security checks`, `Docker image (marketing)`,
+`Docker image (web)`, `Docker image (api)`. Branch policy (main only):
+`Pull request into main comes from develop` (`.github/workflows/branch-policy.yml`; it fails any
+pull request into `main` whose source isn't this repository's `develop`).
+
+Also: **Settings → General → Pull Requests**, allow merge commits for `develop` → `main` (squash
+would rewrite `develop`'s history on `main` and make the next release conflict); squash or merge
+for feature branches into `develop` is a free choice. Keep **Settings → Actions → General →
+Fork pull request workflows** at "Require approval for first-time contributors" (or stricter).
 
 ## Production operations checklist (Phase 7)
 

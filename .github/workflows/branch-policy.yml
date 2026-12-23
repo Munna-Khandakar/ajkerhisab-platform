@@ -1,0 +1,28 @@
+name: Branch policy
+
+# main only accepts pull requests from this repository's develop branch. Branch rules can
+# require a pull request but cannot restrict its source, so this check (required on main)
+# does. See docs/engineering/DEPLOYMENT.md#branches-and-protection.
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  source:
+    name: Pull request into main comes from develop
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the source branch
+        env:
+          # Branch names are attacker-controlled: pass them as data, never interpolate into the script.
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_REF" != "develop" ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::Only develop from $GITHUB_REPOSITORY can be merged into main."
+            exit 1
+          fi
+          echo "Source is $HEAD_REPO:develop."

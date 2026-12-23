@@ -21,7 +21,8 @@ intent is what matters.
 
 ## 0. Before you start
 
-- [ ] CI is green on the `main` commit you are deploying.
+- [ ] CI is green on the `develop` commit you are deploying (staging deploys from `develop`
+      since 2026-12-23; `main` is for production).
 - [ ] Dokploy is connected to GitHub (Settings → Git → GitHub) and the app can see
       `Munna-Khandakar/ajkerhisab-platform`. With the GitHub provider, watch paths work without
       extra setup.
@@ -93,7 +94,7 @@ Messages are kept in memory, so the inbox empties when Mailpit restarts.
 ## 4. API
 
 1. Create Service → Application: name `api`.
-2. Source: provider GitHub, repository `ajkerhisab-platform`, branch `main`, build path `/`.
+2. Source: provider GitHub, repository `ajkerhisab-platform`, branch `develop`, build path `/`.
 3. Build Type **Dockerfile** (new apps start on Nixpacks, which fails with "No start command
    could be found": choose Dockerfile and **Save** that section before deploying):
    - Dockerfile Path `infrastructure/docker/api.Dockerfile`
@@ -258,9 +259,10 @@ Production sends from `MAIL_FROM=AjkerHisab <no-reply@mail.ajkerhisab.com>`.
 
 ## Not covered yet
 
-- **Deploys don't wait for CI.** Dokploy deploys on every push to `main` that touches the
-  watch paths, even while CI is still running. Option: turn off Dokploy auto-deploy and have
-  CI call each app's deploy webhook after the checks pass (a CI change, needs a go-ahead).
+- **Deploys don't wait for CI** on a direct push. Since 2026-12-23 `develop` only takes pull
+  requests whose CI checks passed, so a merge has already been tested; Dokploy still builds
+  without checking CI itself. Option if that's not enough: turn off Dokploy auto-deploy and
+  have CI call each app's deploy webhook (a CI change, needs a go-ahead).
 - **Backups** (P7-09): pick the off-site target (Q-06), set the database's scheduled backups
   to it, and rehearse a restore before production.
 - **Monitoring and error reporting** (P7-08, Q-13).
