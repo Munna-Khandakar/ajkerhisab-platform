@@ -4,16 +4,17 @@ Step by step, for the first staging deployment (P7-10). The person with Dokploy 
 does the clicking; nothing here contains a secret, and none should ever be added (this
 repository is public). Background and rules: [DEPLOYMENT.md](DEPLOYMENT.md).
 
-Decided 2026-12-23: staging first; flat hostnames below, DNS only; email through Resend from
-`no-reply@mail.ajkerhisab.com`; email sign-in only (Google later, by environment variables);
-the API migrates as it starts.
+Decided 2026-12-23: staging first; flat hostnames below, DNS only; sign-in emails go to a
+password-protected Mailpit inbox on staging (Resend comes before production, see the end);
+email sign-in only (Google later, by environment variables); the API migrates as it starts.
 
-| Service   | Dokploy name (suggested) | Public host                  | Container port |
-| --------- | ------------------------ | ---------------------------- | -------------- |
-| Marketing | `marketing`              | `staging.ajkerhisab.com`     | 8080           |
-| Web       | `web`                    | `app-staging.ajkerhisab.com` | 3001           |
-| API + MCP | `api`                    | `api-staging.ajkerhisab.com` | 4000           |
-| Database  | `db` (PostgreSQL 18)     | none, internal only          | 5432           |
+| Service   | Dokploy name (suggested) | Public host                   | Container port                 |
+| --------- | ------------------------ | ----------------------------- | ------------------------------ |
+| Marketing | `marketing`              | `staging.ajkerhisab.com`      | 8080                           |
+| Web       | `web`                    | `app-staging.ajkerhisab.com`  | 3001                           |
+| API + MCP | `api`                    | `api-staging.ajkerhisab.com`  | 4000                           |
+| Database  | `db` (PostgreSQL 18)     | none, internal only           | 5432                           |
+| Mailpit   | `mailpit`                | `mail-staging.ajkerhisab.com` | 8025 (SMTP 1025 internal only) |
 
 Dokploy field names below follow its documentation (December 2026). Where the UI differs, the
 intent is what matters.
@@ -32,11 +33,12 @@ intent is what matters.
 
 At the DNS provider for `ajkerhisab.com`, add (TTL 300 is fine):
 
-| Type | Name          | Value      |
-| ---- | ------------- | ---------- |
-| A    | `staging`     | the VPS IP |
-| A    | `app-staging` | the VPS IP |
-| A    | `api-staging` | the VPS IP |
+| Type | Name           | Value      |
+| ---- | -------------- | ---------- |
+| A    | `staging`      | the VPS IP |
+| A    | `app-staging`  | the VPS IP |
+| A    | `api-staging`  | the VPS IP |
+| A    | `mail-staging` | the VPS IP |
 
 Add AAAA records too only if the VPS has IPv6 and Dokploy listens on it. If the DNS provider is
 Cloudflare, set all three to **DNS only** (grey cloud): the API counts exactly one proxy hop
@@ -47,25 +49,10 @@ level below `ajkerhisab.com`, which wildcard certificates such as Cloudflare's c
 Check before going on (each should print the VPS IP):
 
 ```bash
-dig +short staging.ajkerhisab.com app-staging.ajkerhisab.com api-staging.ajkerhisab.com
+dig +short staging.ajkerhisab.com app-staging.ajkerhisab.com api-staging.ajkerhisab.com mail-staging.ajkerhisab.com
 ```
 
-## 2. Resend (sign-in emails)
-
-1. Resend → Domains → Add domain: `mail.ajkerhisab.com`.
-2. Add exactly the DNS records Resend shows (MX and SPF TXT for its sending subdomain, the DKIM
-   TXT record). Copy names and values from Resend; don't retype them from memory.
-3. Add a DMARC record if the domain has none: TXT `_dmarc.mail.ajkerhisab.com` =
-   `v=DMARC1; p=none;` (monitoring only; tighten later).
-4. Wait until Resend shows the domain as **Verified**.
-5. API Keys → Create: name `ajkerhisab-staging`, permission **Sending access**, domain
-   `mail.ajkerhisab.com`. Copy it into the password manager (it's shown once).
-
-The SMTP URL is then `smtps://resend:<API key>@smtp.resend.com:465`. Some VPS providers block
-outgoing port 465 on new servers; if sign-in emails time out, use port `2465` instead (also
-implicit TLS).
-
-## 3. Project and database
+## 2. Project and database
 
 1. Dokploy → Create Project: `ajkerhisab-staging`.
 2. Generate the database password, hex so it needs no URL escaping:
@@ -80,11 +67,35 @@ implicit TLS).
    name). It looks like `postgresql://ajkerhisab:<password>@<internal-host>:5432/ajkerhisab`.
    This is `DATABASE_URL`.
 
+## 3. Mailpit (staging inbox for sign-in emails)
+
+Every sign-in link lands in this inbox, so whoever can open it can sign in as any staging user:
+it **must** have a password, and its SMTP port is never given a domain.
+
+1. Create Service → Application: name `mailpit`, source **Docker image**
+   `axllent/mailpit:v1.35.1` (the version local development uses).
+2. Environment (generate the password with `openssl rand -hex 16`, keep it in the password
+   manager):
+
+   ```dotenv
+   MP_UI_AUTH=staging:<password>
+   ```
+
+3. Domains → Add Domain: Host `mail-staging.ajkerhisab.com`, Container Port `8025` (the inbox
+   page), HTTPS on, Let's Encrypt. No domain for port 1025.
+4. Deploy. Opening `https://mail-staging.ajkerhisab.com` asks for the user `staging` and the
+   password.
+5. Note its internal name (see 4.9 for where to find it): the API sends to
+   `smtp://<mailpit internal name>:1025`.
+
+Messages are kept in memory, so the inbox empties when Mailpit restarts.
+
 ## 4. API
 
 1. Create Service → Application: name `api`.
 2. Source: provider GitHub, repository `ajkerhisab-platform`, branch `main`, build path `/`.
-3. Build Type **Dockerfile**:
+3. Build Type **Dockerfile** (new apps start on Nixpacks, which fails with "No start command
+   could be found": choose Dockerfile and **Save** that section before deploying):
    - Dockerfile Path `infrastructure/docker/api.Dockerfile`
    - Docker Context Path `.`
    - Docker Build Stage: leave empty.
@@ -94,14 +105,14 @@ implicit TLS).
    ```dotenv
    NODE_ENV=production
    LOG_LEVEL=log
-   DATABASE_URL=<internal connection URL from step 3>
+   DATABASE_URL=<internal connection URL from step 2>
    DATABASE_POOL_MAX=10
    WEB_ORIGIN=https://app-staging.ajkerhisab.com
    API_PUBLIC_URL=https://api-staging.ajkerhisab.com
    TRUST_PROXY=1
    BETTER_AUTH_SECRET=<openssl rand -base64 32, staging only>
-   SMTP_URL=smtps://resend:<Resend API key>@smtp.resend.com:465
-   MAIL_FROM=AjkerHisab <no-reply@mail.ajkerhisab.com>
+   SMTP_URL=smtp://<mailpit internal name from step 3>:1025
+   MAIL_FROM=AjkerHisab <no-reply@staging.ajkerhisab.com>
    RATE_LIMIT_PER_MINUTE=120
    ```
 
@@ -128,8 +139,9 @@ http://0.0.0.0:4000`. Then:
    # {"status":"ok","checks":{"database":"ok"}}
    ```
 
-9. Copy the API's internal app name from Dokploy (the name other containers use to reach it;
-   Dokploy may add a suffix). `API_INTERNAL_URL` is `http://<that name>:4000`.
+9. Copy the API's internal name: the host in the `servers` → `url` line of the app's Traefik
+   configuration, for example `http://ajker-hisab-api-93y9cj:4000` (Dokploy adds a random
+   suffix to the app name). That whole URL is `API_INTERNAL_URL`.
 
 ## 5. Web
 
@@ -149,6 +161,9 @@ http://0.0.0.0:4000`. Then:
    API_INTERNAL_URL=http://<API internal name from 4.9>:4000
    ```
 
+   Exactly the URL, no quotes or spaces: an invalid value makes every `/api/*` request fail
+   with an empty 500.
+
 5. Advanced: Replicas 1; Update Config as for the API.
 6. Domain: `app-staging.ajkerhisab.com`, Container Port `3001`, HTTPS, Let's Encrypt.
 7. Deploy, then `curl -s https://app-staging.ajkerhisab.com/healthz` prints `ok`.
@@ -159,7 +174,9 @@ http://0.0.0.0:4000`. Then:
 2. Build Type Dockerfile: Dockerfile Path `infrastructure/docker/marketing.Dockerfile`, Docker
    Context Path `.`.
 3. Watch Paths: the **Marketing** list from DEPLOYMENT.md.
-4. Build Time Arguments (no runtime environment needed):
+4. Environment tab → the **Build Time Arguments** box, not the environment variables box (no
+   runtime environment needed). Values typed in the wrong box are ignored and the site is built
+   with the production defaults (canonical `www`, links to `app.ajkerhisab.com`):
 
    ```dotenv
    PUBLIC_SITE_URL=https://staging.ajkerhisab.com
@@ -172,15 +189,18 @@ http://0.0.0.0:4000`. Then:
 
 5. Advanced: Update Config as above.
 6. Domain: `staging.ajkerhisab.com`, Container Port `8080`, HTTPS, Let's Encrypt.
-7. Deploy, then `curl -s https://staging.ajkerhisab.com/robots.txt` shows `Disallow: /`.
+7. Deploy (a rebuild: build arguments only apply when the image is built), then
+   `curl -s https://staging.ajkerhisab.com/robots.txt` ends with `Disallow: /`.
 
 ## 7. Smoke test
 
 - [ ] `https://api-staging.ajkerhisab.com/health/ready` is ok; certificates valid on all three hosts.
 - [ ] `https://staging.ajkerhisab.com`: loads in Bangla and at `/en/`; "Sign in" goes to the
       staging app; calculators work.
-- [ ] `https://app-staging.ajkerhisab.com/sign-in`: the sign-in email arrives (check spam;
-      Resend → Emails shows delivery), the link signs you in, onboarding completes.
+- [ ] `https://app-staging.ajkerhisab.com/sign-in`: sign in with any address; the email
+      appears in `https://mail-staging.ajkerhisab.com`; its link signs you in; onboarding
+      completes.
+- [ ] `https://mail-staging.ajkerhisab.com` refuses to open without the password.
 - [ ] Record an income and an expense; the dashboard and reports reflect them; switch to
       Bangla; export your data (JSON and CSV).
 - [ ] The database isn't reachable from outside: `nc -vz -w 3 <VPS IP> 5432` fails.
@@ -190,6 +210,37 @@ http://0.0.0.0:4000`. Then:
 
 Then report the results so PROGRESS.md (P7-10) can be updated. The live Claude and ChatGPT
 connector tests (MCP at `https://api-staging.ajkerhisab.com/mcp`) come next.
+
+## Known issues (staging)
+
+- **Cloudflare's proxy is still on** for the staging hosts (as of 2026-12-23 the records answer
+  with Cloudflare addresses, likely through a proxied wildcard `*` record). Everything works,
+  but the apps see Cloudflare's addresses instead of visitors', which weakens the rate limits,
+  and Cloudflare adds its own rules to `robots.txt` (pages stay `noindex`). Accepted for
+  staging; production needs a decision: DNS only, or keep the proxy and read Cloudflare's
+  `CF-Connecting-IP` with the firewall limited to Cloudflare's ranges.
+- No demo users: staging starts empty and the development seed refuses `NODE_ENV=production`.
+  Sign up with any address and read the link in Mailpit.
+
+## Before production: real email (Resend)
+
+Staging uses Mailpit, so real delivery (Resend, spam folders, SPF/DKIM) is still untested.
+Set this up and try it (for example on staging, temporarily) before the production deploy:
+
+1. Resend → Domains → Add domain: `mail.ajkerhisab.com`.
+2. Add exactly the DNS records Resend shows (MX and SPF TXT for its sending subdomain, the DKIM
+   TXT record). Copy names and values from Resend; don't retype them from memory.
+3. Add a DMARC record if the domain has none: TXT `_dmarc.mail.ajkerhisab.com` =
+   `v=DMARC1; p=none;` (monitoring only; tighten later).
+4. Wait until Resend shows the domain as **Verified**.
+5. API Keys → Create: name `ajkerhisab-production`, permission **Sending access**, domain
+   `mail.ajkerhisab.com`. Copy it into the password manager (it's shown once).
+
+The SMTP URL is then `smtps://resend:<API key>@smtp.resend.com:465`. Some VPS providers block
+outgoing port 465 on new servers; if sign-in emails time out, use port `2465` instead (also
+implicit TLS).
+
+Production sends from `MAIL_FROM=AjkerHisab <no-reply@mail.ajkerhisab.com>`.
 
 ## Not covered yet
 
