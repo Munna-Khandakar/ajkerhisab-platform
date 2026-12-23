@@ -13,7 +13,11 @@ import { verifyBearerToken } from 'better-auth/oauth2';
 import {
   AI_GRANT_IDLE_DAYS,
   MAX_LISTED_AI_APPLICATIONS,
+  aiReadTools,
   aiScopes,
+  aiToolCallCodes,
+  aiWriteTools,
+  type AiActivityQuery,
   type AiApplication,
   type AiConnectOverview,
   type AiConsentClient,
@@ -21,22 +25,32 @@ import {
   type AiGrantEndReason,
   type AiConsentResult,
   type AiScope,
+  type AiTool,
+  type AiToolCall,
+  type AiToolCallCode,
+  type AiToolCallPage,
 } from '@ajkerhisab/contracts';
 import {
   aiGrants,
   and,
+  auditEvents,
   desc,
   eq,
+  inArray,
+  lt,
+  not,
   oauthClients,
+  or,
   sql,
   workspaces,
   type AiGrantRow,
   type Database,
   type DatabaseHandle,
+  type SQL,
 } from '@ajkerhisab/db';
 import { APP_ENV } from '../../config/config.module.js';
 import type { AppEnv } from '../../config/env.js';
-import { AuditService } from '../audit/audit.service.js';
+import { AuditService, decodeCursor } from '../audit/audit.service.js';
 import { mcpResource, oauthIssuer, type Auth } from '../auth/auth.factory.js';
 import { AUTH } from '../auth/auth.tokens.js';
 import { DATABASE } from '../database/database.module.js';
@@ -168,6 +182,120 @@ export class AiConnectService {
     }
     const row = await find();
     return application(row.grant, row.client);
+  }
+
+  /**
+   * Your applications' tool calls in this workspace, newest first (FR-AI-008): the tool, its
+   * result and, when refused or failed, a code. From the audit log, so never arguments,
+   * amounts or results. Tool explorer runs are yours, not the application's, and are not here.
+   */
+  async activity(
+    workspaceId: string,
+    userId: string,
+    query: AiActivityQuery,
+  ): Promise<AiToolCallPage> {
+    const clientIdOf = sql<string>`${auditEvents.metadata}->>'clientId'`;
+    const conditions: SQL[] = [
+      eq(auditEvents.workspaceId, workspaceId),
+      eq(auditEvents.actorUserId, userId),
+      eq(auditEvents.actorType, 'client'),
+      or(
+        sql`${auditEvents.action} like 'ai\_tool.%'`,
+        eq(auditEvents.action, 'transaction.created'),
+      )!,
+    ];
+    if (query.client) conditions.push(sql`${clientIdOf} = ${query.client}`);
+    if (query.result === 'succeeded') {
+      conditions.push(not(inArray(auditEvents.action, ['ai_tool.denied', 'ai_tool.failed'])));
+    } else if (query.result) {
+      conditions.push(eq(auditEvents.action, `ai_tool.${query.result}`));
+    }
+    const after = decodeCursor(query.cursor);
+    if (after) {
+      conditions.push(
+        or(
+          lt(auditEvents.occurredAt, after.at),
+          and(eq(auditEvents.occurredAt, after.at), lt(auditEvents.id, after.id)),
+        )!,
+      );
+    }
+    const rows = await this.db
+      .select({
+        id: auditEvents.id,
+        occurredAt: auditEvents.occurredAt,
+        action: auditEvents.action,
+        metadata: auditEvents.metadata,
+        clientName: oauthClients.name,
+      })
+      .from(auditEvents)
+      .leftJoin(oauthClients, eq(oauthClients.clientId, clientIdOf))
+      .where(and(...conditions))
+      .orderBy(desc(auditEvents.occurredAt), desc(auditEvents.id))
+      .limit(query.limit + 1);
+    const last = rows[query.limit - 1];
+    return {
+      calls: rows.slice(0, query.limit).flatMap((r) => {
+        const call = toolCall(r.action, (r.metadata ?? {}) as Record<string, unknown>);
+        return call
+          ? [
+              {
+                id: r.id,
+                occurredAt: r.occurredAt.toISOString(),
+                clientId: String((r.metadata as Record<string, unknown>).clientId ?? ''),
+                clientName: r.clientName ?? null,
+                ...call,
+              },
+            ]
+          : [];
+      }),
+      nextCursor:
+        rows.length > query.limit && last ? `${last.occurredAt.toISOString()}|${last.id}` : null,
+    };
+  }
+
+  /**
+   * Who a tool explorer run acts as (FR-AI-010): your own grant in this workspace, still
+   * authorized, with the tool's scope. A grant left idle too long is expired first, as on the
+   * AI Connect page.
+   */
+  async explorerCaller(
+    workspaceId: string,
+    userId: string,
+    grantId: string,
+    scope: AiScope,
+  ): Promise<{ grantId: string; userId: string; workspaceId: string; clientId: string }> {
+    await expireIdleGrants(this.db, userId, (e, tx) => this.audit.record(e, tx));
+    const [grant] = await this.db
+      .select()
+      .from(aiGrants)
+      .where(
+        and(
+          eq(aiGrants.id, grantId),
+          eq(aiGrants.workspaceId, workspaceId),
+          eq(aiGrants.userId, userId),
+        ),
+      )
+      .limit(1);
+    if (!grant) throw new NotFoundException('This application is not connected.');
+    if (grant.status !== 'authorized' || grant.expiresAt <= new Date()) {
+      throw new ConflictException({
+        code: 'application_disconnected',
+        message: 'This application is disconnected. Connect it again to try its tools.',
+      });
+    }
+    if ((await this.features.statusFor(workspaceId, AI_CONNECT_FEATURE)) !== 'enabled') {
+      throw new ConflictException({
+        code: 'ai_connect_off',
+        message: 'AI Connect is turned off.',
+      });
+    }
+    if (!grant.scopes.includes(scope)) {
+      throw new ForbiddenException({
+        code: 'scope_not_granted',
+        message: 'You did not allow this application to use this tool.',
+      });
+    }
+    return { grantId: grant.id, userId, workspaceId, clientId: grant.clientId };
   }
 
   /**
@@ -427,6 +555,33 @@ function application(grant: AiGrantRow, client: OauthClientRow): AiApplication {
     endedAt: grant.endedAt?.toISOString() ?? null,
     endReason: (grant.endReason as AiGrantEndReason | null) ?? null,
   };
+}
+
+const knownTools = new Set<string>([...aiReadTools, ...aiWriteTools]);
+const knownCodes = new Set<string>(aiToolCallCodes);
+
+/** An audited tool call as the activity view shows it; null for anything unrecognised. */
+export function toolCall(
+  action: string,
+  metadata: Record<string, unknown>,
+): Pick<AiToolCall, 'tool' | 'result' | 'code'> | null {
+  if (action === 'transaction.created') {
+    return { tool: 'record_transaction', result: 'succeeded', code: null };
+  }
+  const name = action.startsWith('ai_tool.') ? action.slice('ai_tool.'.length) : null;
+  if (name === 'denied' || name === 'failed') {
+    const tool = String(metadata.tool ?? '');
+    const code = String(metadata.error ?? '');
+    if (!knownTools.has(tool)) return null;
+    return {
+      tool: tool as AiTool,
+      result: name,
+      code: knownCodes.has(code) ? (code as AiToolCallCode) : null,
+    };
+  }
+  return name && knownTools.has(name)
+    ? { tool: name as AiTool, result: 'succeeded', code: null }
+    : null;
 }
 
 function activeGrantWhere(workspaceId: string, userId: string, clientId: string) {

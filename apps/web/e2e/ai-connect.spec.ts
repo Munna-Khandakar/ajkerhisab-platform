@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { AiApplication, AiConnectOverview, AuditEventPage } from '@ajkerhisab/contracts';
+import type {
+  AiApplication,
+  AiConnectOverview,
+  AiToolCallPage,
+  AiToolTestResult,
+  AuditEventPage,
+} from '@ajkerhisab/contracts';
 import { completeOnboarding, navigate, signInWithEmail, uniqueEmail } from './support';
 
 /*
@@ -7,6 +13,7 @@ import { completeOnboarding, navigate, signInWithEmail, uniqueEmail } from './su
  * grants themselves come from the OAuth flow, which runs for real in the API integration tests
  * (apps/api/test/mcp.e2e-spec.ts, "connected applications"). For the list, details and
  * Disconnect, the test answers the browser's calls and checks exactly what the page sends.
+ * P6-06 adds the Activity and Tool explorer tabs, stubbed the same way.
  */
 
 const CLIENT_ID = 'https://client.example.test/oauth/client.json';
@@ -153,4 +160,100 @@ test('AI Connect: see an application, its details, and disconnect it', async ({ 
   await expect(card.getByText('Disconnected', { exact: true })).toBeVisible();
   await expect(card.getByText(/You disconnected it/)).toBeVisible();
   await expect(card.getByRole('button', { name: /Disconnect/ })).toHaveCount(0);
+});
+
+test('AI Connect: activity with results, and trying a tool', async ({ page }) => {
+  await signInWithEmail(page, uniqueEmail('connect-tools'));
+  await completeOnboarding(page);
+  await stubApplications(page);
+  const activityQueries: string[] = [];
+  await page.route('**/api/v1/workspaces/*/ai-connect/activity?*', (route) => {
+    const url = new URL(route.request().url());
+    activityQueries.push(url.search);
+    const call = (id: string, over: object) => ({
+      id: `00000000-0000-4000-8000-0000000000${id}`,
+      occurredAt: '2026-12-22T09:30:00.000Z',
+      clientId: CLIENT_ID,
+      clientName: 'Test Client',
+      tool: 'list_accounts',
+      result: 'succeeded',
+      code: null,
+      ...over,
+    });
+    const all = [
+      call('c1', { result: 'denied', code: 'RATE_LIMITED' }),
+      call('c2', { tool: 'record_transaction' }),
+      call('c3', { tool: 'list_transactions', result: 'failed', code: 'VALIDATION_FAILED' }),
+    ];
+    const result = url.searchParams.get('result');
+    return route.fulfill({
+      json: {
+        calls: result ? all.filter((c) => c.result === result) : all,
+        nextCursor: null,
+      } as AiToolCallPage,
+    });
+  });
+  const runs: { url: string; body: unknown }[] = [];
+  await page.route('**/api/v1/workspaces/*/ai-connect/applications/*/tools/*/test', (route) => {
+    runs.push({ url: route.request().url(), body: route.request().postDataJSON() });
+    return route.fulfill({
+      json: {
+        tool: 'list_accounts',
+        isError: false,
+        result: { accounts: [{ name: 'City Bank' }] },
+      } satisfies AiToolTestResult,
+    });
+  });
+
+  await page.goto('/connect');
+  const tabs = page.getByRole('navigation', { name: 'AI Connect sections' });
+  await expect(tabs.getByRole('link', { name: 'Overview' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+
+  // Activity: each request with its result, never its content.
+  await tabs.getByRole('link', { name: 'Activity' }).click();
+  await expect(page).toHaveURL(/\/connect\/activity$/);
+  await expect(tabs.getByRole('link', { name: 'Activity' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByText(/up to 60 requests a minute/)).toBeVisible();
+  const rows = page.getByRole('listitem').filter({ hasText: 'Test Client ·' });
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('Denied');
+  await expect(rows.nth(0)).toContainText('Too many requests');
+  await expect(rows.nth(1)).toContainText('Record a transaction');
+  await expect(rows.nth(1)).toContainText('Succeeded');
+  await expect(rows.nth(2)).toContainText('The request wasn’t valid');
+  await page.getByRole('combobox', { name: /^Result/ }).selectOption('failed');
+  await expect(rows).toHaveCount(1);
+  expect(activityQueries.at(-1)).toContain('result=failed');
+  await page.getByRole('combobox', { name: /^Application/ }).selectOption('Test Client');
+  await expect
+    .poll(() => activityQueries.at(-1))
+    .toContain(`client=${encodeURIComponent(CLIENT_ID)}`);
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(rows).toHaveCount(3);
+
+  // Tool explorer: only connected applications, only tools they may use, read tools only.
+  await tabs.getByRole('link', { name: 'Tool explorer' }).click();
+  await expect(page).toHaveURL(/\/connect\/tools$/);
+  await expect(page.getByRole('combobox', { name: /^Application/ }).locator('option')).toHaveText([
+    'Test Client',
+  ]);
+  const tool = page.getByRole('combobox', { name: /^Tool/ });
+  await expect(tool.locator('option', { hasText: 'Budget status (not allowed)' })).toBeDisabled();
+  await expect(tool.locator('option', { hasText: 'Record a transaction' })).toHaveCount(0);
+  await expect(page.getByText('Can’t be tried here', { exact: false })).toBeVisible();
+  await page.getByLabel('Include archived accounts').check();
+  await page.getByRole('button', { name: 'Run' }).click();
+  await expect(page.getByRole('heading', { name: /What the application would get/ })).toBeVisible();
+  await expect(page.getByText('"City Bank"')).toBeVisible();
+  expect(runs).toHaveLength(1);
+  expect(runs[0]!.url).toMatch(
+    /applications\/00000000-0000-4000-8000-00000000000a\/tools\/list_accounts\/test$/,
+  );
+  expect(runs[0]!.body).toEqual({ include_archived: true });
 });

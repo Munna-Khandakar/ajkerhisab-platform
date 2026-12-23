@@ -1,6 +1,6 @@
 # AjkerHisab — AI Connect & MCP Architecture
 
-> Status: designed in Phase 0, revised after the P6-01 spike and implemented through P6-05 (2026-12-23, branch `mcp-integration`, pending review). The stack is decided in [ADR-0010](../adr/0010-ai-connect-mcp-stack.md) (proposed) and client findings are in [MCP-COMPATIBILITY.md](MCP-COMPATIBILITY.md). Where this document and ADR-0010 differ, ADR-0010 wins.
+> Status: designed in Phase 0, revised after the P6-01 spike and implemented through P6-06 (2026-12-23, branch `mcp-integration`, pending review). The stack is decided in [ADR-0010](../adr/0010-ai-connect-mcp-stack.md) (proposed) and client findings are in [MCP-COMPATIBILITY.md](MCP-COMPATIBILITY.md). Where this document and ADR-0010 differ, ADR-0010 wins.
 > Prototype reference: `design/prototypes/dashboard/assets/connect.js` (routes `#connect`, `#connect/apps`, `#connect/approvals`, `#connect/activity`, `#connect/tools`, `#connect/guide`). The prototype is a local simulation: no MCP server, no OAuth exchange.
 
 ## 1. Goals and non-goals
@@ -123,14 +123,14 @@ Tracked per grant: client ID and available client metadata (name, logo URI, home
 
 UI copy must say "application", not "AI agent" or a model name, unless the client is verified.
 
-Built (P6-05): the AI Connect page at `/connect` shows this per grant (logo not shown: a self-reported image adds nothing verifiable) with Disconnect, and the application's recent activity from the activity log. The per-tool result view (Succeeded / Denied / Failed) is P6-06.
+Built (P6-05): the AI Connect page at `/connect` shows this per grant (logo not shown: a self-reported image adds nothing verifiable) with Disconnect, and the application's recent activity from the activity log. Built (P6-06): the **Activity** tab lists each tool call with its result (Succeeded / Denied / Failed) and reason, and the **Tool explorer** tab runs read tools with a grant's own scopes (as the user, audited `ai_tool.tested`, not the grant's use or limit; `record_transaction` can't be tried there).
 
 ## 9. Abuse and safety controls
 
-- Rate limits per grant and per user: **60 and 120 tool calls a minute** (P6-03, in memory; one API process in V1). The per-IP limit also applies to `/mcp` requests.
+- Rate limits per grant and per user: **60 and 120 tool calls a minute** (P6-03, in memory; one API process in V1), shown on AI Connect › Activity. The per-IP limit also applies to `/mcp` requests.
 - Date-range and page-size caps to prevent bulk exfiltration.
 - Prompt-injection posture: tool outputs are data. Server-side behavior never depends on text returned by clients. Recorded fields are validated like any user input.
-- All calls are audited as `ai_tool.<tool>` (actor type `client`, no amounts or arguments) and appear in the activity log under **AI applications**. Anomalies (many denials, high volume) surface in activity.
+- Every call that names its grant is audited (actor type `client`, no amounts or arguments): `ai_tool.<tool>` when it succeeded, `ai_tool.denied` or `ai_tool.failed` with the tool and an error code (metadata `error`) otherwise (P6-06). Rate-limited calls are audited at most once a minute per grant, so a looping client can't flood the log. A missing scope is an HTTP 403 challenge before the tool runs and is not audited. They appear under **AI applications** in the activity log and on AI Connect › Activity.
 
 ## 10. Compatibility spike plan (Phase 6, before depending on MCP)
 

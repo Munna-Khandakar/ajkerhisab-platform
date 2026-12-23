@@ -78,7 +78,7 @@ function activityConditions(filter: ActivityFilter, viewerUserId: string): SQL[]
   return conditions;
 }
 
-function decodeCursor(cursor: string | undefined): { at: Date; id: string } | null {
+export function decodeCursor(cursor: string | undefined): { at: Date; id: string } | null {
   if (!cursor) return null;
   const [at, id] = cursor.split('|');
   const date = at ? new Date(at) : null;

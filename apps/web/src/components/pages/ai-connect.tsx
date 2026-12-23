@@ -30,6 +30,7 @@ import {
 import { api, ApiRequestError } from '@/lib/client-api';
 import { keys, useAiConnect, useWorkspaceDetail } from '@/lib/queries';
 import { useSession } from '../app-providers';
+import { ConnectTabs } from '../connect/connect-tabs';
 import { useLocale, useT } from '../i18n-provider';
 import { ErrorState, LoadingCards, PageHeader } from '../states';
 
@@ -60,6 +61,7 @@ export function AiConnect() {
   return (
     <>
       <PageHeader title={tr('connect.title')} subtitle={tr('connect.subtitle')} />
+      <ConnectTabs />
       <p role="status" aria-live="polite" className={cn(notice ? 'mb-4' : 'sr-only')}>
         {notice ? (
           <span className="inline-flex items-center gap-2 text-sm font-semibold text-success">

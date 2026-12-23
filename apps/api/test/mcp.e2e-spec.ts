@@ -868,4 +868,189 @@ describe('MCP read tools (P6-03)', () => {
       await h.http.get(`/v1/workspaces/${a.workspaceId}/ai-connect`).expect(401);
     });
   });
+
+  describe('activity and tool explorer (P6-06)', () => {
+    type Call = { tool: string; result: string; code: string | null; clientName: string | null };
+    const calls = async (u: User, query = '') =>
+      (await as(u).get(`/ai-connect/activity?limit=100${query}`).expect(200)).body as {
+        calls: Call[];
+        nextCursor: string | null;
+      };
+
+    it('lists every call with its result, auditing rate limits once a minute', async () => {
+      const s = await seededUser();
+      const scopes = ['accounts:read', 'transactions:read', 'transactions:write'];
+      const { accessToken, grantId } = await connectAi(h, s.u, scopes.join(' '), scopes);
+      const client = await mcp(accessToken);
+      expect((await call(client, 'list_accounts')).isError).toBeFalsy();
+      const bad = await call(client, 'list_transactions', {
+        from: today,
+        to: today,
+        cursor: 'garbage',
+      });
+      expect(bad.isError).toBe(true);
+      const key = randomUUID();
+      const record = {
+        type: 'expense',
+        amount: '99.50',
+        account_id: s.bank.id,
+        category_id: s.food.id,
+        description: 'Tea secret-note',
+        idempotency_key: key,
+      };
+      expect((await call(client, 'record_transaction', record)).isError).toBeFalsy();
+      expect((await call(client, 'record_transaction', record)).structuredContent).toMatchObject({
+        already_recorded: true,
+      });
+      limits.grant = 0;
+      try {
+        for (let i = 0; i < 4; i++) {
+          expect((await call(client, 'list_accounts')).structuredContent).toMatchObject({
+            error: { code: 'RATE_LIMITED' },
+          });
+        }
+      } finally {
+        limits.grant = 60;
+      }
+
+      const page = await calls(s.u);
+      expect(page.nextCursor).toBeNull();
+      expect(page.calls.map(({ tool, result, code }) => [tool, result, code])).toEqual([
+        ['list_accounts', 'denied', 'RATE_LIMITED'],
+        ['record_transaction', 'succeeded', null],
+        ['record_transaction', 'succeeded', null],
+        ['list_transactions', 'failed', 'VALIDATION_FAILED'],
+        ['list_accounts', 'succeeded', null],
+      ]);
+      expect(page.calls[0]!.clientName).toBe('Test Client');
+
+      // Filters: by result, and by application.
+      expect((await calls(s.u, '&result=denied')).calls).toHaveLength(1);
+      expect((await calls(s.u, '&result=failed')).calls).toHaveLength(1);
+      expect((await calls(s.u, '&result=succeeded')).calls).toHaveLength(3);
+      expect(
+        (await calls(s.u, `&client=${encodeURIComponent('https://other.test/c.json')}`)).calls,
+      ).toEqual([]);
+      // Pages.
+      const first = (await as(s.u).get('/ai-connect/activity?limit=2').expect(200)).body;
+      expect(first.calls).toHaveLength(2);
+      const second = (
+        await as(s.u)
+          .get(`/ai-connect/activity?limit=2&cursor=${encodeURIComponent(first.nextCursor)}`)
+          .expect(200)
+      ).body;
+      expect(second.calls[0].id).not.toBe(first.calls[1].id);
+      await as(s.u).get('/ai-connect/activity?result=maybe').expect(400);
+
+      // Refusals and failures are audited by the application, without arguments or amounts.
+      const refusals = await h.database.db
+        .select()
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.targetId, grantId),
+            sql`${auditEvents.action} in ('ai_tool.denied', 'ai_tool.failed')`,
+          ),
+        );
+      expect(refusals.map((r) => r.metadata)).toEqual(
+        expect.arrayContaining([
+          { clientId: CLIENT_ID, tool: 'list_accounts', error: 'RATE_LIMITED' },
+          { clientId: CLIENT_ID, tool: 'list_transactions', error: 'VALIDATION_FAILED' },
+        ]),
+      );
+      for (const r of refusals) expect(r.actorType).toBe('client');
+      const all = await h.database.db
+        .select()
+        .from(auditEvents)
+        .where(eq(auditEvents.workspaceId, s.u.workspaceId));
+      expect(JSON.stringify(all)).not.toContain('secret-note');
+      expect(JSON.stringify(all)).not.toContain('garbage');
+      expect(JSON.stringify(all)).not.toContain(accessToken);
+    });
+
+    it('runs read tools with the application’s own permissions, as you', async () => {
+      const s = await seededUser();
+      const { accessToken, grantId } = await connectAi(h, s.u, 'accounts:read', ['accounts:read']);
+      const client = await mcp(accessToken);
+      const viaApp = await call(client, 'list_accounts');
+      const [before] = await h.database.db.select().from(aiGrants).where(eq(aiGrants.id, grantId));
+
+      const test = (tool: string, body: object = {}) =>
+        as(s.u).post(`/ai-connect/applications/${grantId}/tools/${tool}/test`, body);
+      const res = (await test('list_accounts').expect(200)).body;
+      expect(res).toEqual({
+        tool: 'list_accounts',
+        isError: false,
+        result: viaApp.structuredContent,
+      });
+      const archived = (await test('list_accounts', { include_archived: true }).expect(200)).body;
+      expect(archived.isError).toBe(false);
+
+      // Audited as you, and not the application's use.
+      const tested = await h.database.db
+        .select()
+        .from(auditEvents)
+        .where(and(eq(auditEvents.targetId, grantId), eq(auditEvents.action, 'ai_tool.tested')));
+      expect(tested).toHaveLength(2);
+      expect(tested[0]).toMatchObject({ actorType: 'user' });
+      expect(tested[0]!.metadata).toEqual({
+        clientId: CLIENT_ID,
+        tool: 'list_accounts',
+        result: 'succeeded',
+      });
+      const [after] = await h.database.db.select().from(aiGrants).where(eq(aiGrants.id, grantId));
+      expect(after!.lastUsedAt).toEqual(before!.lastUsedAt);
+      expect((await calls(s.u)).calls).toHaveLength(1);
+
+      // Only tools the application may use, only read tools, only valid input.
+      expect(
+        (await test('list_transactions', { from: today, to: today }).expect(403)).body,
+      ).toMatchObject({
+        code: 'scope_not_granted',
+      });
+      expect((await test('record_transaction', {}).expect(400)).body).toMatchObject({
+        code: 'tool_not_testable',
+      });
+      await test('delete_everything').expect(400);
+      await test('list_accounts', { include_archived: 'yes' }).expect(400);
+
+      // A disconnected application can't be tried.
+      await as(s.u).post(`/ai-connect/applications/${grantId}/revoke`, {}).expect(200);
+      expect((await test('list_accounts').expect(409)).body).toMatchObject({
+        code: 'application_disconnected',
+      });
+    });
+
+    it('never shows or runs another workspace’s application', async () => {
+      const a = await seededUser();
+      const { accessToken, grantId } = await connectAi(h, a.u, 'accounts:read', ['accounts:read']);
+      expect((await call(await mcp(accessToken), 'list_accounts')).isError).toBeFalsy();
+      const b = await seededUser();
+
+      expect((await calls(b.u)).calls).toEqual([]);
+      expect((await calls(b.u, `&client=${encodeURIComponent(CLIENT_ID)}`)).calls).toEqual([]);
+      await as(b.u)
+        .post(`/ai-connect/applications/${grantId}/tools/list_accounts/test`, {})
+        .expect(404);
+      await h.http
+        .get(`/v1/workspaces/${a.u.workspaceId}/ai-connect/activity`)
+        .set('Cookie', b.u.cookie)
+        .expect((res) => expect([403, 404]).toContain(res.status));
+      await h.http
+        .post(
+          `/v1/workspaces/${a.u.workspaceId}/ai-connect/applications/${grantId}/tools/list_accounts/test`,
+        )
+        .set('Cookie', b.u.cookie)
+        .set('Origin', ORIGIN)
+        .send({})
+        .expect((res) => expect([403, 404]).toContain(res.status));
+      await h.http.get(`/v1/workspaces/${a.u.workspaceId}/ai-connect/activity`).expect(401);
+      await as(a.u)
+        .post('/ai-connect/applications/not-a-uuid/tools/list_accounts/test', {})
+        .expect(400);
+
+      // A's own view is unaffected.
+      expect((await calls(a.u)).calls).toHaveLength(1);
+    });
+  });
 });

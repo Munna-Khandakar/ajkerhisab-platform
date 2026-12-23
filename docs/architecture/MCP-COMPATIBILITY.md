@@ -86,6 +86,6 @@ one hour by default.
 
 1. Live results from claude.ai, Claude Desktop and ChatGPT Business (staging).
 2. Claude Code against a local server, by hand, during P6-03 (loopback redirect).
-3. ~~Grant expiry default~~ 90 days unused (P6-02, shown on the AI Connect page in P6-05); rate-limit values: P6-06.
+3. ~~Grant expiry default~~ 90 days unused (P6-02, shown on the AI Connect page in P6-05); rate-limits 60/min per grant and 120 per user (P6-03), shown on AI Connect › Activity (P6-06).
 4. ~~Whether hosted clients can show a link to the draft review page~~ No drafts (2026-12-23); `record_transaction` returns a link to the transactions page.
 5. Legal and privacy wording for third-party AI apps (Q-14).

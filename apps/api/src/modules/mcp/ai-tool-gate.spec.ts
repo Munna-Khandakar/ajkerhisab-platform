@@ -32,6 +32,16 @@ function gate(over: { role?: string | null; feature?: string | null; limit?: num
   return { g, deps };
 }
 
+const refusal = (result: 'denied' | 'failed', code: string, tool = 'list_accounts') => ({
+  action: `ai_tool.${result}`,
+  actorType: 'client',
+  actorUserId: 'u1',
+  workspaceId: 'w1',
+  targetType: 'ai_grant',
+  targetId: 'g1',
+  metadata: { clientId: 'https://c.test', tool, error: code },
+});
+
 const errorCode = (r: { structuredContent?: Record<string, unknown> }) =>
   (r.structuredContent?.error as { code: string } | undefined)?.code;
 
@@ -58,28 +68,34 @@ describe('AiToolGate', () => {
     expect(deps.aiConnect.recordUse).toHaveBeenCalledWith('g1');
   });
 
-  it('refuses without a verified caller, without membership or permission', async () => {
+  it('refuses without a verified caller (not audited: no grant), without membership or permission', async () => {
     const read = vi.fn();
-    expect(errorCode(await gate().g.run('list_accounts', ctx(null), read))).toBe('GRANT_REVOKED');
-    expect(errorCode(await gate({ role: null }).g.run('list_accounts', ctx(), read))).toBe(
-      'GRANT_REVOKED',
-    );
+    const none = gate();
+    expect(errorCode(await none.g.run('list_accounts', ctx(null), read))).toBe('GRANT_REVOKED');
+    expect(none.deps.audit.record).not.toHaveBeenCalled();
+    const { g, deps } = gate({ role: null });
+    expect(errorCode(await g.run('list_accounts', ctx(), read))).toBe('GRANT_REVOKED');
     expect(read).not.toHaveBeenCalled();
+    expect(deps.audit.record).toHaveBeenCalledWith(refusal('denied', 'GRANT_REVOKED'));
+    expect(deps.aiConnect.recordUse).not.toHaveBeenCalled();
   });
 
-  it('refuses when Personal Finance is not enabled', async () => {
+  it('refuses when Personal Finance is not enabled, and audits the refusal', async () => {
     const { g, deps } = gate({ feature: 'available' });
     const res = await g.run('list_accounts', ctx(), vi.fn());
     expect(res.isError).toBe(true);
     expect(errorCode(res)).toBe('FEATURE_UNAVAILABLE');
-    expect(deps.audit.record).not.toHaveBeenCalled();
+    expect(deps.audit.record).toHaveBeenCalledTimes(1);
+    expect(deps.audit.record).toHaveBeenCalledWith(refusal('denied', 'FEATURE_UNAVAILABLE'));
   });
 
-  it('maps client errors to stable codes and does not audit them', async () => {
+  it('maps client errors to stable codes and audits them as failed, without the message', async () => {
     const { g, deps } = gate();
     expect(
       errorCode(
-        await g.run('list_transactions', ctx(), () => Promise.reject(new BadRequestException())),
+        await g.run('list_transactions', ctx(), () =>
+          Promise.reject(new BadRequestException('amount: 12.345')),
+        ),
       ),
     ).toBe('VALIDATION_FAILED');
     expect(
@@ -87,39 +103,128 @@ describe('AiToolGate', () => {
         await g.run('get_goal_status', ctx(), () => Promise.reject(new NotFoundException())),
       ),
     ).toBe('NOT_FOUND');
-    await expect(
-      g.run('get_goal_status', ctx(), () => Promise.reject(new Error('db down'))),
-    ).rejects.toThrow('db down');
-    expect(deps.audit.record).not.toHaveBeenCalled();
+    expect(deps.audit.record.mock.calls.map(([e]) => e)).toEqual([
+      refusal('failed', 'VALIDATION_FAILED', 'list_transactions'),
+      refusal('failed', 'NOT_FOUND', 'get_goal_status'),
+    ]);
     expect(deps.aiConnect.recordUse).not.toHaveBeenCalled();
   });
 
-  it('rate-limits per grant before touching the database', async () => {
-    const { g, deps } = gate({ limit: 1 });
-    await g.run('list_accounts', ctx(), () => Promise.resolve({}));
-    const res = await g.run('list_accounts', ctx(), () => Promise.resolve({}));
-    expect(errorCode(res)).toBe('RATE_LIMITED');
-    expect(deps.workspaces.getRole).toHaveBeenCalledTimes(1);
+  it('audits an unexpected error as a server error and rethrows it', async () => {
+    const { g, deps } = gate();
+    await expect(
+      g.run('get_goal_status', ctx(), () => Promise.reject(new Error('db down'))),
+    ).rejects.toThrow('db down');
+    expect(deps.audit.record).toHaveBeenCalledWith(
+      refusal('failed', 'SERVER_ERROR', 'get_goal_status'),
+    );
+  });
+
+  it('a failure to audit a refusal does not change the answer', async () => {
+    const { g, deps } = gate({ feature: 'available' });
+    deps.audit.record.mockRejectedValue(new Error('audit down'));
+    expect(errorCode(await g.run('list_accounts', ctx(), vi.fn()))).toBe('FEATURE_UNAVAILABLE');
+  });
+
+  it('rate-limits per grant before touching the database, auditing it once a minute', async () => {
+    vi.useFakeTimers();
+    try {
+      const { g, deps } = gate({ limit: 1 });
+      await g.run('list_accounts', ctx(), () => Promise.resolve({}));
+      for (let i = 0; i < 5; i++) {
+        expect(errorCode(await g.run('list_accounts', ctx(), () => Promise.resolve({})))).toBe(
+          'RATE_LIMITED',
+        );
+      }
+      expect(deps.workspaces.getRole).toHaveBeenCalledTimes(1);
+      const denied = () =>
+        deps.audit.record.mock.calls.filter(([e]) => e.action === 'ai_tool.denied');
+      expect(denied().map(([e]) => e)).toEqual([refusal('denied', 'RATE_LIMITED')]);
+      vi.advanceTimersByTime(60_000);
+      await g.run('list_accounts', ctx(), () => Promise.resolve({}));
+      await g.run('list_accounts', ctx(), () => Promise.resolve({}));
+      expect(denied()).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
 describe('AiToolGate write tools', () => {
-  it('need finance.write and leave the audit record to the write itself', async () => {
+  it('need finance.write; a new recording audits itself, a retry is audited by the gate', async () => {
     const { g, deps } = gate({ role: 'owner' });
-    const res = await g.run('record_transaction', ctx(), () => Promise.resolve({ ok: 1 }), {
-      write: true,
-    });
+    const audited = (d: { recorded: boolean }) => d.recorded;
+    const res = await g.run(
+      'record_transaction',
+      ctx(),
+      () => Promise.resolve({ recorded: true }),
+      { write: true, audited },
+    );
     expect(res.isError).toBeUndefined();
     expect(deps.audit.record).not.toHaveBeenCalled();
     expect(deps.aiConnect.recordUse).toHaveBeenCalledWith('g1');
+    await g.run('record_transaction', ctx(), () => Promise.resolve({ recorded: false }), {
+      write: true,
+      audited,
+    });
+    expect(deps.audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'ai_tool.record_transaction', actorType: 'client' }),
+    );
   });
 
   it('refuses a role without finance.write', async () => {
-    const { g } = gate({ role: 'viewer' });
+    const { g, deps } = gate({ role: 'viewer' });
     const res = await g.run('record_transaction', ctx(), () => Promise.resolve({}), {
       write: true,
     });
     expect(errorCode(res)).toBe('GRANT_REVOKED');
+    expect(deps.audit.record).toHaveBeenCalledWith(
+      refusal('denied', 'GRANT_REVOKED', 'record_transaction'),
+    );
+  });
+});
+
+describe('AiToolGate.test (tool explorer)', () => {
+  const asCaller = { ...caller, clientId: 'https://c.test' };
+
+  it('runs the read as the user: audited as ai_tool.tested, not the grant’s use or limit', async () => {
+    const { g, deps } = gate({ limit: 1 });
+    const read = vi.fn().mockResolvedValue({ ok: true });
+    for (let i = 0; i < 3; i++) {
+      expect((await g.test('list_accounts', asCaller, read)).structuredContent).toEqual({
+        ok: true,
+      });
+    }
+    expect(read).toHaveBeenCalledWith(asCaller);
+    expect(deps.audit.record).toHaveBeenCalledWith({
+      action: 'ai_tool.tested',
+      actorType: 'user',
+      actorUserId: 'u1',
+      workspaceId: 'w1',
+      targetType: 'ai_grant',
+      targetId: 'g1',
+      metadata: { clientId: 'https://c.test', tool: 'list_accounts', result: 'succeeded' },
+    });
+    expect(deps.aiConnect.recordUse).not.toHaveBeenCalled();
+    // The grant's own calls are not limited by the explorer's runs.
+    expect((await g.run('list_accounts', ctx(), read)).isError).toBeUndefined();
+  });
+
+  it('applies the same permission and feature checks', async () => {
+    const { g, deps } = gate({ feature: 'disabled' });
+    const res = await g.test('get_goal_status', asCaller, vi.fn());
+    expect(errorCode(res)).toBe('FEATURE_UNAVAILABLE');
+    expect(deps.audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'ai_tool.tested',
+        metadata: {
+          clientId: 'https://c.test',
+          tool: 'get_goal_status',
+          result: 'denied',
+          error: 'FEATURE_UNAVAILABLE',
+        },
+      }),
+    );
   });
 });
 

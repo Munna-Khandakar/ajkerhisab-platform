@@ -262,9 +262,9 @@ The last three are prototype-only. Production replaces them with a guest demo st
 | FR-AI-005 | Approvals              | Not planned: no drafts (2026-12-23). A wrong AI-recorded transaction is reversed by the user like any other.                                                                                                             |
 | FR-AI-006 | Connected applications | Client, user, workspace, scopes, connected at, last successful use, expiry, status (authorized, revoked, expired). Doesn't claim to identify the AI model. Implemented (P6-05) on the AI Connect page.                   |
 | FR-AI-007 | Revocation and expiry  | Revoke or expire → calls rejected; transactions already recorded are unaffected. Implemented (P6-05): Disconnect, idle expiry, AI Connect turned off.                                                                    |
-| FR-AI-008 | Activity               | Audit of every tool call (tool, result Succeeded/Denied/Failed, time), without sensitive payloads                                                                                                                        |
-| FR-AI-009 | Rate limits            | Per grant and per user                                                                                                                                                                                                   |
-| FR-AI-010 | Tool explorer          | Lets the user test tools against their own grant (scoped)                                                                                                                                                                |
+| FR-AI-008 | Activity               | Audit of every tool call (tool, result Succeeded/Denied/Failed, time), without sensitive payloads. Implemented (P6-06): AI Connect › Activity; rate-limited calls logged at most once a minute per application.          |
+| FR-AI-009 | Rate limits            | Per grant and per user. Implemented (P6-03), limits shown on AI Connect › Activity (P6-06).                                                                                                                              |
+| FR-AI-010 | Tool explorer          | Lets the user test tools against their own grant (scoped). Implemented (P6-06): read tools only; runs logged as the user.                                                                                                |
 
 ### 3.15 Settings and activity — `#settings`, `#activity`
 

@@ -4,6 +4,7 @@ import { Tool, type McpContext } from '@nestjs/mcp';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { z } from 'zod';
 import {
+  aiToolScopes,
   createTransactionSchema,
   recordTransactionInputSchema,
   type CreateTransaction,
@@ -97,7 +98,7 @@ export class AiWriteTools {
       'Get account ids from list_accounts and category or payee ids from ' +
       'list_categories_and_payees. Confirm the details with the user first: you cannot edit, ' +
       'reverse or delete it afterwards (the user can, in AjkerHisab).',
-    scopes: ['transactions:write'],
+    scopes: [aiToolScopes.record_transaction],
     inputSchema: recordTransactionInputSchema,
     annotations: {
       readOnlyHint: false,
@@ -152,7 +153,9 @@ export class AiWriteTools {
           view_url: `${new URL(this.env.WEB_ORIGIN).origin}/transactions`,
         };
       },
-      { write: true },
+      // A new recording audits itself (transaction.created, in its transaction); a retry
+      // that recorded nothing is audited by the gate as ai_tool.record_transaction.
+      { write: true, audited: (d) => d.recorded },
     );
   }
 }

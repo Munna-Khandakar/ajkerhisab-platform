@@ -110,9 +110,9 @@
 | Approvals                             | review, approve, reject                                | Not planned (no drafts: AI records directly, 2026-12-23)           |
 | Connected applications                | list, details, last use, expiry                        | Tested (P6-05)                                                     |
 | Revocation                            | Disconnect; stops the next call; records stay          | Tested (P6-05)                                                     |
-| Activity audit                        | —                                                      | Tested (P6-03: grants, consent and every tool call)                |
-| Tool explorer                         | —                                                      | Not started                                                        |
-| Rate limiting                         | —                                                      | Tested (P6-03: per grant and per user)                             |
+| Activity audit                        | —                                                      | Tested (P6-06: every tool call with its result, Activity tab)      |
+| Tool explorer                         | —                                                      | Tested (P6-06: read tools with the grant's own scopes)             |
+| Rate limiting                         | —                                                      | Tested (P6-03: per grant and per user; shown in P6-06)             |
 
 ## Marketing site
 

@@ -170,3 +170,16 @@ creating drafts for approval, and to keep a log. Chosen with them:
   Connect off already ends every grant, and the history stays visible.
 - The P6-01 spike code is deleted; its checks are covered by `ai-connect.e2e-spec.ts` and
   `mcp.e2e-spec.ts`.
+
+## P6-06 implementation (2026-12-23)
+
+- Decided 2026-12-23: refused and failed tool calls are audited too (`ai_tool.denied`,
+  `ai_tool.failed`, with the tool and an error code, never arguments), with at most one
+  rate-limited record per grant per minute. A missing scope stays an unaudited 403 challenge
+  (the library refuses it before the tool runs).
+- Decided 2026-12-23: the tool explorer runs read tools only, with the grant's own scopes and
+  workspace and the same permission and feature checks, as the signed-in user (audited
+  `ai_tool.tested`), outside the grant's rate limit and without counting as its use.
+  Recording from the explorer would create a real transaction attributed to the application.
+- The tool scopes and read-tool inputs now live in `@ajkerhisab/contracts`
+  (`aiToolScopes`, `aiReadToolInputSchemas`), used by both the MCP tools and the explorer.

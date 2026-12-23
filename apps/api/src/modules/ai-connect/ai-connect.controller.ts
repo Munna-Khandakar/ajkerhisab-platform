@@ -12,10 +12,12 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { fromNodeHeaders } from 'better-auth/node';
 import {
+  aiActivityQuerySchema,
   aiConsentApproveSchema,
   aiConsentContextQuerySchema,
   aiConsentDenySchema,
   uuidSchema,
+  type AiActivityQuery,
   type AiApplication,
   type AiConnectOverview,
   type AiConsentApprove,
@@ -23,6 +25,7 @@ import {
   type AiConsentContextQuery,
   type AiConsentDeny,
   type AiConsentResult,
+  type AiToolCallPage,
 } from '@ajkerhisab/contracts';
 import {
   CurrentUser,
@@ -112,5 +115,17 @@ export class AiConnectController {
     @Req() req: AppRequest,
   ): Promise<AiApplication> {
     return this.ai.revoke(ws.id, user.id, grantId, req.requestId);
+  }
+
+  /** Your applications' tool calls with their results (FR-AI-008). Not feature-gated. */
+  @Get('workspaces/:workspaceId/ai-connect/activity')
+  @UseGuards(WorkspaceGuard)
+  @RequirePermission('workspace.read')
+  activity(
+    @CurrentUser() user: AuthUser,
+    @CurrentWorkspace() ws: WorkspaceContext,
+    @Query({ schema: aiActivityQuerySchema }) query: AiActivityQuery,
+  ): Promise<AiToolCallPage> {
+    return this.ai.activity(ws.id, user.id, query);
   }
 }
