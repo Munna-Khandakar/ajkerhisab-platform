@@ -1,0 +1,201 @@
+# Staging runbook (Dokploy)
+
+Step by step, for the first staging deployment (P7-10). The person with Dokploy and DNS access
+does the clicking; nothing here contains a secret, and none should ever be added (this
+repository is public). Background and rules: [DEPLOYMENT.md](DEPLOYMENT.md).
+
+Decided 2026-12-23: staging first; hostnames below; email through Resend from
+`no-reply@mail.ajkerhisab.com`; email sign-in only (Google later, by environment variables);
+the API migrates as it starts.
+
+| Service   | Dokploy name (suggested) | Public host                  | Container port |
+| --------- | ------------------------ | ---------------------------- | -------------- |
+| Marketing | `marketing`              | `staging.ajkerhisab.com`     | 8080           |
+| Web       | `web`                    | `app.staging.ajkerhisab.com` | 3001           |
+| API + MCP | `api`                    | `api.staging.ajkerhisab.com` | 4000           |
+| Database  | `db` (PostgreSQL 18)     | none, internal only          | 5432           |
+
+Dokploy field names below follow its documentation (December 2026). Where the UI differs, the
+intent is what matters.
+
+## 0. Before you start
+
+- [ ] CI is green on the `main` commit you are deploying.
+- [ ] Dokploy is connected to GitHub (Settings → Git → GitHub) and the app can see
+      `Munna-Khandakar/ajkerhisab-platform`. With the GitHub provider, watch paths work without
+      extra setup.
+- [ ] The VPS firewall allows only 22 (SSH), 80 and 443 in, plus however you reach the Dokploy
+      dashboard. Never 5432.
+- [ ] A password manager entry for "AjkerHisab staging" to hold the secrets you generate below.
+
+## 1. DNS
+
+At the DNS provider for `ajkerhisab.com`, add (TTL 300 is fine):
+
+| Type | Name          | Value      |
+| ---- | ------------- | ---------- |
+| A    | `staging`     | the VPS IP |
+| A    | `app.staging` | the VPS IP |
+| A    | `api.staging` | the VPS IP |
+
+Add AAAA records too only if the VPS has IPv6 and Dokploy listens on it. If the DNS provider is
+Cloudflare, set these to **DNS only** (grey cloud): the API counts exactly one proxy hop
+(`TRUST_PROXY=1`, Traefik), and Let's Encrypt needs to reach Traefik directly.
+
+Check before going on (each should print the VPS IP):
+
+```bash
+dig +short staging.ajkerhisab.com app.staging.ajkerhisab.com api.staging.ajkerhisab.com
+```
+
+## 2. Resend (sign-in emails)
+
+1. Resend → Domains → Add domain: `mail.ajkerhisab.com`.
+2. Add exactly the DNS records Resend shows (MX and SPF TXT for its sending subdomain, the DKIM
+   TXT record). Copy names and values from Resend; don't retype them from memory.
+3. Add a DMARC record if the domain has none: TXT `_dmarc.mail.ajkerhisab.com` =
+   `v=DMARC1; p=none;` (monitoring only; tighten later).
+4. Wait until Resend shows the domain as **Verified**.
+5. API Keys → Create: name `ajkerhisab-staging`, permission **Sending access**, domain
+   `mail.ajkerhisab.com`. Copy it into the password manager (it's shown once).
+
+The SMTP URL is then `smtps://resend:<API key>@smtp.resend.com:465`. Some VPS providers block
+outgoing port 465 on new servers; if sign-in emails time out, use port `2465` instead (also
+implicit TLS).
+
+## 3. Project and database
+
+1. Dokploy → Create Project: `ajkerhisab-staging`.
+2. Generate the database password, hex so it needs no URL escaping:
+   `openssl rand -hex 24`.
+3. Create Service → Database → **Postgres**:
+   - Name `db`; Database Name `ajkerhisab`; Database User `ajkerhisab`; the password above.
+   - Docker image `postgres:18.7-alpine` (the version local development and CI use). If the
+     create form has no image field, set it under the database's Advanced → Custom Docker
+     Image before the first deploy.
+   - Leave the external port **empty** (never published).
+4. Deploy it. On its page, copy the **internal** connection URL (host is the service's internal
+   name). It looks like `postgresql://ajkerhisab:<password>@<internal-host>:5432/ajkerhisab`.
+   This is `DATABASE_URL`.
+
+## 4. API
+
+1. Create Service → Application: name `api`.
+2. Source: provider GitHub, repository `ajkerhisab-platform`, branch `main`, build path `/`.
+3. Build Type **Dockerfile**:
+   - Dockerfile Path `infrastructure/docker/api.Dockerfile`
+   - Docker Context Path `.`
+   - Docker Build Stage: leave empty.
+4. Watch Paths: paste the **API** list from [DEPLOYMENT.md](DEPLOYMENT.md#watch-paths-independent-deployments).
+5. Environment (Environment tab; generate the secret with `openssl rand -base64 32`):
+
+   ```dotenv
+   NODE_ENV=production
+   LOG_LEVEL=log
+   DATABASE_URL=<internal connection URL from step 3>
+   DATABASE_POOL_MAX=10
+   WEB_ORIGIN=https://app.staging.ajkerhisab.com
+   API_PUBLIC_URL=https://api.staging.ajkerhisab.com
+   TRUST_PROXY=1
+   BETTER_AUTH_SECRET=<openssl rand -base64 32, staging only>
+   SMTP_URL=smtps://resend:<Resend API key>@smtp.resend.com:465
+   MAIL_FROM=AjkerHisab <no-reply@mail.ajkerhisab.com>
+   RATE_LIMIT_PER_MINUTE=120
+   ```
+
+   Leave out `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (email sign-in only for now) and
+   `CORS_ORIGINS` (the web app uses its same-origin proxy).
+
+6. Advanced → Cluster Settings: Replicas **1** (until Better Auth's rate-limit storage moves
+   off memory, ADR-0008). Swarm Settings → Update Config:
+
+   ```json
+   { "Parallelism": 1, "Delay": 10000000000, "FailureAction": "rollback", "Order": "start-first" }
+   ```
+
+   Leave Health Check empty: the image's own `HEALTHCHECK` (`/health/live`) is used.
+   `start-first` keeps the old container serving while the new one migrates and starts.
+
+7. Domains → Add Domain: Host `api.staging.ajkerhisab.com`, Path `/`, Container Port `4000`,
+   HTTPS on, Certificate Provider **Let's Encrypt**.
+8. Deploy. In the logs expect `Migrations applied in … ms`, then `API listening on
+http://0.0.0.0:4000`. Then:
+
+   ```bash
+   curl -s https://api.staging.ajkerhisab.com/health/ready
+   # {"status":"ok","checks":{"database":"ok"}}
+   ```
+
+9. Copy the API's internal app name from Dokploy (the name other containers use to reach it;
+   Dokploy may add a suffix). `API_INTERNAL_URL` is `http://<that name>:4000`.
+
+## 5. Web
+
+1. Create Service → Application: name `web`, same repository, branch and build path.
+2. Build Type Dockerfile: Dockerfile Path `infrastructure/docker/web.Dockerfile`, Docker
+   Context Path `.`.
+3. Watch Paths: the **Web** list from DEPLOYMENT.md.
+4. Environment tab → Build Time Arguments (public, baked into the JavaScript):
+
+   ```dotenv
+   NEXT_PUBLIC_MARKETING_URL=https://staging.ajkerhisab.com
+   ```
+
+   Environment (runtime):
+
+   ```dotenv
+   API_INTERNAL_URL=http://<API internal name from 4.9>:4000
+   ```
+
+5. Advanced: Replicas 1; Update Config as for the API.
+6. Domain: `app.staging.ajkerhisab.com`, Container Port `3001`, HTTPS, Let's Encrypt.
+7. Deploy, then `curl -s https://app.staging.ajkerhisab.com/healthz` prints `ok`.
+
+## 6. Marketing
+
+1. Create Service → Application: name `marketing`, same repository, branch and build path.
+2. Build Type Dockerfile: Dockerfile Path `infrastructure/docker/marketing.Dockerfile`, Docker
+   Context Path `.`.
+3. Watch Paths: the **Marketing** list from DEPLOYMENT.md.
+4. Build Time Arguments (no runtime environment needed):
+
+   ```dotenv
+   PUBLIC_SITE_URL=https://staging.ajkerhisab.com
+   PUBLIC_APP_URL=https://app.staging.ajkerhisab.com
+   PUBLIC_NOINDEX=true
+   ```
+
+   `PUBLIC_NOINDEX=true` keeps staging out of search engines (every page `noindex`,
+   `robots.txt` disallows all). Never set it on production.
+
+5. Advanced: Update Config as above.
+6. Domain: `staging.ajkerhisab.com`, Container Port `8080`, HTTPS, Let's Encrypt.
+7. Deploy, then `curl -s https://staging.ajkerhisab.com/robots.txt` shows `Disallow: /`.
+
+## 7. Smoke test
+
+- [ ] `https://api.staging.ajkerhisab.com/health/ready` is ok; certificates valid on all three hosts.
+- [ ] `https://staging.ajkerhisab.com`: loads in Bangla and at `/en/`; "Sign in" goes to the
+      staging app; calculators work.
+- [ ] `https://app.staging.ajkerhisab.com/sign-in`: the sign-in email arrives (check spam;
+      Resend → Emails shows delivery), the link signs you in, onboarding completes.
+- [ ] Record an income and an expense; the dashboard and reports reflect them; switch to
+      Bangla; export your data (JSON and CSV).
+- [ ] The database isn't reachable from outside: `nc -vz -w 3 <VPS IP> 5432` fails.
+- [ ] API logs show no errors and no amounts, notes or tokens.
+- [ ] Redeploy the API once (no code change): the site stays up during the switch and the logs
+      show migrations skipped quickly.
+
+Then report the results so PROGRESS.md (P7-10) can be updated. The live Claude and ChatGPT
+connector tests (MCP at `https://api.staging.ajkerhisab.com/mcp`) come next.
+
+## Not covered yet
+
+- **Deploys don't wait for CI.** Dokploy deploys on every push to `main` that touches the
+  watch paths, even while CI is still running. Option: turn off Dokploy auto-deploy and have
+  CI call each app's deploy webhook after the checks pass (a CI change, needs a go-ahead).
+- **Backups** (P7-09): pick the off-site target (Q-06), set the database's scheduled backups
+  to it, and rehearse a restore before production.
+- **Monitoring and error reporting** (P7-08, Q-13).
+- **Production** (P7-11): a separate Dokploy project, its own database, secrets, Resend key and
+  hostnames; deployed only with explicit approval.

@@ -31,7 +31,8 @@ COPY --from=build --chown=node:node /prod/api/dist ./dist
 COPY --from=build --chown=node:node /prod/api/node_modules ./node_modules
 USER node
 EXPOSE 4000
-HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
+HEALTHCHECK --interval=15s --timeout=3s --start-period=60s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4000)+'/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+# Migrates (advisory lock), then starts the API in the same process: see src/cli/start.ts.
 # Node receives SIGTERM directly (exec form); Nest shutdown hooks close the DB pool.
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/cli/start.js"]

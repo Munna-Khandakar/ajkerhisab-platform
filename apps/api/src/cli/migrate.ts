@@ -1,7 +1,7 @@
 /**
- * Production migration entry point: `node dist/cli/migrate.js`.
- * Run once per release, before the new API version starts (Dokploy pre-deploy step).
- * Safe if accidentally run twice: migrations are serialized with an advisory lock.
+ * Migrations alone: `node dist/cli/migrate.js`. Containers normally migrate as they start
+ * (`dist/cli/start.js`); use this to migrate by hand, for example before a restore drill.
+ * Safe if run twice: migrations are serialized with an advisory lock.
  */
 import { runMigrations } from '@ajkerhisab/db';
 

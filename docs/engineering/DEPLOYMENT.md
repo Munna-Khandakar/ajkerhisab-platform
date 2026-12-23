@@ -1,7 +1,7 @@
 # Deployment (Dokploy on the existing VPS)
 
-> **Status:** strategy only. Nothing has been deployed, and no live domain, DNS or Dokploy
-> configuration has been changed. Production deployment requires explicit approval.
+> **Status:** staging is being set up (P7-10) by following [STAGING-RUNBOOK.md](STAGING-RUNBOOK.md).
+> Production is not deployed; production deployment requires explicit approval.
 
 ## Topology
 
@@ -17,30 +17,30 @@
 - PostgreSQL is **never** published on a public port. Apps reach it via the Dokploy network hostname.
 - Each environment is a separate Dokploy project, with its own database, credentials, OAuth clients and secrets:
 
-| Environment | Hostnames (proposed)                                     | Branch                   | Deploy                            |
-| ----------- | -------------------------------------------------------- | ------------------------ | --------------------------------- |
-| Staging     | `staging.ajkerhisab.com`, `app.staging…`, `api.staging…` | `main`                   | automatic after CI passes         |
-| Production  | as above                                                 | `production` (protected) | manual promotion, after CI passes |
+| Environment | Hostnames (proposed)                                                          | Branch                   | Deploy                                                                |
+| ----------- | ----------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------- |
+| Staging     | `staging.ajkerhisab.com`, `app.staging…`, `api.staging…` (decided 2026-12-23) | `main`                   | automatic on push (Dokploy does not wait for CI yet; see the runbook) |
+| Production  | as above                                                                      | `production` (protected) | manual promotion, after CI passes                                     |
 
 ## Build settings (all three apps)
 
 - Build type: **Dockerfile**; build context: **repository root** (`.`); Dockerfile path as in the table.
-- Build args: marketing `PUBLIC_SITE_URL`, `PUBLIC_APP_URL`; web `NEXT_PUBLIC_MARKETING_URL`. These are embedded in public JavaScript, so never put secrets in them.
+- Build args (Dokploy: Environment → Build Time Arguments): marketing `PUBLIC_SITE_URL`, `PUBLIC_APP_URL`, `PUBLIC_NOINDEX` (`true` on staging only: every page noindex, robots.txt disallows all); web `NEXT_PUBLIC_MARKETING_URL`. These are embedded in public files, so never put secrets in them.
 - Runtime environment variables go in Dokploy's environment settings, never in images or Git. The authoritative list for each app is its `.env.example`. The API validates its environment at startup and refuses to start if anything is invalid.
 - All images run as non-root, use exec-form `CMD` (SIGTERM reaches Node/Nginx directly) and define `HEALTHCHECK`.
 
 ### Runtime configuration added in Phase 2
 
-| App | Variable                                   | Notes                                                                                                                                               |
-| --- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API | `WEB_ORIGIN`                               | `https://app.ajkerhisab.com`. Better Auth's base URL (emailed links, OAuth callbacks) and the trusted origin for cookies and CSRF. Must be https.   |
-| API | `API_PUBLIC_URL`                           | `https://api.ajkerhisab.com`. AI applications connect to `/mcp` here; access tokens are bound to `${API_PUBLIC_URL}/mcp` (ADR-0010). Must be https. |
-| API | `BETTER_AUTH_SECRET`                       | ≥ 32 random characters (`openssl rand -base64 32`), different per environment. Rotating it signs everyone out.                                      |
-| API | `SMTP_URL`, `MAIL_FROM`                    | Production email provider (Q-12). The sending domain needs SPF, DKIM and DMARC.                                                                     |
-| API | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. One OAuth client per environment; redirect URI `https://app.ajkerhisab.com/api/auth/callback/google`.                                     |
-| API | `TRUST_PROXY`, `RATE_LIMIT_PER_MINUTE`     | Proxy hops in front of the API (default 1); `/v1` limit per client per minute.                                                                      |
-| API | `CORS_ORIGINS`                             | Extra browser origins only (e.g. the marketing site if it ever calls the API). The web app needs none: it uses the same-origin proxy.               |
-| Web | `API_INTERNAL_URL`                         | The API on the Dokploy network (e.g. `http://ajkerhisab-api:4000`). The browser never sees it.                                                      |
+| App | Variable                                   | Notes                                                                                                                                                                                                                       |
+| --- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API | `WEB_ORIGIN`                               | `https://app.ajkerhisab.com`. Better Auth's base URL (emailed links, OAuth callbacks) and the trusted origin for cookies and CSRF. Must be https.                                                                           |
+| API | `API_PUBLIC_URL`                           | `https://api.ajkerhisab.com`. AI applications connect to `/mcp` here; access tokens are bound to `${API_PUBLIC_URL}/mcp` (ADR-0010). Must be https.                                                                         |
+| API | `BETTER_AUTH_SECRET`                       | ≥ 32 random characters (`openssl rand -base64 32`), different per environment. Rotating it signs everyone out.                                                                                                              |
+| API | `SMTP_URL`, `MAIL_FROM`                    | Resend (Q-12, decided 2026-12-23): `smtps://resend:<API key>@smtp.resend.com:465` (2465 if 465 is blocked), from `no-reply@mail.ajkerhisab.com`; SPF, DKIM and DMARC on `mail.ajkerhisab.com`. One API key per environment. |
+| API | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. One OAuth client per environment; redirect URI `https://app.ajkerhisab.com/api/auth/callback/google`.                                                                                                             |
+| API | `TRUST_PROXY`, `RATE_LIMIT_PER_MINUTE`     | Proxy hops in front of the API (default 1); `/v1` limit per client per minute.                                                                                                                                              |
+| API | `CORS_ORIGINS`                             | Extra browser origins only (e.g. the marketing site if it ever calls the API). The web app needs none: it uses the same-origin proxy.                                                                                       |
+| Web | `API_INTERNAL_URL`                         | The API on the Dokploy network (e.g. `http://ajkerhisab-api:4000`). The browser never sees it.                                                                                                                              |
 
 Run **one API replica** until Better Auth's rate-limit storage moves to the database or Redis
 (ADR-0008).
@@ -72,11 +72,13 @@ settings in the same pull request. CI fails until this file matches. Changes to 
 ## Database migrations
 
 - Migrations are SQL files generated by Drizzle Kit and committed under `packages/db/migrations`.
-- They are applied by a **single one-off step per release**, before the new API version starts:
-  `node dist/cli/migrate.js` inside the API image (Dokploy pre-deploy command or a one-off
-  container with the API's `DATABASE_URL`). The API never migrates on boot, so replicas never race.
-  A PostgreSQL advisory lock also serializes accidental concurrent runs. The same step upserts
-  reference data (the feature catalog), so a new environment never starts with an empty catalog.
+- **The API container migrates as it starts** (`node dist/cli/start.js`, the image's `CMD`;
+  decided 2026-12-23 because Dokploy has no step that runs before a new version takes traffic).
+  It applies pending migrations and upserts reference data (the feature catalog) under a
+  PostgreSQL advisory lock, so two containers never migrate at once, then starts the server in
+  the same process. If a migration fails, the container exits before listening and, with the
+  `start-first` update order, the old version keeps serving. `node dist/cli/migrate.js` still
+  migrates alone (by hand, e.g. for a restore drill).
 - **Expand → migrate → contract.** Write backward-compatible migrations: add nullable columns or
   new tables, deploy code that writes both, backfill, then remove the old shape in a later release.
   The currently running API version must keep working on the new schema.
@@ -88,7 +90,7 @@ settings in the same pull request. CI fails until this file matches. Changes to 
 ## Release flow
 
 1. Pull request → CI (lint, typecheck, unit, integration, e2e, build, audit, Docker builds) must pass. Branch protection blocks merging on failure.
-2. Merge to `main` → Dokploy staging rebuilds only the apps whose watch paths changed → migrate → deploy.
+2. Merge to `main` → Dokploy staging rebuilds only the apps whose watch paths changed → the new API container migrates, then serves.
 3. QA on staging.
 4. Promote by fast-forwarding `production` (protected: required checks and approval). Dokploy production deploys the same way.
 

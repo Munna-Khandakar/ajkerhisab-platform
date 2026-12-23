@@ -19,7 +19,9 @@ COPY --from=prune /repo/out/full/ .
 # PUBLIC_* values are embedded in the static files. Never pass secrets.
 ARG PUBLIC_SITE_URL=https://www.ajkerhisab.com
 ARG PUBLIC_APP_URL=https://app.ajkerhisab.com
-ENV PUBLIC_SITE_URL=${PUBLIC_SITE_URL} PUBLIC_APP_URL=${PUBLIC_APP_URL}
+# "true" for staging: every page noindex and robots.txt disallows everything.
+ARG PUBLIC_NOINDEX=false
+ENV PUBLIC_SITE_URL=${PUBLIC_SITE_URL} PUBLIC_APP_URL=${PUBLIC_APP_URL} PUBLIC_NOINDEX=${PUBLIC_NOINDEX}
 RUN pnpm exec turbo run build --filter=@ajkerhisab/marketing...
 
 FROM nginxinc/nginx-unprivileged:1.30-alpine3.24 AS runtime
