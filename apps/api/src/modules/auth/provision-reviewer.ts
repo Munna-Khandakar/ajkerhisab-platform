@@ -39,7 +39,7 @@ import { AUTH } from './auth.tokens.js';
 export async function provisionReviewer(
   app: INestApplicationContext,
   password: string,
-  options: { rotatePassword?: boolean } = {},
+  options: { rotatePassword?: boolean | 'if-different' } = {},
 ) {
   reviewerPasswordSchema.parse(password);
   if (!app.get<AppEnv>(APP_ENV).REVIEWER_LOGIN_ENABLED) {
@@ -84,7 +84,13 @@ export async function provisionReviewer(
         );
       if (!credential?.password)
         throw new Error('Reviewer credential is missing; operator investigation required.');
-      if (options.rotatePassword) {
+      // Compare under the same transaction lock so concurrent starts rotate only once.
+      const rotate =
+        options.rotatePassword === true ||
+        !(await authContext.password.verify({ password, hash: credential.password }));
+      if (rotate && !options.rotatePassword)
+        throw new Error('Existing reviewer password differs; use explicit password rotation.');
+      if (rotate) {
         await tx
           .update(accounts)
           .set({ password: await authContext.password.hash(password) })
@@ -117,11 +123,9 @@ export async function provisionReviewer(
           },
           tx,
         );
-      } else if (!(await authContext.password.verify({ password, hash: credential.password }))) {
-        throw new Error('Existing reviewer password differs; use explicit password rotation.');
       }
       return {
-        status: options.rotatePassword ? ('rotated' as const) : ('exists' as const),
+        status: rotate ? ('rotated' as const) : ('exists' as const),
         workspaceId: marker.workspaceId,
         month: markerData.month,
       };

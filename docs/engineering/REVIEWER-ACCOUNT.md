@@ -55,13 +55,17 @@ marker. A different password is refused unless explicit rotation was requested.
 Set `REVIEWER_LOGIN_ENABLED=true` and supply `REVIEWER_PASSWORD` (16–128 characters)
 as a private API runtime variable. Deploy the updated API with migrations already applied.
 No CLI opt-in is required. Check the API logs for `ReviewerStartup` and verify login using
-steps 3–4 below. The first startup creates the fixture. Subsequent starts verify the password
-and leave existing data unchanged. A mismatch or an unmarked existing identity logs an error
-without stopping normal service. Use the manual rotation procedure for intentional changes.
+steps 3–4 below. The first startup creates the fixture (`created`). For a marked reviewer,
+a matching password preserves sessions and grants (`exists`). A different password updates the
+hash, ends reviewer sessions and revokes AI grants (`rotated`). Reconnect and consent again.
+Financial history is preserved. An unmarked identity or missing credential blocks synchronization
+and logs an error without interrupting normal service.
 
-Remove the password variable after success and leave login enabled. The API clears its process
-variable but cannot clear Dokploy's configuration. If left configured, a later restart can
-recreate a deleted demo account. Keep the secret out of build arguments and client apps.
+Keep the same runtime secret across all API replicas and rollbacks. A stale value can restore
+an old password on restart. Update the private review portal after changing credentials.
+Omitting the variable leaves the stored password in place and disables synchronization.
+A configured secret can recreate a deleted demo on restart. Keep it out of build arguments
+and client apps.
 
 ### Manual alternative
 
@@ -101,7 +105,7 @@ age normally and the original budget remains in its seed month. Rebaseline revie
 the app before a later review; update open bills through normal UI workflows when necessary.
 Never delete posted history to reset a demo.
 
-To rotate the credential, use a new securely supplied password and add `--rotate-password`
+For manual rotation, first update or remove the startup secret in Dokploy. Use a new securely supplied password and add `--rotate-password`
 to the same command (keep `--production` for a production invocation). This revokes that
 account's sessions and AI grants and leaves its financial records untouched. Update the
 secure reviewer credentials and reconnect/re-consent as required. If the account is absent,
