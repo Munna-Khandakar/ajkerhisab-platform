@@ -35,19 +35,6 @@
   color: var(--ah-muted);
   line-height: 1.85;
 }
-.legal-draft {
-  padding: 1.5rem;
-  border: 1px solid var(--ah-warning);
-  border-radius: var(--ah-radius-lg);
-  margin-block-end: 3rem;
-}
-.legal-draft strong {
-  color: var(--ah-warning);
-  font-size: 0.85rem;
-}
-.legal-draft p {
-  margin-block-start: 0.75rem;
-}
 .legal-actions a,
 .legal-contact {
   text-decoration: underline;

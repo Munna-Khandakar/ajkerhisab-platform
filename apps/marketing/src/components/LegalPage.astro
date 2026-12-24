@@ -15,14 +15,12 @@ const home = locale === 'en' ? '/en/' : '/';
 ---
 
 <Base
-  title={`${content.title} — ${l('Review draft', 'পর্যালোচনার খসড়া')} | AjkerHisab`}
-  description={l(
-    'Review draft. Providers, retention details and policy approval are pending.',
-    'পর্যালোচনার খসড়া। সেবাদাতা, তথ্য সংরক্ষণের সময় ও নীতির অনুমোদন বাকি।',
-  )}
+  title={`${content.title} | AjkerHisab`}
+  description={kind === 'privacy'
+    ? l('How AjkerHisab handles your financial records, connected assistants and account data.', 'আজকের হিসাব কীভাবে আপনার আর্থিক রেকর্ড, সংযুক্ত সহকারী ও অ্যাকাউন্টের তথ্য পরিচালনা করে।')
+    : l('Terms for using AjkerHisab accounts, calculators and connected assistants.', 'আজকের হিসাবের অ্যাকাউন্ট, ক্যালকুলেটর ও সংযুক্ত সহকারী ব্যবহারের শর্ত।')}
   lang={locale}
   pagePath={`/${kind}/`}
-  noindex
 >
   <a href="#legal-content" class="skip-link">
     {l('Skip to content', 'মূল বিষয়ে যান')}
@@ -39,22 +37,12 @@ const home = locale === 'en' ? '/en/' : '/';
     </div>
   </header>
   <main id="legal-content" class="landing-container legal-content">
-    <aside class="legal-draft" aria-label={l('Draft status', 'খসড়ার অবস্থা')}>
-      <strong>{l('REVIEW DRAFT · NOT YET EFFECTIVE', 'পর্যালোচনার খসড়া · এখনো কার্যকর নয়')}</strong>
-      <p>
-        {l(
-          'Owner review is required. Providers and retention periods remain unconfirmed. This page is excluded from search indexing and the sitemap.',
-          'মালিকের পর্যালোচনা প্রয়োজন। সেবাদাতা ও তথ্য সংরক্ষণের সময় এখনো নিশ্চিত নয়। এই পেজ সার্চ ইনডেক্স ও সাইটম্যাপ থেকে বাদ রাখা হয়েছে।',
-        )}
-      </p>
-    </aside>
     <p class="eyebrow">AjkerHisab</p>
     <h1>{content.title}</h1>
     <p class="legal-intro">
-      {l(
-        'Prepared from the current product behavior. No effective date has been set.',
-        'বর্তমান পণ্যের কার্যক্রম অনুযায়ী তৈরি। কার্যকর হওয়ার তারিখ এখনো নির্ধারিত হয়নি।',
-      )}
+      <time datetime="2026-12-24">
+        {l('Effective December 24, 2026', '২৪ ডিসেম্বর ২০২৬ থেকে কার্যকর')}
+      </time>
     </p>
     <section>
       <h2>{l('Operator and contact', 'পরিচালক ও যোগাযোগ')}</h2>
@@ -78,7 +66,7 @@ const home = locale === 'en' ? '/en/' : '/';
     <nav class="legal-actions" aria-label={l('Related pages', 'সংশ্লিষ্ট পেজ')}>
       <a href={home}>{l('Back to home', 'হোমে ফিরুন')} ↗</a>
       <a href={`${locale === 'en' ? '/en' : ''}/${kind === 'privacy' ? 'terms' : 'privacy'}/`}>
-        {kind === 'privacy' ? l('Terms draft', 'শর্তের খসড়া') : l('Privacy draft', 'গোপনীয়তার খসড়া')}
+        {kind === 'privacy' ? l('Terms of use', 'ব্যবহারের শর্ত') : l('Privacy notice', 'গোপনীয়তার নোটিশ')}
       </a>
     </nav>
   </main>

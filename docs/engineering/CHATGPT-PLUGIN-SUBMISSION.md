@@ -21,23 +21,26 @@ available MCP operations.
 Unknown fields stay absent from `plugin.json`; do not replace them with guessed values,
 placeholder URLs or empty objects. Keep these decisions current as the owner answers:
 
-| Item                 | Current evidence / next action                                                                                                                                                                                                                                                                                                               |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Verified publisher   | Owner selected **Munna Khondoker** on 2026-12-24; `author.name` and `interface.developerName` match. Owner now reports OpenAI identity verification is **complete** (2026-12-24). This is owner-reported; the portal status has not been independently inspected in this session.                                                            |
-| Public support       | Owner supplied **munnashisad@gmail.com**. Bilingual support pages are prepared at `/support/` and `/en/support/`, with footer links and matching contact details in the legal drafts. Deployment is pending. Set `supportURL` to `https://ajkerhisab.com/en/support/` only after publication and a successful content check without sign-in. |
-| Website              | `https://ajkerhisab.com/en/`; verify publisher identity and plugin coverage before submission.                                                                                                                                                                                                                                               |
-| Privacy and terms    | Live `/en/privacy/` and `/en/terms/` still say **REVIEW DRAFT · NOT YET EFFECTIVE**. Finalize facts and owner approval, publish, inspect both languages, then add their URLs to the manifest.                                                                                                                                                |
-| Data practices       | Confirm app/database/email/backup/monitoring providers and locations, logged fields, retention, deletion timing and exceptions, recipients and any transfers. Use `MARKETING-LAUNCH.md` for the existing legal gaps.                                                                                                                         |
-| Terms                | Confirm effective date, eligibility, account closure/service changes, intellectual property, responsibility and dispute provisions. Draft text is not an approved policy.                                                                                                                                                                    |
-| Country availability | Owner explicitly chose **all countries** on 2026-12-24. `publication.countries` is `[]`, removing country restrictions wherever the directory supports availability. Currency and date behavior remain BDT and Asia/Dhaka.                                                                                                                   |
-| Branding             | Reuse the existing app icon, rendered faithfully as a 512 × 512 PNG. Optional dark icon/brand colors can be added if wanted; their absence does not block submission.                                                                                                                                                                        |
-| Reviewer account     | Owner approved demo@ajkerhisab.com with a restricted password sign-in and atomic synthetic seed (ADR-0011). Implementation is prepared locally; deployment, production provisioning and reviewer-access verification remain pending.                                                                                                         |
-| Demo recording       | Not recorded. Follow the walkthrough below; verify real playback and reviewer access before setting `review.demo_recording_url`.                                                                                                                                                                                                             |
+| Item                 | Current evidence / next action                                                                                                                                                                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Verified publisher   | Owner selected **Munna Khondoker** on 2026-12-24; `author.name` and `interface.developerName` match. Owner now reports OpenAI identity verification is **complete** (2026-12-24). This is owner-reported; the portal status has not been independently inspected in this session. |
+| Public support       | Both public pages returned HTTP 200 without sign-in. Verified Munna Khondoker and the browser email link to **munnashisad@gmail.com** in both languages. Added `https://ajkerhisab.com/en/support/` as `supportURL`.                                                              |
+| Website              | `https://ajkerhisab.com/en/`; verify publisher identity and plugin coverage before submission.                                                                                                                                                                                    |
+| Privacy and terms    | Owner approved both policies effective December 24, 2026. Deploy marketing, verify both languages, then add the English URLs to the manifest.                                                                                                                                     |
+| Data practices       | Default settings reported. No custom server log expiry. Resend standard retention is 30 days. See owner disclosures below.                                                                                                                                                        |
+| Country availability | Owner explicitly chose **all countries** on 2026-12-24. `publication.countries` is `[]`, removing country restrictions wherever the directory supports availability. Currency and date behavior remain BDT and Asia/Dhaka.                                                        |
+| Branding             | Reuse the existing app icon, rendered faithfully as a 512 × 512 PNG. Optional dark icon/brand colors can be added if wanted; their absence does not block submission.                                                                                                             |
+| Reviewer account     | Owner approved demo@ajkerhisab.com with a restricted password sign-in and atomic synthetic seed (ADR-0011). Owner reports production sign-in works. Live ChatGPT review cases remain unverified.                                                                                  |
+| Demo recording       | Not recorded. Follow the walkthrough below; verify real playback and reviewer access before setting `review.demo_recording_url`.                                                                                                                                                  |
 
 Hosting confirmed by the owner on 2026-12-24: the application runs on a **Contabo VPS**, and
 the database runs inside that same VPS. No separate managed database provider was reported.
-The VPS/datacenter country, backup destinations, and log/backup/deleted-account retention
-periods remain unconfirmed. The deployment documents name Resend for operational email.
+Owner confirmed EU hosting, Resend email delivery, no database backups, no analytics
+and no external error monitoring. Owner reports default retention settings.
+[Resend](https://resend.com/security/gdpr) reports US storage and 30 days of email and log retention
+on Free, Pro and Scale plans. Enterprise settings can vary. No fixed server log lifetime is
+asserted. [Docker JSON logs](https://docs.docker.com/engine/logging/drivers/json-file/) have no
+size limit by default. The live logging driver and rotation settings were not inspected.
 These facts do not establish where Contabo or Resend process every category of data; confirm
 the actual configuration before writing location or transfer commitments into the policy.
 
@@ -71,10 +74,7 @@ Sources: [account deletion](../../apps/api/src/modules/users/users.service.ts),
 [email service](../../apps/api/src/modules/mail/mail.service.ts), and
 [backup runbook](PRODUCTION-RUNBOOK.md#b-backups-and-the-restore-drill-p7-09).
 
-The next privacy work is to reconcile these existing behaviors with the actual operational
-settings and draft the final wording. The owner need not invent or recall technical values;
-only unresolved product/policy choices require an owner decision. Continue preparing the
-demo and review materials; the owner reports identity verification is now complete.
+Check the deployed policy text before packaging. The owner reports identity verification is complete.
 
 ## Reviewer access and sample-data setup
 

@@ -46,20 +46,26 @@ test('sharing metadata uses localized, loadable 1200×630 images and matching ro
   }
 });
 
-test('legal drafts are linked, localized and excluded from indexing', async ({ page }) => {
+test('legal pages are linked, localized, dated and indexable', async ({ page }) => {
   await page.goto('/en/');
-  await page.getByRole('link', { name: 'Privacy · draft' }).click();
+  await page.getByRole('link', { name: 'Privacy', exact: true }).click();
   await expect(page).toHaveURL(/\/en\/privacy\//);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy notice');
-  await expect(page.getByLabel('Draft status')).toContainText('NOT YET EFFECTIVE');
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
+  await expect(page.locator('time')).toHaveText('Effective December 24, 2026');
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
   await expect(page.locator('link[hreflang="bn"]')).toHaveAttribute('href', /\/privacy\/$/);
   await page.getByRole('link', { name: 'বাংলা', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('গোপনীয়তার নোটিশ');
-  await page.getByRole('link', { name: 'শর্তের খসড়া' }).click();
+  await expect(page.locator('time')).toHaveAttribute('datetime', '2026-12-24');
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  await page.getByRole('link', { name: 'ব্যবহারের শর্ত' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ব্যবহারের শর্ত');
+  await expect(page.locator('time')).toHaveAttribute('datetime', '2026-12-24');
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
   await page.getByRole('link', { name: 'English', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terms of use');
+  await expect(page.locator('time')).toHaveAttribute('datetime', '2026-12-24');
+  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 });
 
 test('calculator tabs work by keyboard and loan totals reconcile', async ({ page }) => {

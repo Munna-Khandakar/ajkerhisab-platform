@@ -18,6 +18,7 @@
         "longDescription": "Use AjkerHisab to read your personal finance records in Bangladesh: account balances, transactions, monthly summaries, budgets, savings goals and upcoming bills. Record new income, expenses, transfers between your recorded accounts and credit-card payment records after confirming the details. Amounts use Bangladeshi taka (BDT) and dates use Asia/Dhaka. You need an AjkerHisab account with a personal workspace and AI Connect enabled. You choose the permissions to grant and can disconnect access in AjkerHisab. Recording only updates your bookkeeping records; it never moves money or executes payments. The plugin cannot edit, reverse or delete transactions, make investment trades or file tax returns.",
         "category": "Finance",
         "websiteURL": "https://ajkerhisab.com/",
+        "supportURL": "https://ajkerhisab.com/en/support/",
         "logo": "./assets/icon.png",
         "composerIcon": "./assets/icon.png",
         "defaultPrompt": [

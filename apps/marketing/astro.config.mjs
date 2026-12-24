@@ -12,10 +12,7 @@ export default defineConfig({
   trailingSlash: 'ignore',
   i18n: { defaultLocale: 'bn', locales: ['bn', 'en'] },
   redirects: { '/bn/': '/' },
-  integrations: [
-    react(),
-    sitemap({ filter: (page) => !/\/(?:bn|privacy|terms)\/?$/.test(new URL(page).pathname) }),
-  ],
+  integrations: [react(), sitemap({ filter: (page) => !/\/bn\/?$/.test(new URL(page).pathname) })],
   server: { port: Number(process.env.MARKETING_PORT ?? 3000), host: 'localhost' },
   vite: {
     plugins: [tailwindcss()],
