@@ -43,7 +43,7 @@ describe('reviewer startup', () => {
     const env = { ...prod, REVIEWER_PASSWORD: secret };
     await expect(provisionAtStartup(app, env, true)).resolves.toBeUndefined();
     expect(env.REVIEWER_PASSWORD).toBeUndefined();
-    expect(provisionReviewer).toHaveBeenCalledWith(app, secret);
+    expect(provisionReviewer).toHaveBeenCalledWith(app, secret, { rotatePassword: 'if-different' });
     expect(error).toHaveBeenCalledOnce();
     expect(JSON.stringify(error.mock.calls)).not.toContain(secret);
   });

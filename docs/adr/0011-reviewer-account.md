@@ -45,7 +45,10 @@ An email alias alone does not give reviewers independent access to the mailbox.
 - Owner-approved amendment (2026-12-24). Providing the API runtime secret `REVIEWER_PASSWORD`
   with login enabled opts into provisioning before listening, under the same runtime restrictions.
   Only the HTTP server entry point runs this step. A failure logs a sanitized error and allows
-  normal service. Startup never rotates credentials. Remove the runtime secret after creation.
+  normal service. The owner approved password synchronization for the marked demo account.
+  Compare the configured secret under the provisioning lock. A mismatch invokes the audited
+  rotation and revocation path. A match preserves access. Omitting the secret skips setup.
+  All replicas must use the same secret, including on rollback.
 
 ## Consequences
 

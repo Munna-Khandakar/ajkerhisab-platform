@@ -2,7 +2,7 @@
 
 ## Automatic reviewer setup (2026-12-24)
 
-- API startup supports opt-in reviewer creation and atomic seeding. Password rotation remains manual. Production setup and login verification are pending.
+- API startup supports opt-in reviewer creation and atomic seeding. An owner-approved runtime password change rotates only the marked reviewer credential and revokes its sessions and grants. Matching restarts preserve access. Production setup and login verification are pending.
 
 ## Restricted reviewer login and seed (2026-12-24)
 

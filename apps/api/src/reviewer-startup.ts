@@ -18,7 +18,7 @@ export async function provisionAtStartup(
     return;
   }
   try {
-    const result = await provisionReviewer(app, password.data);
+    const result = await provisionReviewer(app, password.data, { rotatePassword: 'if-different' });
     Logger.log(
       `Reviewer account ${result.status}, fixture month ${result.month}.`,
       'ReviewerStartup',
@@ -27,7 +27,7 @@ export async function provisionAtStartup(
   } catch {
     // Do not expose database errors or block normal users over an optional demo account.
     Logger.error(
-      'Reviewer setup failed. Check account state and password. Startup cannot rotate credentials.',
+      'Reviewer setup failed. Check the reviewer account, provisioning marker and database.',
       'ReviewerStartup',
     );
     return;

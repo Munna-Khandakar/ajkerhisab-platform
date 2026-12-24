@@ -26,6 +26,16 @@ describe('reviewer account and synthetic seed', () => {
   let h: Harness;
   const password = randomUUID();
   let workspaceId: string;
+  const startup = (secret: string) =>
+    provisionAtStartup(
+      h.app,
+      {
+        ...process.env,
+        REVIEWER_LOGIN_ENABLED: 'true',
+        REVIEWER_PASSWORD: secret,
+      },
+      false,
+    );
   const login = (email = REVIEWER_EMAIL, secret = password) =>
     h.http
       .post('/api/auth/sign-in/email')
@@ -64,7 +74,9 @@ describe('reviewer account and synthetic seed', () => {
     await h.database.db
       .insert(users)
       .values({ email: REVIEWER_EMAIL, name: 'Existing identity', emailVerified: false });
-    await expect(provisionReviewer(h.app, password)).rejects.toThrow('Refusing to take over');
+    await expect(
+      provisionReviewer(h.app, password, { rotatePassword: 'if-different' }),
+    ).rejects.toThrow('Refusing to take over');
     const [unchanged] = await h.database.db
       .select()
       .from(users)
@@ -85,14 +97,7 @@ describe('reviewer account and synthetic seed', () => {
     ).toHaveLength(0);
   });
   it('is atomic/idempotent under concurrent provisioning and reconciles the ledger', async () => {
-    const results = await Promise.all([
-      provisionAtStartup(
-        h.app,
-        { ...process.env, REVIEWER_LOGIN_ENABLED: 'true', REVIEWER_PASSWORD: password },
-        false,
-      ),
-      provisionReviewer(h.app, password),
-    ]);
+    const results = await Promise.all([startup(password), provisionReviewer(h.app, password)]);
     expect(results.map((r) => r?.status).sort()).toEqual(['created', 'exists']);
     workspaceId = results[0]!.workspaceId;
     expect(results[1]!.workspaceId).toBe(workspaceId);
@@ -186,22 +191,25 @@ describe('reviewer account and synthetic seed', () => {
     ]);
     expect(grant.accessToken).toBeTruthy();
     expect(grant.refreshToken).toBeTruthy();
+    const connection = h.app.get(AiConnectService, { strict: false });
+    expect((await startup(password))?.status).toBe('exists');
+    await h.http.get('/v1/me').set('Cookie', cookie).expect(200);
+    expect(await connection.verifyAccessToken(grant.accessToken)).toBeTruthy();
     const rotated = randomUUID();
-    expect((await provisionReviewer(h.app, rotated, { rotatePassword: true })).status).toBe(
-      'rotated',
-    );
+    await expect(provisionReviewer(h.app, rotated)).rejects.toThrow('explicit password rotation');
+    const starts = await Promise.all([startup(rotated), startup(rotated)]);
+    expect(starts.map((r) => r?.status).sort()).toEqual(['exists', 'rotated']);
     await h.http.get('/v1/me').set('Cookie', cookie).expect(401);
     await login().expect(401);
     await login(REVIEWER_EMAIL, rotated).expect(200);
-    const connection = h.app.get(AiConnectService, {
-      strict: false,
-    });
     expect(await connection.verifyAccessToken(grant.accessToken)).toBeNull();
     const events = await h.database.db
       .select()
       .from(auditEvents)
       .where(eq(auditEvents.workspaceId, workspaceId));
     expect(JSON.stringify(events)).not.toContain(password);
+    expect(JSON.stringify(events)).not.toContain(rotated);
+    expect(events.filter((e) => e.action === 'auth.reviewer_password_rotated')).toHaveLength(1);
     expect(
       await h.database.db
         .select()

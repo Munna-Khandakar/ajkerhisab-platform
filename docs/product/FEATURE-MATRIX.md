@@ -119,7 +119,7 @@
 
 Reviewer password access and synthetic fixture: tested locally (unit, integration and desktop/mobile browser);
 fixed `demo@ajkerhisab.com`, optional/default off, [ADR-0011](../adr/0011-reviewer-account.md).
-Optional API startup provisioning uses the same fixture. Production setup and reviewer login verification remain pending.
+Optional API startup provisioning synchronizes the marked reviewer password and preserves ledger history. Production setup and reviewer login verification remain pending.
 
 ## Marketing site
 
