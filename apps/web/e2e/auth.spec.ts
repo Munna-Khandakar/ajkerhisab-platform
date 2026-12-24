@@ -16,6 +16,42 @@ test('validates the email before sending a link', async ({ page }) => {
   await expect(page.getByText('Enter a valid email address.')).toBeVisible();
 });
 
+test('reviewer password opens the seeded workspace without email access', async ({ page }) => {
+  await page.goto('/sign-in');
+  await page.getByRole('button', { name: 'Reviewer sign-in', exact: true }).click();
+  await expect(page.getByLabel('Email address')).toHaveValue('demo@ajkerhisab.com');
+  await expect(page.getByLabel('Email address')).toHaveAttribute('readonly', '');
+  await page.getByLabel('Password', { exact: true }).fill('incorrect-reviewer-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(
+    page.getByText('Sign-in failed. Check the reviewer password and try again.'),
+  ).toBeVisible();
+  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_REVIEWER_PASSWORD!);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/accounts');
+  await expect(page.getByText('Plugin Review Cash', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Plugin Review Bank', { exact: true }).first()).toBeVisible();
+});
+
+test('reviewer form validates and remains usable in Bangla dark mode at narrow widths', async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto('/sign-in');
+  await page.getByRole('button', { name: 'বাংলা', exact: true }).click();
+  await page.getByRole('button', { name: 'পর্যালোচকের সাইন ইন', exact: true }).click();
+  await page.getByRole('button', { name: 'সাইন ইন করুন', exact: true }).click();
+  await expect(page.getByText('পর্যালোচকের পাসওয়ার্ড লিখুন।')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({
+    path: testInfo.outputPath('reviewer-sign-in-bn-dark.png'),
+    fullPage: true,
+  });
+});
+
 test('switches the sign-in page to Bangla', async ({ page }) => {
   await page.goto('/sign-in');
   await page.getByRole('button', { name: 'বাংলা' }).click();

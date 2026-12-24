@@ -113,9 +113,10 @@ export class CategoriesService {
     actorUserId: string,
     input: NewCategory,
     requestId: string,
+    db: Database = this.database.db,
   ): Promise<Category> {
     try {
-      return await this.database.db.transaction(async (tx) => {
+      return await db.transaction(async (tx) => {
         await this.defaults.ensure(tx, workspaceId, await this.defaults.localeOf(tx, actorUserId));
         if (input.parentId)
           await this.assertValidParent(tx, workspaceId, input.parentId, input.kind);

@@ -23,6 +23,7 @@ import {
 } from '@ajkerhisab/db';
 import type { AppEnv } from '../../config/env.js';
 import { expireIdleGrants, personalWorkspaceId } from '../ai-connect/grant-lifecycle.js';
+import { REVIEWER_DISABLED_PATHS, validateReviewerSignIn } from './reviewer-auth.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { MailService } from '../mail/mail.service.js';
 
@@ -105,6 +106,7 @@ export function createAuth({ env, db, mail, audit, cimdFetch }: AuthDeps) {
       '/revoke-sessions',
       '/revoke-other-sessions',
       '/update-user',
+      ...REVIEWER_DISABLED_PATHS,
       ...DISABLED_OAUTH_PATHS,
     ],
     database: drizzleAdapter(db, {
@@ -126,8 +128,14 @@ export function createAuth({ env, db, mail, audit, cimdFetch }: AuthDeps) {
         oauthClientAssertions,
       },
     }),
-    // Passwords are not offered: Google or a one-time email link (approved prototype).
-    emailAndPassword: { enabled: false },
+    // ADR-0011: optional pre-provisioned reviewer only; the before hook enforces the identity.
+    emailAndPassword: {
+      enabled: env.REVIEWER_LOGIN_ENABLED,
+      disableSignUp: true,
+      requireEmailVerification: true,
+      minPasswordLength: 16,
+      maxPasswordLength: 128,
+    },
     socialProviders: env.GOOGLE_ENABLED
       ? {
           google: {
@@ -156,6 +164,7 @@ export function createAuth({ env, db, mail, audit, cimdFetch }: AuthDeps) {
       storage: 'memory', // single API instance (ADR-0008); move to the database or Redis when scaling out
       customRules: {
         '/sign-in/magic-link': { window: 300, max: 5 },
+        '/sign-in/email': { window: 300, max: 5 },
         '/sign-in/social': { window: 60, max: 10 },
         '/oauth2/authorize': { window: 60, max: 20 },
         '/oauth2/token': { window: 60, max: 30 },
@@ -206,11 +215,26 @@ export function createAuth({ env, db, mail, audit, cimdFetch }: AuthDeps) {
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/sign-in/email') {
+          ctx.body = validateReviewerSignIn(env.REVIEWER_LOGIN_ENABLED, ctx.body);
+          return;
+        }
         // Expire idle grants before Better Auth looks for remembered consent, so an expired
         // grant leads to the consent screen rather than a token the API would refuse.
         if (ctx.path !== '/oauth2/authorize') return;
         const session = await getSessionFromCtx(ctx);
         if (session) await expireIdleGrants(db, session.user.id, (e, tx) => audit.record(e, tx));
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== '/sign-in/email') return;
+        const result: unknown = ctx.context.returned;
+        if (result && typeof result === 'object' && 'token' in result) {
+          // The session is delivered in the HttpOnly cookie, never in browser-readable JSON.
+          return ctx.json({
+            redirect: 'redirect' in result ? result.redirect : false,
+            url: 'url' in result ? result.url : null,
+          });
+        }
       }),
     },
     databaseHooks: {

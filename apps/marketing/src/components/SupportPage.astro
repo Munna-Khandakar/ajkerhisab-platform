@@ -1,0 +1,71 @@
+---
+import { Brand, ThemeToggle } from '@ajkerhisab/ui';
+import Base from '../layouts/Base.astro';
+import { publisher } from '../lib/publisher';
+
+interface Props {
+  locale: 'en' | 'bn';
+}
+const { locale } = Astro.props;
+const l = (en: string, bn: string) => (locale === 'bn' ? bn : en);
+const prefix = locale === 'en' ? '/en' : '';
+const home = `${prefix}/`;
+---
+
+<Base
+  title={`${l('Support', 'সহায়তা')} | AjkerHisab`}
+  description={l(
+    'Contact Munna Khondoker for help with AjkerHisab, AI Connect or your account.',
+    'আজকের হিসাব, AI Connect বা আপনার অ্যাকাউন্টের সহায়তার জন্য Munna Khondoker-এর সঙ্গে যোগাযোগ করুন।',
+  )}
+  lang={locale}
+  pagePath="/support/"
+>
+  <a href="#support-content" class="skip-link">
+    {l('Skip to content', 'মূল বিষয়ে যান')}
+  </a>
+  <header class="landing-container legal-header flex-wrap">
+    <a href={home} aria-label={l('AjkerHisab home', 'আজকের হিসাব হোম')}>
+      <Brand />
+    </a>
+    <div class="legal-actions">
+      <a href={locale === 'en' ? '/support/' : '/en/support/'} lang={locale === 'en' ? 'bn' : 'en'}>
+        {locale === 'en' ? 'বাংলা' : 'English'}
+      </a>
+      <ThemeToggle client:load label={l('Toggle theme', 'থিম বদলান')} />
+    </div>
+  </header>
+  <main id="support-content" class="landing-container legal-content">
+    <p class="eyebrow">AjkerHisab</p>
+    <h1>{l('How can we help?', 'কীভাবে সাহায্য করতে পারি?')}</h1>
+    <p>
+      {l(
+        'Get help with signing in, AI Connect, your financial records or a question about your data.',
+        'সাইন ইন, AI Connect, আপনার আর্থিক রেকর্ড বা তথ্যসংক্রান্ত প্রশ্নের জন্য যোগাযোগ করুন।',
+      )}
+    </p>
+    <section aria-labelledby="contact-heading">
+      <h2 id="contact-heading">{l('Email support', 'ইমেইলে সহায়তা')}</h2>
+      <p>
+        {l('AjkerHisab is operated by', 'আজকের হিসাব পরিচালনা করেন')}{' '}
+        <span lang="en">{publisher.name}</span>{l('.', '।')}
+      </p>
+      <p>
+        <a class="legal-contact" href={`mailto:${publisher.supportEmail}`}>
+          {publisher.supportEmail}
+        </a>
+      </p>
+      <p>
+        {l(
+          'Describe the issue and the page where it happened. Leave passwords, sign-in links and access tokens out of your message.',
+          'সমস্যাটি এবং কোন পেজে হয়েছে তা লিখুন। বার্তায় পাসওয়ার্ড, সাইন ইন লিংক বা অ্যাক্সেস টোকেন দেবেন না।',
+        )}
+      </p>
+    </section>
+    <nav class="legal-actions flex-wrap" aria-label={l('Related pages', 'সংশ্লিষ্ট পেজ')}>
+      <a href={home}>{l('Back to home', 'হোমে ফিরুন')}</a>
+      <a href={`${prefix}/privacy/`}>{l('Privacy · draft', 'গোপনীয়তা · খসড়া')}</a>
+      <a href={`${prefix}/terms/`}>{l('Terms · draft', 'ব্যবহারের শর্ত · খসড়া')}</a>
+    </nav>
+  </main>
+</Base>

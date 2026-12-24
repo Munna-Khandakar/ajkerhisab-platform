@@ -14,6 +14,7 @@ import {
   featureCatalog,
   featureInterests,
   workspaceFeatures,
+  type Database,
   type DatabaseHandle,
 } from '@ajkerhisab/db';
 import { endGrants } from '../ai-connect/grant-lifecycle.js';
@@ -69,8 +70,9 @@ export class FeaturesService {
     enabled: boolean,
     actorUserId: string,
     requestId: string,
+    db: Database = this.database.db,
   ) {
-    await this.database.db.transaction(async (tx) => {
+    await db.transaction(async (tx) => {
       const [feature] = await tx
         .select()
         .from(featureCatalog)

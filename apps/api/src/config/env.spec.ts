@@ -13,6 +13,7 @@ describe('parseEnv', () => {
     expect(env.NODE_ENV).toBe('development');
     expect(env.OPENAPI_ENABLED).toBe(true);
     expect(env.GOOGLE_ENABLED).toBe(false);
+    expect(env.REVIEWER_LOGIN_ENABLED).toBe(false);
     expect(env.TRUSTED_ORIGINS).toEqual(['http://localhost:3001']);
   });
 

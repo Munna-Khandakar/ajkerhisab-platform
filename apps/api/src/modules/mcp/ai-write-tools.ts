@@ -95,6 +95,7 @@ export class AiWriteTools {
     title: 'Record a transaction',
     description:
       'Records an income, expense, transfer or credit-card payment in AjkerHisab right away. ' +
+      'Bookkeeping only: it does not move money, send a bank transfer or execute a card payment. ' +
       'Get account ids from list_accounts and category or payee ids from ' +
       'list_categories_and_payees. Confirm the details with the user first: you cannot edit, ' +
       'reverse or delete it afterwards (the user can, in AjkerHisab).',

@@ -102,19 +102,24 @@
 
 ## AI Connect (MCP)
 
-| Feature                               | Sub-feature                                            | Status                                                             |
-| ------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
-| Compatibility spike                   | ChatGPT, Claude, other clients                         | Done (P6-01, desk research and local proof; live tests on staging) |
-| MCP transport and OAuth authorization | OAuth server, consent screen, grants, token check      | Tested (P6-02 OAuth and consent; P6-03 transport)                  |
-| Read tools                            | accounts, transactions, summary, budgets, goals, bills | Tested (P6-03)                                                     |
-| Record tool                           | record income, expense, transfer, card payment         | Tested (P6-04, replaces drafts: decided 2026-12-23)                |
-| Approvals                             | review, approve, reject                                | Not planned (no drafts: AI records directly, 2026-12-23)           |
-| Connected applications                | list, details, last use, expiry                        | Tested (P6-05)                                                     |
-| Revocation                            | Disconnect; stops the next call; records stay          | Tested (P6-05)                                                     |
-| Activity audit                        | —                                                      | Tested (P6-06: every tool call with its result, Activity tab)      |
-| Tool explorer                         | —                                                      | Tested (P6-06: read tools with the grant's own scopes)             |
-| Rate limiting                         | —                                                      | Tested (P6-03: per grant and per user; shown in P6-06)             |
-| Security tests                        | tokens, grants, tool surface, kill switches, redaction | Tested (P6-07, SECURITY.md §12 MCP rows)                           |
+| Feature                               | Sub-feature                                                  | Status                                                                                                                                                               |
+| ------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Compatibility spike                   | ChatGPT, Claude, other clients                               | Done (P6-01, desk research and local proof; live tests on staging)                                                                                                   |
+| MCP transport and OAuth authorization | OAuth server, consent screen, grants, token check            | Tested (P6-02 OAuth and consent; P6-03 transport)                                                                                                                    |
+| Read tools                            | accounts, transactions, summary, budgets, goals, bills       | Tested (P6-03)                                                                                                                                                       |
+| Record tool                           | record income, expense, transfer, card payment               | Tested (P6-04, replaces drafts: decided 2026-12-23)                                                                                                                  |
+| Approvals                             | review, approve, reject                                      | Not planned (no drafts: AI records directly, 2026-12-23)                                                                                                             |
+| Connected applications                | list, details, last use, expiry                              | Tested (P6-05)                                                                                                                                                       |
+| Revocation                            | Disconnect; stops the next call; records stay                | Tested (P6-05)                                                                                                                                                       |
+| Activity audit                        | —                                                            | Tested (P6-06: every tool call with its result, Activity tab)                                                                                                        |
+| Tool explorer                         | —                                                            | Tested (P6-06: read tools with the grant's own scopes)                                                                                                               |
+| Rate limiting                         | —                                                            | Tested (P6-03: per grant and per user; shown in P6-06)                                                                                                               |
+| Security tests                        | tokens, grants, tool surface, kill switches, redaction       | Tested (P6-07, SECURITY.md §12 MCP rows)                                                                                                                             |
+| ChatGPT directory publication         | package, listing, review cases, demo, publisher verification | In preparation — [submission checklist](../engineering/CHATGPT-PLUGIN-SUBMISSION.md); final policies, reviewer access, live review evidence and portal steps pending |
+
+Reviewer password access and synthetic fixture: tested locally (unit, integration and desktop/mobile browser);
+fixed `demo@ajkerhisab.com`, optional/default off, [ADR-0011](../adr/0011-reviewer-account.md).
+Production deployment/provisioning and actual reviewer login remain pending.
 
 ## Marketing site
 
@@ -124,7 +129,8 @@
 | Public calculators (islands)      | Tested — savings, fixed-rate loan EMI, and manual ordinary-income tax estimate; en/bn, browser-only, local scenario download and print/PDF. Full gross-income tax preparation remains outside this public subset. |
 | Coming Soon section               | Tested — six grouped cards; links to the existing workspace feature catalog; no public notification collection                                                                                                    |
 | FAQ                               | Tested — native details, localized answers matching current product availability                                                                                                                                  |
-| Privacy policy and terms          | Review drafts — bilingual pages and footer links; visibly not effective, noindex, excluded from sitemap. Operator identity/contact, providers, retention and owner approval pending.                              |
+| Privacy policy and terms          | Review drafts — bilingual pages and footer links; visibly not effective, noindex, excluded from sitemap. Owner-supplied operator/contact added; providers, retention and policy approval pending.                 |
+| Public support                    | Prepared — bilingual support pages and footer links using the owner-supplied name and email; production publication and live verification pending.                                                                |
 | SEO, metadata, sitemap            | Implemented — localized Open Graph/Twitter images and alt text, canonical/language alternates, sitemap and host-aware robots. Launch-domain configuration must be confirmed before deployment.                    |
 
 The marketing page presents accounts as available, and transactions, budgets, goals, AI

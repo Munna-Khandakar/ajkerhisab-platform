@@ -1,4 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
+
+// Ephemeral credentials for the local test database only; inherited by Playwright workers.
+process.env.E2E_REVIEWER_PASSWORD ??= randomBytes(24).toString('base64url');
 
 /**
  * End-to-end tests run the production builds of the web app and the API against the test
@@ -22,7 +26,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'node dist/main.js',
+      command: 'node dist/cli/provision-reviewer.js --rotate-password && node dist/main.js',
       cwd: '../api',
       url: `http://127.0.0.1:${apiPort}/health/ready`,
       reuseExistingServer: false,
@@ -44,6 +48,9 @@ export default defineConfig({
         GOOGLE_CLIENT_ID: '',
         GOOGLE_CLIENT_SECRET: '',
         OPENAPI_ENABLED: 'false',
+        REVIEWER_LOGIN_ENABLED: 'true',
+        REVIEWER_PROVISION_ALLOWED: 'true',
+        REVIEWER_PASSWORD: process.env.E2E_REVIEWER_PASSWORD,
       },
     },
     {

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "ajkerhisab": {
+      "type": "streamable-http",
+      "url": "https://api.ajkerhisab.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://app.ajkerhisab.com/api/auth/oauth2/authorize",
+            "tokenUrl": "https://app.ajkerhisab.com/api/auth/oauth2/token",
+            "client": { "mode": "cimd" }
+          }
+        }
+      }
+    }
+  }
+}

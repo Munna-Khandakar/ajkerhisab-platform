@@ -48,7 +48,7 @@ test('legacy Bangla links redirect and the sitemap lists only canonical pages', 
   const urls = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(
     (match) => new URL(match[1]!).pathname.replace(/\/$/, '') || '/',
   );
-  expect(urls.sort()).toEqual(['/', '/en']);
+  expect(urls.sort()).toEqual(['/', '/en', '/en/support', '/support']);
 });
 
 test('renders the English landing page at /en/', async ({ page }) => {

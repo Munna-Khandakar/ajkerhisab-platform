@@ -17,6 +17,10 @@ export class AuthController {
   @Public()
   @Get('providers')
   providers(): AuthProviders {
-    return { google: this.env.GOOGLE_ENABLED, email: true };
+    return {
+      google: this.env.GOOGLE_ENABLED,
+      email: true,
+      reviewerPassword: this.env.REVIEWER_LOGIN_ENABLED,
+    };
   }
 }

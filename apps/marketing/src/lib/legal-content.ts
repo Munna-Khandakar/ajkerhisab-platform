@@ -61,8 +61,8 @@ export function legalContent(kind: 'privacy' | 'terms', locale: Locale) {
           [
             l('Terms awaiting approval', 'অনুমোদনের অপেক্ষায় থাকা শর্ত'),
             l(
-              'The operator’s identity and contact, effective date, eligibility, service changes, account closure, intellectual property, responsibility and dispute provisions must be reviewed and approved before these terms take effect. This draft intentionally does not invent those provisions.',
-              'পরিচালকের পরিচয় ও যোগাযোগ, কার্যকর হওয়ার তারিখ, ব্যবহারকারীর যোগ্যতা, সেবার পরিবর্তন, অ্যাকাউন্ট বন্ধ, মেধাস্বত্ব, দায়বদ্ধতা ও বিরোধসংক্রান্ত শর্ত কার্যকর হওয়ার আগে পর্যালোচনা ও অনুমোদন করতে হবে। এসব বিষয়ে এই খসড়ায় অনুমানভিত্তিক শর্ত দেওয়া হয়নি।',
+              'The effective date, eligibility, service changes, account closure, intellectual property, responsibility and dispute provisions must be reviewed and approved before these terms take effect. This draft intentionally does not invent those provisions.',
+              'কার্যকর হওয়ার তারিখ, ব্যবহারকারীর যোগ্যতা, সেবার পরিবর্তন, অ্যাকাউন্ট বন্ধ, মেধাস্বত্ব, দায়বদ্ধতা ও বিরোধসংক্রান্ত শর্ত কার্যকর হওয়ার আগে পর্যালোচনা ও অনুমোদন করতে হবে। এসব বিষয়ে এই খসড়ায় অনুমানভিত্তিক শর্ত দেওয়া হয়নি।',
             ),
           ],
         ],

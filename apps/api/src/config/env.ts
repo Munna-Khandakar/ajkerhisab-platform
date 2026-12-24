@@ -45,6 +45,8 @@ export const envSchema = z
     BETTER_AUTH_SECRET: z.string().min(32, 'must be at least 32 characters'),
     GOOGLE_CLIENT_ID: optionalSecret,
     GOOGLE_CLIENT_SECRET: optionalSecret,
+    /** Optional password sign-in for the pre-provisioned demo account only. */
+    REVIEWER_LOGIN_ENABLED: booleanString.default(false),
 
     /** SMTP for sign-in emails. Locally Mailpit: smtp://127.0.0.1:1025 */
     SMTP_URL: z.string().regex(/^smtps?:\/\//, 'must be an smtp:// or smtps:// URL'),

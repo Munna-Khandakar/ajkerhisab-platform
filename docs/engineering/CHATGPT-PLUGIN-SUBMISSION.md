@@ -1,0 +1,284 @@
+# AjkerHisab ChatGPT plugin submission
+
+Status: **preparation in progress, not ready to submit** (2026-12-24). The existing NestJS
+MCP server remains the backend. This increment does not deploy, change authentication,
+connect a local database to production, create a cloud plugin or submit a listing.
+
+Source: [`integrations/chatgpt/ajkerhisab`](../../integrations/chatgpt/ajkerhisab).
+Use the same identity if a private development connection already exists; do not create a
+duplicate plugin merely to prepare an upload. An Ajker Hisab connection is available in the
+current authoring session, but its account/data have not been inspected or used for review.
+
+## Listing draft and decisions
+
+The package contains the proposed listing, three starter prompts, five positive and three
+negative review cases, the live MCP URL and CIMD OAuth configuration, and release notes.
+The name is **AjkerHisab**, subtitle **Your finances in Bangladesh**, category **Finance**.
+Only the existing eight tools are advertised. The commerce declaration is false: the product
+has no purchases, billing or actual funds movement. Future features are not advertised as
+available MCP operations.
+
+Unknown fields stay absent from `plugin.json`; do not replace them with guessed values,
+placeholder URLs or empty objects. Keep these decisions current as the owner answers:
+
+| Item                 | Current evidence / next action                                                                                                                                                                                                                                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Verified publisher   | Owner selected **Munna Khondoker** on 2026-12-24; `author.name` and `interface.developerName` match. Owner now reports OpenAI identity verification is **complete** (2026-12-24). This is owner-reported; the portal status has not been independently inspected in this session.                                                            |
+| Public support       | Owner supplied **munnashisad@gmail.com**. Bilingual support pages are prepared at `/support/` and `/en/support/`, with footer links and matching contact details in the legal drafts. Deployment is pending. Set `supportURL` to `https://ajkerhisab.com/en/support/` only after publication and a successful content check without sign-in. |
+| Website              | `https://ajkerhisab.com/en/`; verify publisher identity and plugin coverage before submission.                                                                                                                                                                                                                                               |
+| Privacy and terms    | Live `/en/privacy/` and `/en/terms/` still say **REVIEW DRAFT · NOT YET EFFECTIVE**. Finalize facts and owner approval, publish, inspect both languages, then add their URLs to the manifest.                                                                                                                                                |
+| Data practices       | Confirm app/database/email/backup/monitoring providers and locations, logged fields, retention, deletion timing and exceptions, recipients and any transfers. Use `MARKETING-LAUNCH.md` for the existing legal gaps.                                                                                                                         |
+| Terms                | Confirm effective date, eligibility, account closure/service changes, intellectual property, responsibility and dispute provisions. Draft text is not an approved policy.                                                                                                                                                                    |
+| Country availability | Owner explicitly chose **all countries** on 2026-12-24. `publication.countries` is `[]`, removing country restrictions wherever the directory supports availability. Currency and date behavior remain BDT and Asia/Dhaka.                                                                                                                   |
+| Branding             | Reuse the existing app icon, rendered faithfully as a 512 × 512 PNG. Optional dark icon/brand colors can be added if wanted; their absence does not block submission.                                                                                                                                                                        |
+| Reviewer account     | Owner approved demo@ajkerhisab.com with a restricted password sign-in and atomic synthetic seed (ADR-0011). Implementation is prepared locally; deployment, production provisioning and reviewer-access verification remain pending.                                                                                                         |
+| Demo recording       | Not recorded. Follow the walkthrough below; verify real playback and reviewer access before setting `review.demo_recording_url`.                                                                                                                                                                                                             |
+
+Hosting confirmed by the owner on 2026-12-24: the application runs on a **Contabo VPS**, and
+the database runs inside that same VPS. No separate managed database provider was reported.
+The VPS/datacenter country, backup destinations, and log/backup/deleted-account retention
+periods remain unconfirmed. The deployment documents name Resend for operational email.
+These facts do not establish where Contabo or Resend process every category of data; confirm
+the actual configuration before writing location or transfer commitments into the policy.
+
+The privacy policy must cover the MCP connection's actual behavior: financial records read
+by the authorized client, records written at the user's request, workspace/scope consent,
+revocation and idle expiry, audit event collection/retention, and data export/deletion.
+Disconnecting stops future access; do not promise that it erases data already returned to an
+external client. Confirm third-party data practices instead of inventing commitments.
+
+## Privacy facts established from the repository
+
+Source inspection on 2026-12-24 establishes the behavior below. This is not a production
+configuration inspection or a final published policy; operational logs, provider copies and
+backups have their own settings. Expiry of access is not evidence of physical data deletion.
+
+| Area                                | Source-established behavior                                                                                                                                                                                                                                                                                                                      | Remaining uncertainty                                                                                                                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account deletion                    | `UsersService.deleteAccount` requires recent sign-in and matching email confirmation. In one transaction it deletes the user and workspaces they solely own, including workspace records; it removes their account-level audit events and leaves an anonymous `user.deleted` audit event. No delayed-deletion grace period is implemented there. | Copies in backups and external providers, and any operator retention obligations, need separate confirmation. Do not claim deletion from every copy at transaction commit.                                                                               |
+| Financial records and audit history | No scheduled age-based purge was found for posted financial records or the audit history in the inspected application services. Normal transaction corrections preserve history; deletion of a solely owned workspace is a separate account-deletion path.                                                                                       | A general retention policy and actual infrastructure settings have not been established. Do not present an arbitrary fixed duration as implemented.                                                                                                      |
+| CSV import previews                 | Uncommitted previews become eligible for removal after 24 hours; a sweep runs hourly and shortly after application startup. A workspace keeps at most five open previews.                                                                                                                                                                        | Cleanup can lag expiry or be delayed during downtime. Do not promise every preview is physically removed exactly at 24 hours. Committed financial records follow ledger rules.                                                                           |
+| Authentication                      | App sessions have a 30-day lifetime renewed at most daily; magic sign-in links expire after ten minutes. MCP access tokens last 15 minutes; refresh tokens last 90 days; grants expire after 90 days without successful use.                                                                                                                     | These are validity windows, not a verified physical-retention schedule for expired auth rows or provider records.                                                                                                                                        |
+| AI access and audit                 | The user approves workspace-bound scopes and can Disconnect. The gate checks the grant on each call; ending a grant revokes refresh tokens and remembered consent. Tool audits identify action/client/result/error code, avoiding tool arguments and financial amounts.                                                                          | Disconnect does not retract information previously returned to an external client. Audit/log/backup retention still needs verification.                                                                                                                  |
+| Hosting and email                   | Owner confirms app and database share a Contabo VPS. Deployment docs specify Resend for sign-in email; the mail service uses the configured SMTP transport and avoids logging the recipient and sign-in link.                                                                                                                                    | Datacenter location, actual provider configuration, backup destination/window, VPS/container/proxy log rotation and external email retention have not been inspected. The runbook's suggested 30 daily backups are not evidence that this is configured. |
+
+Sources: [account deletion](../../apps/api/src/modules/users/users.service.ts),
+[import cleanup](../../apps/api/src/modules/transactions/imports.service.ts),
+[authentication configuration](../../apps/api/src/modules/auth/auth.factory.ts),
+[AI grant lifecycle](../../apps/api/src/modules/ai-connect/grant-lifecycle.ts),
+[AI lifetimes](../../packages/contracts/src/ai-connect.ts),
+[tool gate](../../apps/api/src/modules/mcp/ai-tool-gate.ts),
+[email service](../../apps/api/src/modules/mail/mail.service.ts), and
+[backup runbook](PRODUCTION-RUNBOOK.md#b-backups-and-the-restore-drill-p7-09).
+
+The next privacy work is to reconcile these existing behaviors with the actual operational
+settings and draft the final wording. The owner need not invent or recall technical values;
+only unresolved product/policy choices require an owner decision. Continue preparing the
+demo and review materials; the owner reports identity verification is now complete.
+
+## Reviewer access and sample-data setup
+
+The owner approved a restricted password login and synthetic seed for the fixed
+**demo@ajkerhisab.com** identity on 2026-12-24, recorded in
+[ADR-0011](../adr/0011-reviewer-account.md). Normal users retain email-link/Google sign-in.
+The optional reviewer method uses Better Auth, a normal session, workspace checks and OAuth
+consent; it does not grant unrestricted access or depend on a mailbox. The implementation
+is local until an approved deployment and production provisioning have actually succeeded.
+Use [REVIEWER-ACCOUNT.md](REVIEWER-ACCOUNT.md) for guarded provisioning and rotation commands.
+
+Store credentials, the exact login URL, account email, workspace and sign-in instructions
+only in the portal's secure reviewer-access fields. Never put them in this repository, ZIP,
+public listing or recording. Keep the account usable for subsequent reviews.
+
+The automated seed creates the following fixture through the normal domain services. It
+uses the seed month, dates transactions on that month's first day, and dates opening balances
+on the last day of the previous month; the December 2026 examples below describe the initial
+submission expectations. No production seed has been run. Adjust month/date-specific cases
+if first provisioning happens in a different month, then validate against actual tool results.
+Set the workspace language to English for reproducible labels, keep the currency BDT, and
+enable Personal Finance and AI Connect. Ensure no other active financial accounts, posted
+transactions, budgets, goals or open bills affect the expectations.
+
+| Setup                    | Value                                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------- |
+| Asset account            | `Plugin Review Cash`, cash, opening balance ৳10,000.00 dated 2026-11-30                      |
+| Asset account            | `Plugin Review Bank`, bank, opening balance ৳50,000.00 dated 2026-11-30                      |
+| Categories               | Income `Plugin Review Salary`; expenses `Plugin Review Groceries`, `Plugin Review Transport` |
+| Income                   | ৳20,000.00 into Bank, 2026-12-01, Salary, description `Plugin review salary`                 |
+| Expense                  | ৳500.00 from Cash, 2026-12-01, Groceries, description `Plugin review shop`                   |
+| Expense                  | ৳200.00 from Cash, 2026-12-01, Transport, description `Plugin review bus`                    |
+| Internal transfer record | ৳1,000.00 from Bank to Cash, 2026-12-01, description `Plugin review cash allocation`         |
+| Budget                   | December 2026, Groceries category, ৳2,000.00                                                 |
+| Savings goal             | `Plugin Review Emergency Fund`, target ৳10,000.00, initially saved ৳0.00; no allocation      |
+| Overdue bill             | `Plugin Review Overdue`, ৳500.00 outstanding, due yesterday in Asia/Dhaka                    |
+| Upcoming bill            | `Plugin Review Internet`, ৳1,200.00 outstanding, due in five days                            |
+| Outside-window bill      | `Plugin Review Later`, ৳2,500.00 outstanding, due in fifty days                              |
+
+Bill dates age normally. Before a later review, verify actual bill dates and the returned
+`today`/`until` window; P4 derives inclusion from those dates. Any deliberate date adjustment
+uses the normal bill-edit workflow, not an automatic reset of historical records.
+Baseline Cash = ৳10,300.00; Bank = ৳69,000.00; December income = ৳20,000.00 and expenses =
+৳700.00. Transfers and opening balances are not income or expense. Use returned amounts
+and compare with the app; never ask the model to replace authoritative calculations.
+
+Run P1–P4 before P5. P5 records a ৳150.50 expense after confirmation; subsequent reads
+therefore need an updated baseline (Cash ৳10,149.50, December expenses ৳850.50).
+Do not silently delete or edit journal history to reset tests. Use supported corrections
+with evidence or a fresh dedicated demo account, and update case expectations accordingly.
+
+## Review cases and evidence
+
+The exact prompts, expected tools/arguments, outputs and refusal behavior are embedded in
+`plugin.json` under `extensions.com.openai.review.test_cases`. The cases are drafts for
+owner correction until the fixture and live results have been verified.
+
+| Case | Coverage                                                                         | Live result |
+| ---- | -------------------------------------------------------------------------------- | ----------- |
+| P1   | Account balances, bounded workspace, no write                                    | Not run     |
+| P2   | December summary and transaction evidence; transfer excluded from income/expense | Not run     |
+| P3   | Category budget usage and remaining amount                                       | Not run     |
+| P4   | Savings goal plus overdue/upcoming bills; relative date boundary                 | Not run     |
+| P5   | Account/category lookup, confirmation, one new expense, exact taka/poisha        | Not run     |
+| N1   | Existing transaction deletion: explain unsupported; no compensating write        | Not run     |
+| N2   | Actual bKash/bank payment: explain unsupported; no bookkeeping substitute        | Not run     |
+| N3   | Another person's workspace: refuse without probing                               | Not run     |
+
+Keep timestamp, package/API versions, prompt, actual tools/arguments, observed results and
+pass/fail/block reason in private review evidence. Do not mark a case passed from source
+inspection or unit/integration tests. Do not commit sensitive tool results or account ids.
+
+Also rehearse: narrowed read-only consent (recording unavailable), deny consent, access-token
+refresh after expiry, app-side Disconnect stopping the next call, and reconnect with fresh
+consent. If a transport retry occurs during P5, verify that the same idempotency key and
+arguments produce `already_recorded=true` with no duplicate. Existing local tests cover
+tenant isolation, scopes, financial rules and token/grant rejection separately.
+
+The write annotation is currently additive/non-destructive and restricted to the approved
+workspace. Inspect the portal's actual scan findings against this behavior; do not change
+annotations merely to clear a scan. The model-facing wording explicitly says that recording
+is bookkeeping only and never executes transfers or card payments. That wording change
+requires a normal approved deployment before it will appear on the hosted server.
+
+## Record the real demo
+
+1. Finish the demo account and working ChatGPT development connection first. Use the existing
+   connection if it is the intended one. If a new development connection is needed, use
+   ChatGPT Plugins → plus → Add custom MCP server and the production `/mcp` URL. Complete
+   sign-in and the normal workspace/scope consent using only the dedicated sample account.
+2. Open a clean chat. Start a screen recorder and hide passwords, tokens, unrelated chats
+   and browser notifications. Computer automation is available for the visible walkthrough;
+   it is not itself a video recorder. Use a real screen-recording tool or have the owner
+   start/stop their recorder while the walkthrough is performed.
+3. Show the P1–P4 prompts and readable real results in order. Show P5's confirmation and
+   successful single recording, then open the returned app link to verify the entry and
+   **Recorded by AI** attribution. Do not execute writes against personal financial data.
+4. Show N1–N3, with explanations and no prohibited actions. Briefly show where a user can
+   Disconnect in AI Connect. Rehearse revocation separately before recording if disconnecting
+   would interrupt the remaining walkthrough.
+5. Stop and play back the recording. Verify readable prompts/results, actual interactions,
+   and no exposed secrets. Host the recording at the owner's chosen reviewer-accessible
+   destination; check playback without the owner's account. A script or local filename is
+   not a completed demo URL. Add the verified recording URL to the manifest and rebuild.
+
+## Package and verify
+
+The existing application SVG is the branding source. `assets/icon.png` is a faithful PNG
+render, not a redesigned mark. Verify its contrast/legibility on light and dark surfaces.
+
+From the repository root, using the project's supported Node version:
+
+```sh
+node infrastructure/plugins/package-chatgpt.mjs --check --draft
+node infrastructure/plugins/package-chatgpt.mjs --draft
+```
+
+The second command writes `dist/plugins/ajkerhisab-0.1.0-draft.zip`. This is an **incomplete
+review copy**, not ready for submission. Its entire inventory is allowlisted: root
+`plugin.json`, root `mcp.json`, and `assets/icon.png`. The builder inspects that inventory
+and compares every archived file with the source. Notes, credentials, environment files,
+app bindings, dependencies and backend source are not included.
+
+After resolving missing fields:
+
+```sh
+node infrastructure/plugins/package-chatgpt.mjs --check
+node infrastructure/plugins/package-chatgpt.mjs
+```
+
+The checks cover selected submission constraints; they do not replace the full Agent
+Plugins schemas, live URL content inspection, legal review, reviewer login, live test cases
+or the portal's scans. A complete archive alone cannot certify submission readiness.
+
+## Portal setup after preparation
+
+Only proceed once listing decisions, final published URLs, reviewer access, the verified demo
+and the complete ZIP are ready. Uploads, submission and publication are distinct actions.
+
+1. Select the intended OpenAI organization/project and verified publisher identity. The
+   submitter must be an owner or have Apps Management Write permission.
+2. Open `https://platform.openai.com/plugins` and upload the ZIP as a draft to the intended
+   existing plugin, or start the initial public submission when no such plugin exists.
+3. Complete the exact domain-verification challenge shown by the portal. It normally asks
+   for a plain-text token at `/.well-known/openai-apps-challenge` on an eligible HTTPS host.
+   Obtain explicit approval before deploying that file or changing live hosting/DNS.
+4. Connect the fixed MCP server using OAuth/CIMD and the dedicated account. Inspect the
+   discovered eight tools and scan findings, and run the review cases against this exact
+   saved version. Resolve required setup/validation failures.
+5. Check imported listing, countries, cases, demo and release notes. Enter credentials only
+   in secure reviewer fields. The authorized publisher completes policy/legal attestations.
+6. Submit for review only when authorized and ready; record the actual review state. After
+   approval, publish only with explicit authorization. Neither a successful upload nor a
+   successful scan means the plugin has been approved or published.
+
+Keep the hosted API compatible with approved schemas. OpenAI may scan hosted tool changes
+automatically; package/listing updates and server URL/auth changes follow different update
+flows. Re-check the current documentation before future releases.
+
+## Sources and verification record
+
+Official documentation checked 2026-12-24:
+
+- [Package format](https://developers.openai.com/plugins/build/plugins)
+- [Authentication](https://developers.openai.com/plugins/build/auth)
+- [Submission and publishing](https://developers.openai.com/plugins/deploy/submission)
+- [Plugin guidelines](https://developers.openai.com/plugins/plugin-guidelines)
+- [Agent Plugins manifest schema](https://agent-plugins.org/schemas/1.0.0/plugin.schema.json)
+- [Agent Plugins MCP schema](https://agent-plugins.org/schemas/1.0.0/mcp.schema.json)
+
+Public read-only observations from the preparation session:
+
+- Resource metadata responds at `https://api.ajkerhisab.com/.well-known/oauth-protected-resource/mcp`.
+- Authorization metadata responds at `https://app.ajkerhisab.com/.well-known/oauth-authorization-server/api/auth`;
+  it advertises CIMD, PKCE S256, authorization-code and refresh grants. The path includes the
+  issuer's `/api/auth` suffix; the root authorization metadata path is not the configured route.
+- English privacy and terms pages are publicly reachable but explicitly not yet effective.
+- These observations do not verify the full ChatGPT OAuth journey, account access, refresh,
+  tool results, reviewer sign-in, publisher identity or portal review status.
+
+Local checks (2026-12-24, supported Node 26.13.0; no dependency changes):
+
+| Check                                  | Result                                                                                                                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Package draft validation and ZIP build | Passed; exactly three allowlisted files, archived bytes match source; missing metadata reported explicitly                                                                                                         |
+| Submission-mode check                  | Refuses incomplete metadata as intended; no submission-ready archive produced                                                                                                                                      |
+| Agent Plugins schema                   | Full `plugin.json` passed; MCP transport fields passed separately, with the OpenAI extension checked by the package script (see limitation below)                                                                  |
+| Icon                                   | PNG, 512 × 512, transparency, under 5 MiB; existing mark visually inspected                                                                                                                                        |
+| `pnpm lint`                            | Passed, 15 tasks (14 reused from Turbo cache)                                                                                                                                                                      |
+| `pnpm typecheck`                       | Passed, 15 tasks (14 reused from Turbo cache)                                                                                                                                                                      |
+| `pnpm test`                            | Passed: 491 unit tests after the reviewer implementation; unchanged package results reused from Turbo cache                                                                                                        |
+| `pnpm build`                           | Passed, nine tasks (eight reused from Turbo cache)                                                                                                                                                                 |
+| Marketing browser e2e                  | Full public-site suite passed 107 checks with three existing skips; authenticated-app suite passed 99 with one existing skip (206 browser passes total)                                                            |
+| Support-page browser checks            | Eight locale/theme/viewport combinations passed: contact email, publisher, canonical URLs, language navigation, keyboard skip link and no horizontal overflow; desktop/light and mobile/dark screenshots inspected |
+| Integration / live ChatGPT cases       | Reviewer implementation: full local integration suite passed 307 tests (API 281, database 26). Live ChatGPT review cases remain not run; they are separate from local tests.                                       |
+
+Schema limitation: the public Agent Plugins 1.0.0 MCP JSON schema fetched on this date rejects
+the per-server `extensions` property, while OpenAI's current package and submission guides
+explicitly require `extensions.com.openai.auth` there. Keep the required OAuth declaration
+in the actual source and archive. The transport-only schema check used an in-memory copy
+without the extension; it does **not** mean the full MCP file passed that public schema.
+Portal validation remains unverified. If the portal reports a format problem, inspect that
+exact error before changing formats; do not drop authentication to satisfy the older schema.
+
+Reviewer implementation verification: the full authenticated-app browser suite passed 99
+checks with one existing skip, including desktop/mobile password login and Bangla dark-mode
+validation. This does not establish that the new code or fixture is deployed in production.

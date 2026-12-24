@@ -595,6 +595,7 @@ const faqs = [
       <nav aria-label={l('Help links', 'সহায়তার লিংক')}>
         <h3>{l('Good to know', 'জেনে রাখুন')}</h3>
         <a href="#faq">{l('Questions & answers', 'প্রশ্ন ও উত্তর')}</a>
+        <a href={`${locale === 'en' ? '/en' : ''}/support/`}>{l('Support', 'সহায়তা')}</a>
         <a href="#trust">{l('Data & control', 'তথ্য ও নিয়ন্ত্রণ')}</a>
         <a href={`${locale === 'en' ? '/en' : ''}/privacy/`}>
           {l('Privacy · draft', 'গোপনীয়তা · খসড়া')}

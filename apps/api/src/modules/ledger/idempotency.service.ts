@@ -35,6 +35,7 @@ export class IdempotencyService {
     operation: string,
     request: unknown,
     work: (tx: Database) => Promise<T>,
+    db: Database = this.database.db,
   ): Promise<{ result: T; replayed: boolean }> {
     const requestHash = createHash('sha256')
       .update(`${operation}\n${canonicalJson(request)}`)
@@ -45,7 +46,7 @@ export class IdempotencyService {
       eq(idempotencyKeys.key, scope.key),
     );
 
-    return this.database.db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       await tx.delete(idempotencyKeys).where(and(pk, lt(idempotencyKeys.expiresAt, new Date())));
       const claimed = await tx
         .insert(idempotencyKeys)
