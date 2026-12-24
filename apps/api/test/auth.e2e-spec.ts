@@ -11,9 +11,14 @@ import {
 
 let h: Harness;
 beforeAll(async () => {
+  // A developer may have opted into reviewer login in the local API environment.
+  vi.stubEnv('REVIEWER_LOGIN_ENABLED', undefined);
   h = await boot();
 });
-afterAll(() => shutdown(h));
+afterAll(() => {
+  vi.unstubAllEnvs();
+  return shutdown(h);
+});
 
 describe('authentication (Better Auth, magic link)', () => {
   it('reports the enabled sign-in methods publicly', async () => {

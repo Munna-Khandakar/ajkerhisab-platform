@@ -21,7 +21,7 @@ An email alias alone does not give reviewers independent access to the mailbox.
 - The sign-in page discovers the optional method from the API and shows a localized reviewer
   form. OAuth handoffs resume through the existing same-origin authorization URL. No auth
   state or user data enters shared caching. Existing disabled Better Auth routes stay disabled.
-- Provision through a trusted CLI with no HTTP endpoint. Use Better Auth's configured password
+- Provision at API startup or through a trusted CLI with no HTTP endpoint. Use Better Auth's configured password
   hasher/verifier; store only its hash in the existing credential table. No new dependencies
   or database migration. Operator passwords are supplied securely, never committed or printed.
 - Provision only the fixed demo identity. An advisory transaction lock serializes runs. A new
@@ -38,9 +38,14 @@ An email alias alone does not give reviewers independent access to the mailbox.
   Demo access has no cross-workspace privileges. Password attempts use Better Auth's limit
   of five per five minutes per client. Passwords are 16–128 characters at provisioning.
 - `REVIEWER_PROVISION_ALLOWED=true` is an additional temporary CLI opt-in. Local and CI runs
-  accept only local database hosts. Production requires a deliberate `--production` invocation
+  accept only local database hosts. Production CLI runs require `--production`
   inside the deployed API container, outside CI. The development seed's production refusal
   remains unchanged. Implementing this path does not authorize a production deployment/run.
+
+- Owner-approved amendment (2026-12-24). Providing the API runtime secret `REVIEWER_PASSWORD`
+  with login enabled opts into provisioning before listening, under the same runtime restrictions.
+  Only the HTTP server entry point runs this step. A failure logs a sanitized error and allows
+  normal service. Startup never rotates credentials. Remove the runtime secret after creation.
 
 ## Consequences
 

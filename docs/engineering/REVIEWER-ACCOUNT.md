@@ -50,8 +50,22 @@ marker. A different password is refused unless explicit rotation was requested.
 
 ## Production execution after approval
 
-**Deployment and production provisioning have not been performed.** The root AGENTS.md
-requires explicit approval. Never run the development scenario seed against production or
+### Automatic setup in Dokploy
+
+Set `REVIEWER_LOGIN_ENABLED=true` and supply `REVIEWER_PASSWORD` (16–128 characters)
+as a private API runtime variable. Deploy the updated API with migrations already applied.
+No CLI opt-in is required. Check the API logs for `ReviewerStartup` and verify login using
+steps 3–4 below. The first startup creates the fixture. Subsequent starts verify the password
+and leave existing data unchanged. A mismatch or an unmarked existing identity logs an error
+without stopping normal service. Use the manual rotation procedure for intentional changes.
+
+Remove the password variable after success and leave login enabled. The API clears its process
+variable but cannot clear Dokploy's configuration. If left configured, a later restart can
+recreate a deleted demo account. Keep the secret out of build arguments and client apps.
+
+### Manual alternative
+
+Production changes require explicit approval. Never run the development scenario seed against production or
 connect a local process to its database. Migrations/reference data must already be current.
 
 1. Deploy the reviewed code through the usual staging/production release process. Set

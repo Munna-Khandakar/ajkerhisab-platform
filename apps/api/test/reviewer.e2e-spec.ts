@@ -1,3 +1,4 @@
+import { provisionAtStartup } from '../src/reviewer-startup.js';
 import { randomUUID } from 'node:crypto';
 import { REVIEWER_EMAIL } from '@ajkerhisab/contracts';
 import {
@@ -85,10 +86,14 @@ describe('reviewer account and synthetic seed', () => {
   });
   it('is atomic/idempotent under concurrent provisioning and reconciles the ledger', async () => {
     const results = await Promise.all([
-      provisionReviewer(h.app, password),
+      provisionAtStartup(
+        h.app,
+        { ...process.env, REVIEWER_LOGIN_ENABLED: 'true', REVIEWER_PASSWORD: password },
+        false,
+      ),
       provisionReviewer(h.app, password),
     ]);
-    expect(results.map((r) => r.status).sort()).toEqual(['created', 'exists']);
+    expect(results.map((r) => r?.status).sort()).toEqual(['created', 'exists']);
     workspaceId = results[0]!.workspaceId;
     expect(results[1]!.workspaceId).toBe(workspaceId);
     const posted = await h.database.db

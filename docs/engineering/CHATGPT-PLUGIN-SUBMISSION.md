@@ -84,7 +84,7 @@ The owner approved a restricted password login and synthetic seed for the fixed
 The optional reviewer method uses Better Auth, a normal session, workspace checks and OAuth
 consent; it does not grant unrestricted access or depend on a mailbox. The implementation
 is local until an approved deployment and production provisioning have actually succeeded.
-Use [REVIEWER-ACCOUNT.md](REVIEWER-ACCOUNT.md) for guarded provisioning and rotation commands.
+Use [REVIEWER-ACCOUNT.md](REVIEWER-ACCOUNT.md) for automatic API startup provisioning or manual rotation.
 
 Store credentials, the exact login URL, account email, workspace and sign-in instructions
 only in the portal's secure reviewer-access fields. Never put them in this repository, ZIP,

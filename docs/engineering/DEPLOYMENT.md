@@ -162,9 +162,9 @@ Fork pull request workflows** at "Require approval for first-time contributors" 
 
 The owner approved password access for the fixed `demo@ajkerhisab.com` account only
 ([ADR-0011](../adr/0011-reviewer-account.md)). `REVIEWER_LOGIN_ENABLED` defaults to false on
-the API; enable it only when the provisioned review account is needed. Provision using the
-separate guarded CLI inside the deployed API container, with temporary
-`REVIEWER_PROVISION_ALLOWED=true` and a securely supplied `REVIEWER_PASSWORD`. Neither the
+the API; enable it only when the provisioned review account is needed. For automatic setup, supply
+`REVIEWER_PASSWORD` privately to the API runtime and remove it after successful creation.
+The alternative CLI requires temporary `REVIEWER_PROVISION_ALLOWED=true`. Neither the
 development seed nor a local process may be connected to production. No new database
 migration is required. See [REVIEWER-ACCOUNT.md](REVIEWER-ACCOUNT.md) for fixture, password
 rotation, and exact production commands. Deployment and production provisioning still
