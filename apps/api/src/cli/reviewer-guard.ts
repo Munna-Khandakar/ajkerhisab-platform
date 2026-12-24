@@ -8,12 +8,21 @@ export function reviewerProvisionGuard(
     return 'Unknown reviewer provisioning option.';
   if (env.REVIEWER_LOGIN_ENABLED !== 'true' || env.REVIEWER_PROVISION_ALLOWED !== 'true')
     return 'Reviewer login and provisioning must be explicitly enabled.';
+  if (argv.includes('--production') !== (env.NODE_ENV === 'production'))
+    return 'Use --production only and always in the production runtime.';
+  return reviewerRuntimeGuard(env, inContainer);
+}
+
+export function reviewerRuntimeGuard(
+  env: Record<string, string | undefined>,
+  inContainer: boolean,
+): string | null {
   if (env.NODE_ENV === 'production') {
-    if (env.CI || !inContainer || !argv.includes('--production'))
-      return 'Production provisioning must run manually inside the API container with --production.';
+    if (env.CI || !inContainer)
+      return 'Production provisioning requires the API container outside CI.';
     return null;
   }
-  if (argv.includes('--production')) return 'The production flag requires the production runtime.';
+
   try {
     if (
       ['localhost', '127.0.0.1', '[::1]', '::1'].includes(new URL(env.DATABASE_URL ?? '').hostname)

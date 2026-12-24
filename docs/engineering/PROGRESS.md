@@ -1,5 +1,9 @@
 # Progress
 
+## Automatic reviewer setup (2026-12-24)
+
+- API startup supports opt-in reviewer creation and atomic seeding. Password rotation remains manual. Production setup and login verification are pending.
+
 ## Restricted reviewer login and seed (2026-12-24)
 
 - Owner approved password sign-in only for **demo@ajkerhisab.com**, using Better Auth behind
