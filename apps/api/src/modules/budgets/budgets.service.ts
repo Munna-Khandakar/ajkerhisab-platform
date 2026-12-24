@@ -73,9 +73,10 @@ export class BudgetsService {
     actorUserId: string,
     input: CreateBudget,
     requestId: string,
+    db: Database = this.database.db,
   ): Promise<Budget> {
     this.assertEditable(input.month);
-    return this.database.db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       if (input.categoryId) await this.assertBudgetableCategory(tx, workspaceId, input.categoryId);
       let row: BudgetRow;
       try {

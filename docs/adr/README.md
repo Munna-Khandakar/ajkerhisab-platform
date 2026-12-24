@@ -15,3 +15,4 @@ Consequences. Never rewrite an accepted ADR. Supersede it with a new one and lin
 | [0008](0008-better-auth-and-bff.md)            | Better Auth, database sessions, same-origin BFF proxy            | Accepted           |
 | [0009](0009-row-level-security.md)             | Tenant isolation in the app layer for V1; RLS deferred           | Accepted           |
 | [0010](0010-ai-connect-mcp-stack.md)           | AI Connect: `@nestjs/mcp` + Better Auth `mcp()`                  | Proposed           |
+| [0011](0011-reviewer-account.md)               | Restricted reviewer password account and synthetic fixture       | Accepted           |

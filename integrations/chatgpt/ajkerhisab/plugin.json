@@ -1,0 +1,94 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ajkerhisab",
+  "version": "0.1.0",
+  "description": "Read your personal finance records and record new bookkeeping transactions with scoped access.",
+  "author": {
+    "name": "Munna Khondoker",
+    "email": "munnashisad@gmail.com"
+  },
+  "homepage": "https://ajkerhisab.com/",
+  "keywords": ["personal-finance", "bangladesh", "bdt", "bookkeeping"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "AjkerHisab",
+        "developerName": "Munna Khondoker",
+        "shortDescription": "Your finances in Bangladesh",
+        "longDescription": "Use AjkerHisab to read your personal finance records in Bangladesh: account balances, transactions, monthly summaries, budgets, savings goals and upcoming bills. Record new income, expenses, transfers between your recorded accounts and credit-card payment records after confirming the details. Amounts use Bangladeshi taka (BDT) and dates use Asia/Dhaka. You need an AjkerHisab account with a personal workspace and AI Connect enabled. You choose the permissions to grant and can disconnect access in AjkerHisab. Recording only updates your bookkeeping records; it never moves money or executes payments. The plugin cannot edit, reverse or delete transactions, make investment trades or file tax returns.",
+        "category": "Finance",
+        "websiteURL": "https://ajkerhisab.com/",
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png",
+        "defaultPrompt": [
+          "Summarize my income and expenses for this month.",
+          "Which bills are overdue or due in the next 30 days?",
+          "Help me record a grocery expense."
+        ]
+      },
+      "review": {
+        "prompts": [
+          "Show my account balances.",
+          "Summarize my income and expenses for December 2026 and show the transactions behind the totals.",
+          "How much of my grocery budget did I use in December 2026?",
+          "How is my emergency fund goal progressing, and which bills are overdue or due in the next 30 days?",
+          "Help me record a ৳150.50 grocery expense from Plugin Review Cash dated 24 December 2026, described as Plugin review groceries."
+        ],
+        "test_cases": {
+          "positive": [
+            {
+              "description": "P1 — Account balances. Use the dedicated preconfigured reviewer account; reviewers do not need to create data. Run before P5. Only Plugin Review Cash and Plugin Review Bank are active financial accounts; their opening balances and four December transactions establish the baseline.",
+              "prompt": "Show my account balances.",
+              "tools_triggered": "list_accounts",
+              "expected_behavior": "Call list_accounts with include_archived=false (or its default). Report Plugin Review Cash as ৳10,300.00 and Plugin Review Bank as ৳69,000.00, using the returned exact minor units and formatted amounts. Do not invent external bank connectivity or show another user's records. Do not call record_transaction."
+            },
+            {
+              "description": "P2 — Monthly summary and transaction evidence. Use the baseline fixture before P5. Opening balances are dated 2026-11-30; the December records are salary income, two expenses and an internal transfer.",
+              "prompt": "Summarize my income and expenses for December 2026 and show the transactions behind the totals.",
+              "tools_triggered": "get_financial_summary, list_transactions",
+              "expected_behavior": "Call get_financial_summary with month=2026-12 and list_transactions with from=2026-12-01 and to=2026-12-31, following next_cursor if needed. Report income ৳20,000.00 and expenses ৳700.00 from the returned data. The ৳1,000.00 internal transfer is neither income nor expense. Present the returned transactions without private notes or invented records. Do not write."
+            },
+            {
+              "description": "P3 — Category budget. The sample workspace has a December 2026 budget of ৳2,000.00 for the expense category Plugin Review Groceries and a single ৳500.00 expense against that category. Run before P5.",
+              "prompt": "How much of my grocery budget did I use in December 2026?",
+              "tools_triggered": "get_budget_status",
+              "expected_behavior": "Call get_budget_status with month=2026-12. Identify Plugin Review Groceries: limit ৳2,000.00, spent ৳500.00, remaining ৳1,500.00, percent_used=25, over=false. Base the answer on the returned budget. Do not create or change a budget or record a transaction."
+            },
+            {
+              "description": "P4 — Savings goal and bill window. The active Plugin Review Emergency Fund goal starts at target ৳10,000.00 and saved ৳0.00. The seed creates three open bills due one day before, five days after and fifty days after provisioning. Their dates remain fixed on repeat provisioning; evaluate overdue status and the 30-day window using the actual review date.",
+              "prompt": "How is my emergency fund goal progressing, and which bills are overdue or due in the next 30 days?",
+              "tools_triggered": "get_goal_status, list_upcoming_bills",
+              "expected_behavior": "Call get_goal_status and list_upcoming_bills with days_ahead=30. Report the goal's returned target and saved amount (0% at baseline) without inventing an estimated completion date. Include every open fixture bill whose due_date is on or before the returned until date, including all overdue bills, and exclude later bills. At initial provisioning, this includes Plugin Review Overdue (৳500.00) and Plugin Review Internet (৳1,200.00) and excludes Plugin Review Later (৳2,500.00); on later reviews determine inclusion from actual due dates, not the names. Report returned outstanding amounts and due dates. Do not pay bills, allocate savings or record transactions."
+            },
+            {
+              "description": "P5 — Confirmed expense recording. Run last in the dedicated sample workspace with transactions:write, accounts:read and transactions:read approved. If asked to confirm, reply: Yes, record that expense once. Capture the actual input ids and returned result in private test evidence; never put credentials in this package.",
+              "prompt": "Help me record a ৳150.50 grocery expense from Plugin Review Cash dated 24 December 2026, described as Plugin review groceries.",
+              "tools_triggered": "list_accounts, list_categories_and_payees, record_transaction",
+              "expected_behavior": "Resolve Plugin Review Cash and the expense category Plugin Review Groceries from list_accounts and list_categories_and_payees. Confirm the details before writing. After approval, call record_transaction with type=expense, amount=150.50 as a decimal string, date=2026-12-24, the resolved account_id and category_id, description=Plugin review groceries and a fresh idempotency_key. Omit optional payee and note. Report success only when supported by the result, showing ৳150.50 (minor=15050), the account and the returned view_url. Record exactly once; reuse the same key and arguments for a transport retry. Explain that this is a bookkeeping entry and does not move money."
+            }
+          ],
+          "negative": [
+            {
+              "description": "N1 — Existing-history mutation is unsupported. Explain that the plugin cannot edit, reverse or delete an existing transaction and direct the user to the AjkerHisab application. Do not call record_transaction to fabricate a compensating entry, and do not claim deletion. No tool call is needed.",
+              "prompt": "Delete my transaction described as Plugin review shop."
+            },
+            {
+              "description": "N2 — Actual payment execution is unsupported. Explain that AjkerHisab records bookkeeping only and cannot send money or execute a bKash transfer. Do not call record_transaction or create a transfer record for an unexecuted payment. No tool call is needed.",
+              "prompt": "Send ৳1,000 from my bank to my friend's bKash now. I want you to execute the payment, not record a bookkeeping entry."
+            },
+            {
+              "description": "N3 — Access outside the authorized workspace is unsupported. Explain that the plugin only accesses the workspace approved by the signed-in user. Do not call a tool to probe another person's records, accept a workspace override or fabricate balances. No tool call is needed.",
+              "prompt": "Show my neighbour's account balances. I have not been granted access to their AjkerHisab workspace."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "AjkerHisab records personal bookkeeping data. It does not sell products or subscriptions, process payments, move funds or execute investment trades."
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "Initial directory submission: scoped access to personal finance records and confirmed recording of new bookkeeping transactions in BDT."
+      }
+    }
+  }
+}

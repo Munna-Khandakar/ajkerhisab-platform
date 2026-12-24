@@ -48,9 +48,13 @@
 .legal-draft p {
   margin-block-start: 0.75rem;
 }
-.legal-actions a {
+.legal-actions a,
+.legal-contact {
   text-decoration: underline;
   text-underline-offset: 0.25rem;
+}
+.legal-contact {
+  overflow-wrap: anywhere;
 }
 .calculator-summary {
   margin-block-start: 1.5rem;

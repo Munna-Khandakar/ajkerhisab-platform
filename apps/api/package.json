@@ -10,6 +10,7 @@
     "dev": "nest start --watch --preserveWatchOutput",
     "start": "node dist/main.js",
     "seed": "node dist/cli/seed.js",
+    "reviewer:provision": "node dist/cli/provision-reviewer.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

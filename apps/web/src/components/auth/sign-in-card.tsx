@@ -11,6 +11,7 @@ import { Badge, Button, Card, FieldError, Input, Label } from '@ajkerhisab/ui';
 import { api, ApiRequestError, authPost } from '@/lib/client-api';
 import { rememberLocale } from '@/lib/browser';
 import { useLocale, useT } from '../i18n-provider';
+import { ReviewerSignInCard } from './reviewer-sign-in-card';
 
 const emailForm = z.object({ email: z.email() });
 type EmailForm = z.infer<typeof emailForm>;
@@ -65,6 +66,7 @@ export function SignInCard({
     error ? tr(/token|expired|link/i.test(error) ? 'auth.linkError' : 'auth.googleError') : null,
   );
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [reviewerMode, setReviewerMode] = useState(false);
   const providers = useQuery({
     queryKey: ['auth-providers'],
     queryFn: () => api<AuthProviders>('/auth/providers'),
@@ -111,6 +113,16 @@ export function SignInCard({
     rememberLocale(locale === 'bn' ? 'en' : 'bn');
     window.location.reload();
   };
+
+  if (reviewerMode && providers.data?.reviewerPassword) {
+    return (
+      <ReviewerSignInCard
+        resumeTo={resumeTo}
+        onBack={() => setReviewerMode(false)}
+        onSwitchLanguage={switchLanguage}
+      />
+    );
+  }
 
   if (sentTo) {
     return (
@@ -196,6 +208,11 @@ export function SignInCard({
       </form>
       <FieldError>{requestError}</FieldError>
       <p className="text-xs text-muted-foreground">{tr('auth.hint')}</p>
+      {providers.data?.reviewerPassword ? (
+        <Button variant="ghost" onClick={() => setReviewerMode(true)}>
+          {tr('auth.reviewer')}
+        </Button>
+      ) : null}
     </Card>
   );
 }

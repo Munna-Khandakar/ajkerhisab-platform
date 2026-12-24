@@ -18,7 +18,15 @@ afterAll(() => shutdown(h));
 describe('authentication (Better Auth, magic link)', () => {
   it('reports the enabled sign-in methods publicly', async () => {
     const res = await h.http.get('/v1/auth/providers').expect(200);
-    expect(res.body).toEqual({ google: expect.any(Boolean), email: true });
+    expect(res.body).toEqual({ google: expect.any(Boolean), email: true, reviewerPassword: false });
+  });
+
+  it('keeps reviewer password access closed by default', async () => {
+    await h.http
+      .post('/api/auth/sign-in/email')
+      .set('Origin', ORIGIN)
+      .send({ email: 'demo@ajkerhisab.com', password: 'not-a-real-password' })
+      .expect(404);
   });
 
   it('rejects protected endpoints without a session', async () => {

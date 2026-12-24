@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { auditEvents, categories, eq, ledgerAccounts, sql, workspaceMembers } from '@ajkerhisab/db';
+import {
+  asc,
+  auditEvents,
+  categories,
+  eq,
+  ledgerAccounts,
+  sql,
+  workspaceMembers,
+} from '@ajkerhisab/db';
 import { LedgerService } from '../src/modules/ledger/ledger.service.js';
 import {
   boot,
@@ -435,7 +443,8 @@ describe('payees', () => {
     const actions = await h.database.db
       .select({ action: auditEvents.action })
       .from(auditEvents)
-      .where(eq(auditEvents.targetId, landlord.id));
+      .where(eq(auditEvents.targetId, landlord.id))
+      .orderBy(asc(auditEvents.occurredAt), asc(auditEvents.id));
     expect(actions.map((a) => a.action)).toEqual([
       'payee.created',
       'payee.updated',

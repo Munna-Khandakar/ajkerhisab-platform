@@ -32,7 +32,11 @@ export type UpdateProfile = z.infer<typeof updateProfileSchema>;
 export const deleteAccountSchema = z.strictObject({ confirmEmail: z.email() });
 export type DeleteAccount = z.infer<typeof deleteAccountSchema>;
 
-export const authProvidersSchema = z.object({ google: z.boolean(), email: z.boolean() });
+export const authProvidersSchema = z.object({
+  google: z.boolean(),
+  email: z.boolean(),
+  reviewerPassword: z.boolean().default(false),
+});
 export type AuthProviders = z.infer<typeof authProvidersSchema>;
 
 /** A sign-in session as shown in Settings → Security. Tokens are never exposed. */

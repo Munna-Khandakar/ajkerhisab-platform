@@ -8,7 +8,8 @@ Background and rules: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 Decided 2026-12-23: production deploys from `main` (which only takes pull requests from
 `develop`); the canonical host is the apex `ajkerhisab.com`, with `www` redirecting to it;
-sign-in emails go through Resend from `no-reply@mail.ajkerhisab.com`; email sign-in only
+sign-in emails go through Resend from `AjkerHisab <no-reply@ajkerhisab.com>` (the main domain;
+changed from `mail.ajkerhisab.com` on 2026-12-24); email sign-in only
 (Google later, by environment variables); the API migrates as it starts.
 
 | Service   | Dokploy name (suggested) | Public host                                | Container port |
@@ -18,7 +19,9 @@ sign-in emails go through Resend from `no-reply@mail.ajkerhisab.com`; email sign
 | API + MCP | `api`                    | `api.ajkerhisab.com`                       | 4000           |
 | Database  | `db` (PostgreSQL 18)     | none, internal only                        | 5432           |
 
-No Mailpit and no demo users in production.
+No Mailpit or development-scenario seed users in production. The owner-approved
+`demo@ajkerhisab.com` reviewer account is provisioned separately through the guarded
+[reviewer runbook](REVIEWER-ACCOUNT.md), after deployment/provisioning approval.
 
 Dokploy field names follow its documentation (December 2026). Where the UI differs, the intent
 is what matters.
@@ -58,17 +61,21 @@ from working or puts that data at risk. Tick all of them, or write down why one 
 
 ## A. Real email (Resend)
 
-1. Resend → Domains → Add domain: `mail.ajkerhisab.com`.
-2. Add exactly the DNS records Resend shows (MX and SPF TXT for its sending subdomain, the
-   DKIM TXT record). Copy names and values from Resend; don't retype them from memory.
-3. Add a DMARC record if the domain has none: TXT `_dmarc.mail.ajkerhisab.com` =
-   `v=DMARC1; p=none;` (monitoring only; tighten later).
-4. Wait until Resend shows the domain as **Verified**.
+1. Resend → Domains → Add domain: `ajkerhisab.com` (already added as of 2026-12-24).
+2. Add exactly the DNS records Resend shows: the DKIM TXT record `resend._domainkey`, and the
+   MX and SPF TXT records on its sending subdomain `send`. Copy names and values from Resend;
+   don't retype them from memory. If a `send` record already exists with a different value
+   (on 2026-12-24 `send.ajkerhisab.com` was an alias to `send.forge.rmta.net`), compare it
+   with what Resend asks for and replace it if it differs. In Cloudflare, all **DNS only**.
+3. Add a DMARC record (the domain had none on 2026-12-24): TXT `_dmarc` (that is
+   `_dmarc.ajkerhisab.com`) = `v=DMARC1; p=none;` (monitoring only; tighten later).
+4. Wait until Resend shows `ajkerhisab.com` as **Verified**. Until then Resend refuses every
+   message with `550 The … domain is not verified`.
 5. Test on staging first, with a throwaway key:
    - API Keys → Create `ajkerhisab-staging-test`, permission **Sending access**, domain
-     `mail.ajkerhisab.com`.
+     `ajkerhisab.com`.
    - Staging `api` → Environment: `SMTP_URL=smtps://resend:<that key>@smtp.resend.com:465`,
-     `MAIL_FROM=AjkerHisab <no-reply@mail.ajkerhisab.com>`. Redeploy.
+     `MAIL_FROM=AjkerHisab <no-reply@ajkerhisab.com>`. Redeploy.
    - Sign in at `https://app-staging.ajkerhisab.com/sign-in` with your own Gmail address. The
      email should arrive in the inbox within a minute. In Gmail, ⋮ → Show original: SPF and
      DKIM say **PASS**.
@@ -76,7 +83,7 @@ from working or puts that data at risk. Tick all of them, or write down why one 
      (also implicit TLS).
    - Put staging back on Mailpit (`SMTP_URL=smtp://mailpit:1025`, its old `MAIL_FROM`),
      redeploy, and delete the test key in Resend.
-6. API Keys → Create `ajkerhisab-production`, Sending access, domain `mail.ajkerhisab.com`.
+6. API Keys → Create `ajkerhisab-production`, Sending access, domain `ajkerhisab.com`.
    Copy it into the production password manager entry (it's shown once).
 
 ## B. Backups and the restore drill (P7-09)
@@ -153,7 +160,7 @@ dig +short ajkerhisab.com www.ajkerhisab.com app.ajkerhisab.com api.ajkerhisab.c
    TRUST_PROXY=1
    BETTER_AUTH_SECRET=<openssl rand -base64 32, production only>
    SMTP_URL=smtps://resend:<ajkerhisab-production key>@smtp.resend.com:465
-   MAIL_FROM=AjkerHisab <no-reply@mail.ajkerhisab.com>
+   MAIL_FROM=AjkerHisab <no-reply@ajkerhisab.com>
    RATE_LIMIT_PER_MINUTE=120
    ```
 
@@ -229,7 +236,7 @@ Use your own address and delete the account at the end.
 - [ ] `https://ajkerhisab.com`: Bangla home, `/en/`, calculators; "Sign in" goes to
       `app.ajkerhisab.com`. View source: canonical `https://ajkerhisab.com/…`, no `noindex`.
 - [ ] Sign in at `https://app.ajkerhisab.com/sign-in`: the email arrives in your inbox from
-      `no-reply@mail.ajkerhisab.com`; the link signs you in; onboarding completes.
+      `no-reply@ajkerhisab.com`; the link signs you in; onboarding completes.
 - [ ] Record an income and an expense; dashboard and reports match; switch to Bangla; export
       JSON and CSV.
 - [ ] AI Connect: add `https://api.ajkerhisab.com/mcp` as a custom connector in Claude, approve

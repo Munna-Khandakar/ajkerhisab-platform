@@ -2,6 +2,7 @@
 import { Brand, ThemeToggle } from '@ajkerhisab/ui';
 import Base from '../layouts/Base.astro';
 import { legalContent } from '../lib/legal-content';
+import { publisher } from '../lib/publisher';
 
 interface Props {
   locale: 'en' | 'bn';
@@ -16,8 +17,8 @@ const home = locale === 'en' ? '/en/' : '/';
 <Base
   title={`${content.title} — ${l('Review draft', 'পর্যালোচনার খসড়া')} | AjkerHisab`}
   description={l(
-    'Review draft. Operator details and policy approval are pending.',
-    'পর্যালোচনার খসড়া। পরিচালকের তথ্য ও নীতির অনুমোদন বাকি।',
+    'Review draft. Providers, retention details and policy approval are pending.',
+    'পর্যালোচনার খসড়া। সেবাদাতা, তথ্য সংরক্ষণের সময় ও নীতির অনুমোদন বাকি।',
   )}
   lang={locale}
   pagePath={`/${kind}/`}
@@ -42,8 +43,8 @@ const home = locale === 'en' ? '/en/' : '/';
       <strong>{l('REVIEW DRAFT · NOT YET EFFECTIVE', 'পর্যালোচনার খসড়া · এখনো কার্যকর নয়')}</strong>
       <p>
         {l(
-          'Owner review is required. Business identity, public contact, providers and retention periods remain unconfirmed. This page is excluded from search indexing and the sitemap.',
-          'মালিকের পর্যালোচনা প্রয়োজন। ব্যবসার পরিচয়, যোগাযোগ, সেবাদাতা ও তথ্য সংরক্ষণের সময় এখনো নিশ্চিত নয়। এই পেজ সার্চ ইনডেক্স ও সাইটম্যাপ থেকে বাদ রাখা হয়েছে।',
+          'Owner review is required. Providers and retention periods remain unconfirmed. This page is excluded from search indexing and the sitemap.',
+          'মালিকের পর্যালোচনা প্রয়োজন। সেবাদাতা ও তথ্য সংরক্ষণের সময় এখনো নিশ্চিত নয়। এই পেজ সার্চ ইনডেক্স ও সাইটম্যাপ থেকে বাদ রাখা হয়েছে।',
         )}
       </p>
     </aside>
@@ -55,6 +56,19 @@ const home = locale === 'en' ? '/en/' : '/';
         'বর্তমান পণ্যের কার্যক্রম অনুযায়ী তৈরি। কার্যকর হওয়ার তারিখ এখনো নির্ধারিত হয়নি।',
       )}
     </p>
+    <section>
+      <h2>{l('Operator and contact', 'পরিচালক ও যোগাযোগ')}</h2>
+      <p>
+        {l('AjkerHisab is operated by', 'আজকের হিসাব পরিচালনা করেন')}{' '}
+        <span lang="en">{publisher.name}</span>{l('.', '।')}
+      </p>
+      <p>
+        {l('For support or questions about your data, email', 'সহায়তা বা তথ্যসংক্রান্ত প্রশ্নে ইমেইল করুন')}{' '}
+        <a class="legal-contact" href={`mailto:${publisher.supportEmail}`}>
+          {publisher.supportEmail}
+        </a>{l('.', '।')}
+      </p>
+    </section>
     {content.sections.map(([title, text]) => (
       <section>
         <h2>{title}</h2>

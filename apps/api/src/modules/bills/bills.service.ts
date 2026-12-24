@@ -133,9 +133,10 @@ export class BillsService {
     actorUserId: string,
     input: CreateBill,
     requestId: string,
+    db: Database = this.database.db,
   ): Promise<Bill> {
     this.assertDueDate(input.dueDate);
-    return this.database.db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       await this.assertCategory(tx, workspaceId, input.categoryId);
       if (input.payeeId) await this.assertPayee(tx, workspaceId, input.payeeId);
       const [row] = await tx
