@@ -12,7 +12,7 @@ database, authentication or ledger behavior changes are part of this increment.
   `pnpm --filter @ajkerhisab/marketing generate:social` after installing Playwright Chromium.
   The generator uses shared tokens and the existing licensed local fonts.
 - `robots.txt` is generated from `PUBLIC_SITE_URL`; its sitemap host matches canonical URLs.
-  `/bn/` redirects to `/`. Draft legal pages and the legacy redirect are excluded from sitemap.
+  `/bn/` redirects to `/`. The sitemap includes both policies in both languages and excludes the legacy redirect.
 - Canonical host decided 2026-12-23: `https://ajkerhisab.com` (apex); `www.ajkerhisab.com`
   redirects to it. Build defaults: `PUBLIC_SITE_URL=https://ajkerhisab.com`,
   `PUBLIC_APP_URL=https://app.ajkerhisab.com`.
@@ -60,23 +60,12 @@ uses a legacy Bengali font. Budget proposals were not used as enacted law.
 Re-check enacted amendments before adding years or expanding the supported circumstances.
 The broader FR-CALC-006 tax-preparation scope is not claimed complete by this public estimate.
 
-## Legal drafts requiring owner decisions
+## Privacy and terms
 
-Review at `/privacy/`, `/terms/`, `/en/privacy/`, `/en/terms/`. Each page says **review draft,
-not yet effective**, has noindex/nofollow metadata, and has matching language navigation.
-Footer links identify them as drafts. No effective date or invented operator contact appears.
-
-Before removing draft labels or publishing final policies, confirm:
-
-1. Operator legal/business identity and public contact email.
-2. Hosting, email and other processors, processing locations, infrastructure log fields and
-   any applicable transfer arrangements.
-3. Data, access-log and backup retention, deletion timelines and justified exceptions.
-4. Eligibility, service/account closure, intellectual property, responsibility and dispute
-   provisions in Terms, with appropriate owner/legal review.
-
-The root AGENTS.md separately requires explicit approval before staging/production deployment
-or live DNS/Dokploy changes. No deployment has been performed.
+The owner approved the English and Bangla policies effective December 24, 2026.
+After an authorized marketing deployment, verify the effective date, contact link and
+indexing at `/privacy/`, `/terms/`, `/en/privacy/` and `/en/terms/`. Staging remains
+excluded from indexing. Revisit disclosures when hosting, backups or retention change.
 
 ## Verification
 
@@ -90,7 +79,7 @@ node infrastructure/docker/watch-paths.mjs --check
 
 The marketing suite uses desktop Chromium, Firefox, WebKit, Pixel 7 Chromium and iPhone
 WebKit. Coverage includes both locales, themes, keyboard interaction, narrow layouts,
-metadata/assets, legal draft status, calculator validation, tax assumptions/bands, local
+metadata/assets, policy dates and indexing, calculator validation, tax assumptions/bands, local
 download, print layout, no persistence/network calls, no-JavaScript safety and font loading.
 Calculation tests cover band boundaries, minimums, rounding, invalid combinations and
 loan reconciliation. Integration suites are unaffected because this increment adds no DB or

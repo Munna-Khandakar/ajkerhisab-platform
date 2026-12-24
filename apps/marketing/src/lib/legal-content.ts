@@ -17,22 +17,29 @@ export function legalContent(kind: 'privacy' | 'terms', locale: Locale) {
           [
             l('Preferences and hosting', 'পছন্দ ও হোস্টিং'),
             l(
-              'Your theme preference is stored locally in your browser. Fonts and page images are served with the website. Hosting infrastructure may process request information such as IP addresses and access logs; the provider, fields and retention period must be confirmed before this notice becomes effective.',
-              'থিমের পছন্দ আপনার ব্রাউজারে স্থানীয়ভাবে রাখা হয়। ফন্ট ও ছবি ওয়েবসাইট থেকেই আসে। হোস্টিং ব্যবস্থা আইপি ঠিকানা ও অ্যাক্সেস লগের মতো অনুরোধের তথ্য প্রক্রিয়া করতে পারে; এই নোটিশ কার্যকর করার আগে সেবাদাতা, তথ্যের ধরন ও সংরক্ষণের সময় নিশ্চিত করতে হবে।',
+              'Your browser stores your theme preference. Our application and database share a Contabo server in the European Union. We do not use analytics or external error monitoring. Hosting services may process IP addresses and access logs for security and operations. We use the server’s default log settings. We have not set a fixed deletion schedule, so logs may remain until they are rotated or removed.',
+              'আপনার থিমের পছন্দ ব্রাউজারে থাকে। আমাদের অ্যাপ ও ডেটাবেস ইউরোপীয় ইউনিয়নে অবস্থিত Contabo-এর একই সার্ভারে চলে। আমরা অ্যানালিটিকস বা বাইরের কোনো ত্রুটি পর্যবেক্ষণ সেবা ব্যবহার করি না। নিরাপত্তা ও সেবা পরিচালনার জন্য হোস্টিং সেবা আইপি ঠিকানা ও অ্যাক্সেস লগ প্রক্রিয়া করতে পারে। আমরা সার্ভারের ডিফল্ট লগ সেটিংস ব্যবহার করি। লগ মুছে ফেলার নির্দিষ্ট সময়সীমা ঠিক করিনি। ফলে পুরোনো লগ প্রতিস্থাপন বা মুছে না ফেলা পর্যন্ত থেকে যেতে পারে।',
             ),
           ],
           [
             l('When you open a workspace', 'ওয়ার্কস্পেস ব্যবহার করলে'),
             l(
-              'The signed-in application is separate from the public calculators. It uses account and profile information, authentication sessions, workspace membership, and the financial records you choose to enter. Operational emails support sign-in. The final notice must identify the hosting, email and other service providers, processing locations, retention periods and any applicable transfer arrangements.',
-              'সাইন ইন করা অ্যাপ্লিকেশন পাবলিক ক্যালকুলেটর থেকে আলাদা। এতে অ্যাকাউন্ট ও প্রোফাইলের তথ্য, সাইন ইন সেশন, ওয়ার্কস্পেসের সদস্যপদ এবং আপনার দেওয়া আর্থিক রেকর্ড ব্যবহৃত হয়। সাইন ইনের কাজে ইমেইল পাঠানো হয়। চূড়ান্ত নোটিশে হোস্টিং, ইমেইল ও অন্যান্য সেবাদাতা, তথ্য প্রক্রিয়ার স্থান, সংরক্ষণের সময় এবং প্রযোজ্য তথ্য স্থানান্তরের ব্যবস্থা উল্লেখ করতে হবে।',
+              'We use your profile, account details, sessions and workspace membership to sign you in and control access. We use the financial records you enter to maintain your ledger and generate reports. Resend processes your email address and message content to deliver sign-in links and account emails. Resend stores message content and delivery logs in the United States. Its standard retention period for these records is 30 days.',
+              'সাইন ইন ও প্রবেশাধিকার নিয়ন্ত্রণের জন্য আমরা আপনার প্রোফাইল, অ্যাকাউন্টের তথ্য, সেশন ও ওয়ার্কস্পেসের সদস্যপদের তথ্য ব্যবহার করি। আপনার দেওয়া আর্থিক তথ্য দিয়ে হিসাব রাখি ও প্রতিবেদন তৈরি করি। সাইন ইন লিংক ও অ্যাকাউন্টের ইমেইল পাঠাতে Resend আপনার ইমেইল ঠিকানা ও বার্তার বিষয়বস্তু প্রক্রিয়া করে। Resend যুক্তরাষ্ট্রে বার্তার বিষয়বস্তু ও ইমেইল পাঠানোর লগ সংরক্ষণ করে। এসব তথ্য সংরক্ষণের সাধারণ মেয়াদ ৩০ দিন।',
+            ),
+          ],
+          [
+            l('AI Connect and ChatGPT', 'AI Connect ও ChatGPT'),
+            l(
+              'When you connect ChatGPT or another assistant, it can request financial information from the workspace you authorize, such as balances, transactions, budgets, goals and bills. With write access it can record new transactions. You can revoke access in AI Connect. Revocation stops future access but does not erase information already shared with the assistant’s provider.',
+              'ChatGPT বা অন্য সহকারী সংযুক্ত করলে আপনার অনুমোদিত ওয়ার্কস্পেস থেকে অনুমতি অনুযায়ী ব্যালেন্স, লেনদেন, বাজেট, লক্ষ্য ও বিলের তথ্য চাইতে পারে। লেখার অনুমতি থাকলে নতুন লেনদেন যোগ করতে পারে। AI Connect থেকে অনুমতি প্রত্যাহার করলে ভবিষ্যৎ প্রবেশাধিকার বন্ধ হয়। সহকারীর সেবাদাতাকে আগে দেওয়া তথ্য এতে মুছে যায় না।',
             ),
           ],
           [
             l('Access, export and deletion', 'তথ্য দেখা, রপ্তানি ও মুছে ফেলা'),
             l(
-              'The application provides account settings for data export, active sessions and account deletion. Deletion requires recent authentication. The final policy must explain the deletion timeline, backup expiry, any justified retention exceptions and how to contact the operator about a data request.',
-              'অ্যাপ্লিকেশনের সেটিংসে তথ্য রপ্তানি, সক্রিয় সেশন ও অ্যাকাউন্ট মুছে ফেলার ব্যবস্থা রয়েছে। মুছে ফেলার জন্য সাম্প্রতিক সাইন ইন প্রয়োজন। চূড়ান্ত নীতিতে তথ্য মুছে ফেলার সময়, ব্যাকআপের মেয়াদ, সংরক্ষণের যুক্তিসঙ্গত ব্যতিক্রম এবং তথ্যসংক্রান্ত অনুরোধের যোগাযোগের পদ্ধতি ব্যাখ্যা করতে হবে।',
+              'In settings you can export records, end sessions and delete your account. We keep your personal workspace records until you delete your account. After recent sign-in and email confirmation, deletion removes the account and its solely owned workspaces from the active database. An anonymous deletion event remains. We do not currently maintain database backups. Keep your own exports. Contact support about your data.',
+              'সেটিংস থেকে আপনি তথ্য রপ্তানি, সেশন বন্ধ ও অ্যাকাউন্ট মুছে ফেলতে পারেন। অ্যাকাউন্ট মুছে ফেলা পর্যন্ত আমরা আপনার ব্যক্তিগত ওয়ার্কস্পেসের তথ্য রাখি। সম্প্রতি সাইন ইন করে ইমেইলে নিশ্চিত করার পর সক্রিয় ডেটাবেস থেকে অ্যাকাউন্ট ও শুধু আপনার মালিকানাধীন ওয়ার্কস্পেস মুছে যায়। পরিচয়বিহীন একটি মুছে ফেলার রেকর্ড থেকে যায়। বর্তমানে আমরা ডেটাবেসের ব্যাকআপ রাখি না। নিজের তথ্য রপ্তানি করে রাখুন। তথ্যসংক্রান্ত প্রশ্নে সহায়তা দলের সঙ্গে যোগাযোগ করুন।',
             ),
           ],
         ]
@@ -47,8 +54,8 @@ export function legalContent(kind: 'privacy' | 'terms', locale: Locale) {
           [
             l('Your account and records', 'আপনার অ্যাকাউন্ট ও রেকর্ড'),
             l(
-              'Use your own account and review the records you enter. Keep sign-in access secure and use the session controls if access is no longer trusted. Do not use the service to access someone else’s workspace or submit unlawful content. Eligibility requirements and any business-use restrictions need operator approval before publication.',
-              'নিজের অ্যাকাউন্ট ব্যবহার করুন এবং দেওয়া রেকর্ড যাচাই করুন। সাইন ইনের প্রবেশাধিকার সুরক্ষিত রাখুন; কোনো সেশন বিশ্বস্ত না থাকলে সেশন নিয়ন্ত্রণ ব্যবহার করুন। অন্যের ওয়ার্কস্পেসে প্রবেশ বা বেআইনি বিষয়বস্তু দেওয়ার জন্য সেবা ব্যবহার করবেন না। ব্যবহারকারীর যোগ্যতা ও ব্যবসায়িক ব্যবহারের শর্ত প্রকাশের আগে পরিচালকের অনুমোদন প্রয়োজন।',
+              'Use AjkerHisab for personal records that you have the right to manage. Keep your sign-in methods secure and review your entries. Do not access another person’s workspace or submit unlawful content.',
+              'নিজের যেসব ব্যক্তিগত হিসাব পরিচালনার অধিকার আপনার আছে, সেগুলোর জন্য আজকের হিসাব ব্যবহার করুন। সাইন ইনের মাধ্যম সুরক্ষিত রাখুন ও নিজের দেওয়া তথ্য যাচাই করুন। অন্যের ওয়ার্কস্পেসে প্রবেশ বা বেআইনি বিষয়বস্তু জমা দেবেন না।',
             ),
           ],
           [
@@ -59,10 +66,17 @@ export function legalContent(kind: 'privacy' | 'terms', locale: Locale) {
             ),
           ],
           [
-            l('Terms awaiting approval', 'অনুমোদনের অপেক্ষায় থাকা শর্ত'),
+            l('Connected assistants', 'সংযুক্ত সহকারী'),
             l(
-              'The effective date, eligibility, service changes, account closure, intellectual property, responsibility and dispute provisions must be reviewed and approved before these terms take effect. This draft intentionally does not invent those provisions.',
-              'কার্যকর হওয়ার তারিখ, ব্যবহারকারীর যোগ্যতা, সেবার পরিবর্তন, অ্যাকাউন্ট বন্ধ, মেধাস্বত্ব, দায়বদ্ধতা ও বিরোধসংক্রান্ত শর্ত কার্যকর হওয়ার আগে পর্যালোচনা ও অনুমোদন করতে হবে। এসব বিষয়ে এই খসড়ায় অনুমানভিত্তিক শর্ত দেওয়া হয়নি।',
+              'Review the workspace and permissions before connecting an assistant. Check amounts and accounts before confirming a new entry. Recording a transaction changes your books only. It does not move money.',
+              'সহকারী সংযুক্ত করার আগে ওয়ার্কস্পেস ও অনুমতি যাচাই করুন। নতুন লেনদেন নিশ্চিত করার আগে পরিমাণ ও অ্যাকাউন্ট মিলিয়ে নিন। লেনদেন যোগ করলে শুধু হিসাব বদলায়, টাকা স্থানান্তর হয় না।',
+            ),
+          ],
+          [
+            l('Your records and service changes', 'আপনার তথ্য ও সেবার পরিবর্তন'),
+            l(
+              'You retain rights to your records and allow us to process them to provide the service. You can export your data and close your account in settings. Features may change. Keep independent copies of important records. Contact support about disputes. These terms do not limit rights that applicable law protects.',
+              'আপনার তথ্যের ওপর আপনার অধিকার বজায় থাকে। সেবা দেওয়ার জন্য আপনি আমাদের সেই তথ্য প্রক্রিয়া করার অনুমতি দেন। সেটিংস থেকে তথ্য রপ্তানি ও অ্যাকাউন্ট বন্ধ করতে পারেন। ফিচার পরিবর্তিত হতে পারে। গুরুত্বপূর্ণ তথ্যের আলাদা কপি রাখুন। বিরোধের বিষয়ে সহায়তা দলের সঙ্গে যোগাযোগ করুন। প্রযোজ্য আইন যে অধিকার সুরক্ষিত রাখে, এই শর্তগুলো তা সীমিত করে না।',
             ),
           ],
         ],

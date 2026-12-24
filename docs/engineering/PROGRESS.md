@@ -1,5 +1,9 @@
 # Progress
 
+## Marketing policies (2026-12-24)
+
+- Finalized owner-approved English and Bangla privacy and terms pages with the December 24, 2026 effective date. Production builds allow indexing. Live publication and plugin URL verification remain pending.
+
 ## Automatic reviewer setup (2026-12-24)
 
 - API startup supports opt-in reviewer creation and atomic seeding. An owner-approved runtime password change rotates only the marked reviewer credential and revokes its sessions and grants. Matching restarts preserve access. Production setup and login verification are pending.
