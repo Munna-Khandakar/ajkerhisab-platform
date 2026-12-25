@@ -228,7 +228,7 @@ export function createAuth({ env, db, mail, audit, cimdFetch }: AuthDeps) {
       }),
       after: createAuthMiddleware(async (ctx) => {
         if (ctx.path === '/oauth2/token' || ctx.path === '/oauth2/authorize') {
-          noteOAuthError(ctx.context.returned);
+          noteOAuthError(ctx.context.returned, Boolean(ctx.body?.client_assertion));
           return;
         }
         if (ctx.path !== '/sign-in/email') return;

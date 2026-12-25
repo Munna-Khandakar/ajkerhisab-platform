@@ -253,7 +253,9 @@ logs are filtered, or a proxy failed before the API received it.
   code in the redirect, which can happen with remembered consent. It does not prove delivery.
 - `/api/auth/oauth2/token` should receive a POST for the exchange. Known OAuth errors such as
   `invalid_client` and `invalid_grant` can appear when the provider exposes them. Other
-  failures use HTTP categories. Avoid assuming a particular cause from a 400 alone.
+  failures use HTTP categories. For `invalid_client`, check `assertionPresent` and
+  `clientReason`. A missing signed assertion and a failed JWKS fetch require different
+  investigations. Unknown descriptions map to `other` and are never printed. Avoid assuming a particular cause from a 400 alone.
 - `/mcp` can return 401 with `hasAuthorization=false` during initial discovery. Check for a
   subsequent authorized request. HTTP success alone cannot establish JSON-RPC tool success.
 

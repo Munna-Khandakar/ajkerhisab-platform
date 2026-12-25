@@ -19,10 +19,38 @@ const errors = new Set([
   'login_required',
   'consent_required',
 ]);
-const context = new AsyncLocalStorage<{ error?: string }>();
+// Only fixed labels may leave this boundary. Provider descriptions can include user input.
+const clientReasons = new Map([
+  ['failed to fetch client JWKS', 'jwks_fetch_failed'],
+  ['client has no JWKS configured', 'jwks_missing'],
+  ['client jwks_uri is not trusted', 'jwks_untrusted'],
+  ['client assertion jti has already been used', 'assertion_reused'],
+  ['client discovery does not provide a metadata resource transport', 'metadata_transport_missing'],
+  ['client registered for private_key_jwt cannot use none', 'signed_client_received_none'],
+  ['client registered for private_key_jwt must use client_assertion', 'assertion_required'],
+  ['client is not registered for private_key_jwt authentication', 'unexpected_assertion'],
+  ['client not found', 'client_not_found'],
+  ['client is disabled', 'disabled_client'],
+  ['client_id in body does not match assertion sub/iss', 'client_id_mismatch'],
+  ['unsupported client_assertion_type', 'unsupported_assertion_type'],
+  ['client assertion must include jti claim', 'missing_assertion_id'],
+  ['client assertion signature verification failed', 'assertion_verification_failed'],
+  ['client assertion aud does not match the endpoint', 'assertion_audience'],
+  ['client assertion has expired', 'assertion_expired'],
+  ['client assertion must include exp claim', 'missing_assertion_expiry'],
+  ['malformed client assertion: invalid JWT header', 'malformed_assertion'],
+  ['malformed client assertion: invalid JWT payload', 'malformed_assertion'],
+  ['client registered for none cannot use client_secret_post', 'unexpected_secret'],
+]);
+interface Trace {
+  error?: string;
+  clientReason?: string;
+  assertionPresent?: boolean;
+}
+const context = new AsyncLocalStorage<Trace>();
 
 // Better Auth may return an APIError or a plain OAuth error. Never retain raw fields.
-export function noteOAuthError(result: unknown): void {
+export function noteOAuthError(result: unknown, assertionPresent = false): void {
   const trace = context.getStore();
   if (!trace || !result || typeof result !== 'object') return;
   const body = 'body' in result ? result.body : result;
@@ -32,8 +60,15 @@ export function noteOAuthError(result: unknown): void {
     'error' in body &&
     typeof body.error === 'string' &&
     errors.has(body.error)
-  )
+  ) {
     trace.error = body.error;
+    if (body.error === 'invalid_client') {
+      const description = 'error_description' in body ? body.error_description : undefined;
+      trace.clientReason =
+        typeof description === 'string' ? (clientReasons.get(description) ?? 'other') : 'other';
+      trace.assertionPresent = assertionPresent;
+    }
+  }
 }
 
 function outcome(res: Response, hasAuthorization: boolean): string {
@@ -61,7 +96,7 @@ export function mcpDiagnostics(req: Request, res: Response, next: NextFunction):
   const path = req.path;
   if (!paths.has(path)) return next();
   const start = performance.now();
-  const trace: { error?: string } = {};
+  const trace: Trace = {};
   const hasAuthorization = Boolean(req.headers.authorization);
   const method = req.method;
   // close fires after normal completion and on a premature disconnect.
@@ -73,6 +108,11 @@ export function mcpDiagnostics(req: Request, res: Response, next: NextFunction):
       status,
       durationMs: Math.round(performance.now() - start),
       outcome: status === null ? 'disconnected' : (trace.error ?? outcome(res, hasAuthorization)),
+      ...(trace.clientReason &&
+        path === '/api/auth/oauth2/token' && {
+          clientReason: trace.clientReason,
+          assertionPresent: trace.assertionPresent,
+        }),
       ...(path === '/mcp' && { hasAuthorization }),
     };
     if (status === null || status >= 400 || trace.error) logger.warn(event);
