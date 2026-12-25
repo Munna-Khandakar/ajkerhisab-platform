@@ -1,5 +1,9 @@
 # Progress
 
+## ChatGPT scan resource (2026-12-25)
+
+- Reproduced the missing-resource 401 locally. Added the [ChatGPT authorization default](../adr/0012-chatgpt-cimd.md#default-resource-for-chatgpt) and tested MCP access before and after refresh, expiry and rejection of foreign targets. Production reconnect and scan pending.
+
 ## MCP scan diagnostics (2026-12-25)
 
 - Added sanitized token exchange and MCP rejection details to [McpDiagnostics](CHATGPT-PLUGIN-SUBMISSION.md#diagnosing-a-portal-connection-failure). Locally verified expiry and refresh for both ChatGPT authentication methods. The hosted scan failure still needs production logs.

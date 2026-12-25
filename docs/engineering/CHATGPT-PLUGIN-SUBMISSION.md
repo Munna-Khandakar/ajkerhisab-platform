@@ -244,6 +244,10 @@ logs are filtered, or a proxy failed before the API received it.
   failures use HTTP categories. For `invalid_client`, check `assertionPresent` and
   `clientReason`. A missing signed assertion and a failed JWKS fetch require different
   investigations. Unknown descriptions map to `other` and are never printed. Avoid assuming a particular cause from a 400 alone.
+- After deploying the ChatGPT resource default, reconnect once to obtain a fresh grant
+  for MCP. Existing refresh tokens retain their original resource. On the authorization
+  GET, `resourceDefaulted=true` means the API supplied the MCP target. A later token
+  POST can still show `resourcePresent=false` because the code carries that target.
 - For a scan retry, look for `grantType=refresh_token` on the token POST. `resourcePresent`
   indicates an explicit resource parameter. When a token response is visible to the hook,
   `refreshTokenIssued` indicates whether it includes a refresh token. A missing field is

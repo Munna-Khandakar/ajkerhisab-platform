@@ -1,7 +1,15 @@
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import { and, eq, isNotNull, oauthClients, oauthRefreshTokens } from '@ajkerhisab/db';
 import { CIMD_FETCH } from '../src/modules/auth/auth.tokens.js';
-import { approveAiCode, verifier, connectAi, ISSUER, RESOURCE, setAiConnect } from './ai-client.js';
+import {
+  approveAiCode,
+  challenge,
+  verifier,
+  connectAi,
+  ISSUER,
+  RESOURCE,
+  setAiConnect,
+} from './ai-client.js';
 import { bootWith, onboardedUser, shutdown } from './helpers.js';
 
 const clientId = 'https://chatgpt.com/oauth/client.json';
@@ -140,6 +148,70 @@ it('requires the correct verifier and redirect, accepts a code once and honors d
       })
       .expect(400);
     await exchange({}).expect(400);
+  } finally {
+    await shutdown(h);
+  }
+});
+
+it('binds a ChatGPT scan to MCP when authorization, exchange and refresh all omit resource', async () => {
+  const h = await bootWith([{ provide: CIMD_FETCH, useValue: fetchMetadata }]);
+  try {
+    const user = await onboardedUser(h);
+    await setAiConnect(h, user, true);
+    const grant = await connectAi(h, user, 'accounts:read offline_access', ['accounts:read'], {
+      clientId,
+      redirectUri,
+      resource: false,
+    });
+    const list = (token: string) =>
+      h.http
+        .post('/mcp')
+        .set('Authorization', 'Bearer ' + token)
+        .set('Accept', 'application/json, text/event-stream')
+        .set('mcp-protocol-version', '2025-11-25')
+        .send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
+    expect(grant.refreshToken).toBeTruthy();
+    await list(grant.accessToken).expect(200);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 16 * 60_000);
+    await list(grant.accessToken).expect(401);
+    const refreshed = await h.http
+      .post('/api/auth/oauth2/token')
+      .type('form')
+      .send({
+        grant_type: 'refresh_token',
+        client_id: clientId,
+        refresh_token: grant.refreshToken,
+      })
+      .expect(200);
+    await list(refreshed.body.access_token).expect(200);
+  } finally {
+    vi.useRealTimers();
+    await shutdown(h);
+  }
+});
+
+it('does not replace an explicitly requested foreign resource for ChatGPT', async () => {
+  const h = await bootWith([{ provide: CIMD_FETCH, useValue: fetchMetadata }]);
+  try {
+    const user = await onboardedUser(h);
+    await setAiConnect(h, user, true);
+    const response = await h.http
+      .get('/api/auth/oauth2/authorize')
+      .query({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope: 'accounts:read',
+        code_challenge: challenge,
+        code_challenge_method: 'S256',
+        state: 'example',
+        resource: 'https://other.example.test/mcp',
+      })
+      .set('Cookie', user.cookie);
+    const location = new URL(response.headers.location ?? response.body.url);
+    expect(location.searchParams.get('error')).toBe('invalid_target');
+    expect(location.searchParams.has('code')).toBe(false);
   } finally {
     await shutdown(h);
   }

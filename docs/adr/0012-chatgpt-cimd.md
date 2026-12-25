@@ -27,6 +27,20 @@ Signed and existing unmarked ChatGPT refresh tokens cannot use the unsigned exce
 The provider continues to handle rotation, the 30-second retry window and revocation.
 No grant or client migration is needed. Other client registrations are unchanged.
 
+## Default resource for ChatGPT
+
+The [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+requires clients to send the resource on authorization and token requests. The portal
+omitted it on both token POSTs. Locally, omitting it throughout the flow produced
+opaque tokens that the JWT verifier rejected. [RFC 8707 §2](https://www.rfc-editor.org/rfc/rfc8707.html#section-2)
+permits the authorization server to select a predefined default.
+
+After successful ChatGPT client discovery, fill an absent authorization resource with the
+configured MCP endpoint before Better Auth validates the target and signs consent.
+Leave explicit targets and other clients alone. The authorization code and refresh token
+inherit the resource. Keep the existing JWT audience and grant checks. Re-test this
+ordering on provider upgrades.
+
 ## Operations
 
 Deploy the API through the normal release flow. Retry Connect in the same portal draft.

@@ -58,6 +58,7 @@ type Rejection =
   | 'feature_disabled';
 
 interface Trace {
+  resourceDefaulted?: boolean;
   grantType?: 'authorization_code' | 'refresh_token' | 'other';
   resourcePresent?: boolean;
   refreshTokenIssued?: boolean;
@@ -67,6 +68,11 @@ interface Trace {
   assertionPresent?: boolean;
 }
 const context = new AsyncLocalStorage<Trace>();
+
+export function noteResourceDefault(): void {
+  const trace = context.getStore();
+  if (trace) trace.resourceDefaulted = true;
+}
 
 export function noteTokenRequest(grant: unknown, resource: unknown): void {
   const trace = context.getStore();
@@ -179,6 +185,8 @@ export function mcpDiagnostics(req: Request, res: Response, next: NextFunction):
       status,
       durationMs: Math.round(performance.now() - start),
       outcome: status === null ? 'disconnected' : (trace.error ?? outcome(res, hasAuthorization)),
+      ...(path === '/api/auth/oauth2/authorize' &&
+        trace.resourceDefaulted && { resourceDefaulted: true }),
       ...(trace.clientReason &&
         path === '/api/auth/oauth2/token' && {
           clientReason: trace.clientReason,

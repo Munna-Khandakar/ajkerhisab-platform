@@ -115,7 +115,7 @@
 | Tool explorer                         | —                                                            | Tested (P6-06: read tools with the grant's own scopes)                                                                                                         |
 | Rate limiting                         | —                                                            | Tested (P6-03: per grant and per user; shown in P6-06)                                                                                                         |
 | Security tests                        | tokens, grants, tool surface, kill switches, redaction       | Tested (P6-07, SECURITY.md §12 MCP rows)                                                                                                                       |
-| ChatGPT directory publication         | package, listing, review cases, demo, publisher verification | In preparation — [submission checklist](../engineering/CHATGPT-PLUGIN-SUBMISSION.md); domain verified, dual CIMD methods tested locally, portal retry pending. |
+| ChatGPT directory publication         | package, listing, review cases, demo, publisher verification | In preparation — [submission checklist](../engineering/CHATGPT-PLUGIN-SUBMISSION.md); domain verified, CIMD and resource default tested locally, scan pending. |
 
 Reviewer password access and synthetic fixture: tested locally (unit, integration and desktop/mobile browser);
 fixed `demo@ajkerhisab.com`, optional/default off, [ADR-0011](../adr/0011-reviewer-account.md).

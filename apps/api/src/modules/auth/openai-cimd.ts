@@ -3,6 +3,7 @@ import { createCimdClientDiscovery, validateCimdMetadata } from '@better-auth/ci
 import type { ClientDiscovery, ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
 import { cimdMethodsSchema } from '@ajkerhisab/contracts';
 import { generateRandomString } from 'better-auth/crypto';
+import { noteResourceDefault } from '../../common/mcp-diagnostics.js';
 
 const profile = 'mcp-2026-07-28';
 const publicPrefix = 'oa_pkce_';
@@ -54,7 +55,10 @@ export function supportsBoth(id: string, doc: unknown): boolean {
 const maxMetadataBytes = 5120; // Same limit as @better-auth/cimd 1.7.31.
 // Better Auth 1.7.31 strips the plural methods field. Observe the same bounded
 // discovery response without changing its contents, fetch policy or registration.
-export function openAiDiscovery(fetchResource: ClientMetadataResourceFetch): ClientDiscovery {
+export function openAiDiscovery(
+  fetchResource: ClientMetadataResourceFetch,
+  resource: string,
+): ClientDiscovery {
   const dual = new Set<string>();
   const discovery = createCimdClientDiscovery({
     metadataProfile: profile,
@@ -94,6 +98,20 @@ export function openAiDiscovery(fetchResource: ClientMetadataResourceFetch): Cli
     ...discovery,
     async resolve(ctx, id, existing) {
       const client = await discovery.resolve(ctx, id, existing);
+      // At discovery Better Auth has parsed the authorization query but has
+      // not yet validated resource policy or signed the consent request.
+      // RFC 8707 §2 permits a default only when the client omitted resource.
+      if (
+        client &&
+        client.clientId === id &&
+        openAiClient(id) &&
+        ctx.path === '/oauth2/authorize' &&
+        ctx.query?.client_id === id &&
+        ctx.query.resource === undefined
+      ) {
+        ctx.query.resource = resource;
+        noteResourceDefault();
+      }
       const state = exchange.getStore();
       if (
         !state ||
