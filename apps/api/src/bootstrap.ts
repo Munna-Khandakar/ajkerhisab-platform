@@ -7,6 +7,7 @@ import { toNodeHandler } from 'better-auth/node';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
+import { mcpDiagnostics } from './common/mcp-diagnostics.js';
 import { requestIdMiddleware } from './common/request-id.middleware.js';
 import { createValidationPipe } from './common/validation.js';
 import { APP_ENV } from './config/config.module.js';
@@ -53,6 +54,7 @@ export function configureApp(
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(requestIdMiddleware);
+  app.use(mcpDiagnostics);
   app.enableCors({
     origin: env.TRUSTED_ORIGINS,
     credentials: true,
