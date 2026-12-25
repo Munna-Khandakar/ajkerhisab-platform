@@ -48,12 +48,64 @@ export async function connectAi(
   u: User,
   requested: string,
   granted: string[],
-  { resource = true, clientAssertion }: { resource?: boolean; clientAssertion?: () => string } = {},
+  {
+    resource = true,
+    clientAssertion,
+    clientId = CLIENT_ID,
+    redirectUri = REDIRECT_URI,
+  }: {
+    resource?: boolean;
+    clientAssertion?: () => string;
+    clientId?: string;
+    redirectUri?: string;
+  } = {},
+) {
+  const { code, grantId } = await approveAiCode(
+    h,
+    u,
+    requested,
+    granted,
+    clientId,
+    redirectUri,
+    resource,
+  );
+  const token = await h.http
+    .post('/api/auth/oauth2/token')
+    .type('form')
+    .send({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: redirectUri,
+      client_id: clientId,
+      code_verifier: verifier,
+      ...(clientAssertion && {
+        client_assertion: clientAssertion(),
+        client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+      }),
+      ...(resource && { resource: RESOURCE }),
+    });
+  expect(token.status).toBe(200);
+  return {
+    accessToken: token.body.access_token as string,
+    /** Only when `offline_access` was requested. */
+    refreshToken: token.body.refresh_token as string | undefined,
+    grantId,
+  };
+}
+
+export async function approveAiCode(
+  h: Harness,
+  u: User,
+  requested: string,
+  granted: string[],
+  clientId: string,
+  redirectUri: string,
+  resource = true,
 ) {
   const q = new URLSearchParams({
     response_type: 'code',
-    client_id: CLIENT_ID,
-    redirect_uri: REDIRECT_URI,
+    client_id: clientId,
+    redirect_uri: redirectUri,
     scope: requested,
     state: 'xyz',
     code_challenge: challenge,
@@ -71,26 +123,5 @@ export async function connectAi(
     .send({ oauthQuery: consentAt.search.slice(1), scopes: granted })
     .expect(200);
   const code = new URL(approved.body.redirectUrl).searchParams.get('code')!;
-  const token = await h.http
-    .post('/api/auth/oauth2/token')
-    .type('form')
-    .send({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: REDIRECT_URI,
-      client_id: CLIENT_ID,
-      code_verifier: verifier,
-      ...(clientAssertion && {
-        client_assertion: clientAssertion(),
-        client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
-      }),
-      ...(resource && { resource: RESOURCE }),
-    });
-  expect(token.status).toBe(200);
-  return {
-    accessToken: token.body.access_token as string,
-    /** Only when `offline_access` was requested. */
-    refreshToken: token.body.refresh_token as string | undefined,
-    grantId: approved.body.grantId as string,
-  };
+  return { code, grantId: approved.body.grantId as string };
 }
