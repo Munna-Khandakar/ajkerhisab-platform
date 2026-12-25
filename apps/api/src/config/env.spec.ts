@@ -17,6 +17,15 @@ describe('parseEnv', () => {
     expect(env.TRUSTED_ORIGINS).toEqual(['http://localhost:3001']);
   });
 
+  it('rejects whitespace in the public OpenAI domain challenge', () => {
+    expect(parseEnv(valid).OPENAI_APPS_CHALLENGE).toBeUndefined();
+    for (const value of [' first', 'first second', 'first\nsecond', 'first\n']) {
+      expect(() => parseEnv({ ...valid, OPENAI_APPS_CHALLENGE: value })).toThrow(
+        /OPENAI_APPS_CHALLENGE/,
+      );
+    }
+  });
+
   it('disables OpenAPI by default in production and requires https', () => {
     const prod = parseEnv({
       ...valid,
