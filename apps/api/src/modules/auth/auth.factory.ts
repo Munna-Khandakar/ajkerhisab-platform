@@ -21,6 +21,7 @@ import {
   verifications,
   type Database,
 } from '@ajkerhisab/db';
+import { noteOAuthError } from '../../common/mcp-diagnostics.js';
 import type { AppEnv } from '../../config/env.js';
 import { expireIdleGrants, personalWorkspaceId } from '../ai-connect/grant-lifecycle.js';
 import { REVIEWER_DISABLED_PATHS, validateReviewerSignIn } from './reviewer-auth.js';
@@ -226,6 +227,10 @@ export function createAuth({ env, db, mail, audit, cimdFetch }: AuthDeps) {
         if (session) await expireIdleGrants(db, session.user.id, (e, tx) => audit.record(e, tx));
       }),
       after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === '/oauth2/token' || ctx.path === '/oauth2/authorize') {
+          noteOAuthError(ctx.context.returned);
+          return;
+        }
         if (ctx.path !== '/sign-in/email') return;
         const result: unknown = ctx.context.returned;
         if (result && typeof result === 'object' && 'token' in result) {

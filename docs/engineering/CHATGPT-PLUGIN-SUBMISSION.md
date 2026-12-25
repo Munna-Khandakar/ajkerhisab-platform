@@ -240,6 +240,23 @@ Keep the hosted API compatible with approved schemas. OpenAI may scan hosted too
 automatically; package/listing updates and server URL/auth changes follow different update
 flows. Re-check the current documentation before future releases.
 
+## Diagnosing a portal connection failure
+
+With API `LOG_LEVEL=log` (the default), filter Dokploy API logs for `McpDiagnostics` around
+one Connect attempt. Compare timestamps, method, path, HTTP status, durationMs and outcome.
+The API emits one event when each matching response closes. An interrupted response has
+a null status. These events omit URLs with queries, credentials, bodies and tool arguments.
+Share only those filtered lines. A missing event can also mean the request is still running,
+logs are filtered, or a proxy failed before the API received it.
+
+- `/api/auth/oauth2/authorize` can redirect to login or consent. A `code_redirect` indicates a
+  code in the redirect, which can happen with remembered consent. It does not prove delivery.
+- `/api/auth/oauth2/token` should receive a POST for the exchange. Known OAuth errors such as
+  `invalid_client` and `invalid_grant` can appear when the provider exposes them. Other
+  failures use HTTP categories. Avoid assuming a particular cause from a 400 alone.
+- `/mcp` can return 401 with `hasAuthorization=false` during initial discovery. Check for a
+  subsequent authorized request. HTTP success alone cannot establish JSON-RPC tool success.
+
 ## Sources and verification record
 
 Official documentation checked 2026-12-24:

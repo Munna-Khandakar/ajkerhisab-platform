@@ -1,5 +1,9 @@
 # Progress
 
+## OAuth and MCP diagnostics (2026-12-25)
+
+- Added API response timing and sanitized outcomes for authorization, token exchange and MCP. See the [connection troubleshooting guide](CHATGPT-PLUGIN-SUBMISSION.md#diagnosing-a-portal-connection-failure). Production diagnosis is pending.
+
 ## OpenAI domain verification (2026-12-25)
 
 - Added a public API route for the OpenAI challenge. It serves a configured plain-text proof without caching. Missing or empty configuration returns 404. Production verification is pending.
