@@ -4,7 +4,13 @@ import type { Request, Response } from 'express';
 import { mcpDiagnostics, noteOAuthError } from './mcp-diagnostics.js';
 
 const secret = 'private-value-never-logged';
-function observe(path: string, statusCode: number, location?: string, finished = true) {
+function observe(
+  path: string,
+  statusCode: number,
+  location?: string,
+  finished = true,
+  description = secret,
+) {
   const req = {
     path,
     method: 'POST',
@@ -18,7 +24,7 @@ function observe(path: string, statusCode: number, location?: string, finished =
     getHeader: () => location,
   });
   const next = vi.fn(() =>
-    noteOAuthError({ body: { error: location, error_description: secret } }),
+    noteOAuthError({ body: { error: location, error_description: description } }),
   );
   mcpDiagnostics(req, res as unknown as Response, next);
   expect(next).toHaveBeenCalledOnce();
@@ -44,6 +50,21 @@ describe('MCP diagnostics', () => {
     second();
     first();
     expect(events).toMatchObject([{ outcome: 'request_rejected' }, { outcome: 'invalid_grant' }]);
+  });
+  it('classifies only exact allowlisted client failures without emitting descriptions', () => {
+    const path = '/api/auth/oauth2/token';
+    const reason = 'client registered for private_key_jwt cannot use none';
+    observe(path, 400, 'invalid_client', true, reason)();
+    observe(path, 400, 'invalid_client', true, reason + secret)();
+    expect(events).toMatchObject([
+      {
+        outcome: 'invalid_client',
+        clientReason: 'signed_client_received_none',
+        assertionPresent: false,
+      },
+      { clientReason: 'other' },
+    ]);
+    expect(JSON.stringify(events)).not.toContain(reason);
   });
   it('classifies redirects without logging the target or query', () => {
     observe('/api/auth/oauth2/authorize', 302, 'https://example.org/?code=' + secret)();

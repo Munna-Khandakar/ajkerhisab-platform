@@ -48,7 +48,7 @@ export async function connectAi(
   u: User,
   requested: string,
   granted: string[],
-  { resource = true }: { resource?: boolean } = {},
+  { resource = true, clientAssertion }: { resource?: boolean; clientAssertion?: () => string } = {},
 ) {
   const q = new URLSearchParams({
     response_type: 'code',
@@ -80,9 +80,13 @@ export async function connectAi(
       redirect_uri: REDIRECT_URI,
       client_id: CLIENT_ID,
       code_verifier: verifier,
+      ...(clientAssertion && {
+        client_assertion: clientAssertion(),
+        client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+      }),
       ...(resource && { resource: RESOURCE }),
     });
-  expect(token.status, JSON.stringify(token.body)).toBe(200);
+  expect(token.status).toBe(200);
   return {
     accessToken: token.body.access_token as string,
     /** Only when `offline_access` was requested. */
