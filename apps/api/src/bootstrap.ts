@@ -13,6 +13,7 @@ import { createValidationPipe } from './common/validation.js';
 import { APP_ENV } from './config/config.module.js';
 import type { AppEnv } from './config/env.js';
 import { AUTH_BASE_PATH, type Auth } from './modules/auth/auth.factory.js';
+import { runTokenExchange } from './modules/auth/openai-cimd.js';
 import { AUTH } from './modules/auth/auth.tokens.js';
 
 /** Where AI applications discover the authorization server (RFC 8414 §3.1). */
@@ -64,7 +65,11 @@ export function configureApp(
   // Better Auth (sign-in, sessions, OAuth callbacks) — ADR-0008.
   const auth = app.get<Auth>(AUTH);
   const express = app.getHttpAdapter().getInstance();
-  express.all(`${AUTH_BASE_PATH}/*splat`, toNodeHandler(auth));
+  const handleAuth = toNodeHandler(auth);
+  express.post(`${AUTH_BASE_PATH}/oauth2/token`, (req, res) =>
+    runTokenExchange(() => handleAuth(req, res)),
+  );
+  express.all(`${AUTH_BASE_PATH}/*splat`, handleAuth);
   // AI Connect: RFC 8414 metadata for an issuer with a path (`<web origin>/api/auth`). The web
   // app proxies this same path from its origin, where AI applications look for it (ADR-0010).
   const asMetadata = oauthProviderAuthServerMetadata(auth);

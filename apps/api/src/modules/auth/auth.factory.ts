@@ -1,4 +1,4 @@
-import { cimd } from '@better-auth/cimd';
+import { generateRefreshToken, openAiDiscovery } from './openai-cimd.js';
 import { mcp } from '@better-auth/mcp';
 import type { ClientMetadataResourceFetch } from '@better-auth/oauth-provider';
 import { betterAuth } from 'better-auth';
@@ -196,6 +196,8 @@ export function createAuth({ env, db, mail, audit, cimdFetch }: AuthDeps) {
       jwt({ disableSettingJwtHeader: true }),
       mcp({
         resource: mcpResource(env),
+        extensions: [{ clientDiscovery: openAiDiscovery(cimdFetch) }],
+        generateRefreshToken,
         loginPage: `${webOrigin}/sign-in`,
         consentPage: `${webOrigin}/connect/consent`,
         scopes: [...aiScopes, 'offline_access'],
@@ -212,7 +214,6 @@ export function createAuth({ env, db, mail, audit, cimdFetch }: AuthDeps) {
             (await personalWorkspaceId(db, user.id)) ?? undefined,
         },
       }),
-      cimd({ metadataProfile: 'mcp-2026-07-28', fetchClientMetadataResource: cimdFetch }),
     ],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {

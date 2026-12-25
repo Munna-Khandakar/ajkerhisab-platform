@@ -1,8 +1,9 @@
 # AjkerHisab ChatGPT plugin submission
 
-Status: **preparation in progress, not ready to submit** (2026-12-24). The existing NestJS
-MCP server remains the backend. This increment does not deploy, change authentication,
-connect a local database to production, create a cloud plugin or submit a listing.
+Status: **portal OAuth retry pending** (2026-12-25). Domain verification completed.
+The owner reports that the portal returned `invalid_client` during token exchange.
+[ADR-0012](../adr/0012-chatgpt-cimd.md) describes the API compatibility change.
+Retry the existing draft after the API release. No ZIP change is required for this fix.
 
 Source: [`integrations/chatgpt/ajkerhisab`](../../integrations/chatgpt/ajkerhisab).
 Use the same identity if a private development connection already exists; do not create a
@@ -82,8 +83,7 @@ The owner approved a restricted password login and synthetic seed for the fixed
 **demo@ajkerhisab.com** identity on 2026-12-24, recorded in
 [ADR-0011](../adr/0011-reviewer-account.md). Normal users retain email-link/Google sign-in.
 The optional reviewer method uses Better Auth, a normal session, workspace checks and OAuth
-consent; it does not grant unrestricted access or depend on a mailbox. The implementation
-is local until an approved deployment and production provisioning have actually succeeded.
+consent; it does not grant unrestricted access or depend on a mailbox. The owner verified production sign-in.
 Use [REVIEWER-ACCOUNT.md](REVIEWER-ACCOUNT.md) for automatic API startup provisioning or manual rotation.
 
 Store credentials, the exact login URL, account email, workspace and sign-in instructions
@@ -93,8 +93,7 @@ public listing or recording. Keep the account usable for subsequent reviews.
 The automated seed creates the following fixture through the normal domain services. It
 uses the seed month, dates transactions on that month's first day, and dates opening balances
 on the last day of the previous month; the December 2026 examples below describe the initial
-submission expectations. No production seed has been run. Adjust month/date-specific cases
-if first provisioning happens in a different month, then validate against actual tool results.
+submission expectations. Production startup confirmed the December 2026 fixture. Check current balances before review.
 Set the workspace language to English for reproducible labels, keep the currency BDT, and
 enable Personal Finance and AI Connect. Ensure no other active financial accounts, posted
 transactions, budgets, goals or open bills affect the expectations.
@@ -164,7 +163,7 @@ annotations merely to clear a scan. The model-facing wording explicitly says tha
 is bookkeeping only and never executes transfers or card payments. That wording change
 requires a normal approved deployment before it will appear on the hosted server.
 
-## Record the real demo
+## Re-recording the demo if needed
 
 1. Finish the demo account and working ChatGPT development connection first. Use the existing
    connection if it is the intended one. If a new development connection is needed, use
@@ -190,20 +189,9 @@ requires a normal approved deployment before it will appear on the hosted server
 The existing application SVG is the branding source. `assets/icon.png` is a faithful PNG
 render, not a redesigned mark. Verify its contrast/legibility on light and dark surfaces.
 
-From the repository root, using the project's supported Node version:
-
-```sh
-node infrastructure/plugins/package-chatgpt.mjs --check --draft
-node infrastructure/plugins/package-chatgpt.mjs --draft
-```
-
-The second command writes `dist/plugins/ajkerhisab-0.1.0-draft.zip`. This is an **incomplete
-review copy**, not ready for submission. Its entire inventory is allowlisted: root
-`plugin.json`, root `mcp.json`, and `assets/icon.png`. The builder inspects that inventory
-and compares every archived file with the source. Notes, credentials, environment files,
-app bindings, dependencies and backend source are not included.
-
-After resolving missing fields:
+From the repository root, use the supported Node version to validate and rebuild
+`dist/plugins/ajkerhisab-0.1.0.zip`. The builder compares the archived files with
+the source and allows only `plugin.json`, `mcp.json` and `assets/icon.png`.
 
 ```sh
 node infrastructure/plugins/package-chatgpt.mjs --check
@@ -223,7 +211,7 @@ and the complete ZIP are ready. Uploads, submission and publication are distinct
    submitter must be an owner or have Apps Management Write permission.
 2. Open `https://platform.openai.com/plugins` and upload the ZIP as a draft to the intended
    existing plugin, or start the initial public submission when no such plugin exists.
-3. Complete the exact domain-verification challenge shown by the portal. It normally asks
+3. Domain verification is complete. If the portal requests a new challenge, follow its instructions. It normally asks
    for a plain-text token at `/.well-known/openai-apps-challenge` on an eligible HTTPS host.
    For the API hostname, use the [runtime challenge setting](DEPLOYMENT.md#openai-plugin-domain-verification).
    Obtain explicit approval before deploying or changing live hosting/DNS.

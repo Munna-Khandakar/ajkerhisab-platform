@@ -125,3 +125,8 @@ export interface AiConnectOverview {
 
 /** Most applications listed (ended grants are kept as history). */
 export const MAX_LISTED_AI_APPLICATIONS = 100;
+
+/** Additional CIMD field stripped by the current Better Auth metadata parser. */
+export const cimdMethodsSchema = z.object({
+  token_endpoint_auth_methods_supported: z.array(z.string().min(1)),
+});

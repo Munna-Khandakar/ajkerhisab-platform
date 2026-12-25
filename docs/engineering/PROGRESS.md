@@ -1,12 +1,17 @@
 # Progress
 
+## ChatGPT client authentication (2026-12-25)
+
+- Reproduced the portal authentication mismatch with a local test client. Added request-specific PKCE and signed exchange support under [ADR-0012](../adr/0012-chatgpt-cimd.md). Existing diagnostics stay enabled pending hosted validation. No migration or new environment variable.
+- Local verification passed lint, type checking, formatting, build, plugin packaging, 503 unit tests, 314 integration tests and 206 browser tests (four skipped). An unrelated tax isolation test timed out during the first run and passed on the full rerun.
+
 ## OAuth and MCP diagnostics (2026-12-25)
 
-- Added API response timing and sanitized outcomes for authorization, token exchange and MCP. See the [connection troubleshooting guide](CHATGPT-PLUGIN-SUBMISSION.md#diagnosing-a-portal-connection-failure). Production diagnosis is pending.
+- Added API response timing and sanitized outcomes for authorization, token exchange and MCP. See the [connection troubleshooting guide](CHATGPT-PLUGIN-SUBMISSION.md#diagnosing-a-portal-connection-failure). Production logs confirmed a missing client assertion during the token exchange.
 
 ## OpenAI domain verification (2026-12-25)
 
-- Added a public API route for the OpenAI challenge. It serves a configured plain-text proof without caching. Missing or empty configuration returns 404. Production verification is pending.
+- Added a public API route for the OpenAI challenge. It serves a configured plain-text proof without caching. Missing or empty configuration returns 404. The owner confirmed domain verification.
 
 ## Marketing policies (2026-12-24)
 

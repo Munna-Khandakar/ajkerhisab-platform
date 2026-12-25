@@ -126,5 +126,4 @@ Local results (2026-12-24, Node 26.13.0): repository lint, typecheck, 491 unit t
 passed. Full integration: 307 passed (API 281, database 26). Full browser suites: 99 web and
 107 marketing passed, with four existing skips in total. Reviewer login, empty-password
 validation and Bangla dark-mode/narrow layouts passed on desktop and mobile; the screenshot
-was visually inspected. Watch-path and diff whitespace checks passed. Production deployment,
-provisioning and a real hosted ChatGPT review/demo remain unverified.
+was visually inspected. Watch-path and diff whitespace checks passed. The owner subsequently confirmed production sign-in and provided a recorded demo. Portal review remains pending.
