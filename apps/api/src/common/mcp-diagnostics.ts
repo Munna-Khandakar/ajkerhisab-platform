@@ -42,18 +42,89 @@ const clientReasons = new Map([
   ['malformed client assertion: invalid JWT payload', 'malformed_assertion'],
   ['client registered for none cannot use client_secret_post', 'unexpected_secret'],
 ]);
+type Rejection =
+  | 'token_expired'
+  | 'invalid_audience'
+  | 'invalid_issuer'
+  | 'invalid_signature'
+  | 'unknown_signing_key'
+  | 'verification_failed'
+  | 'no_token_payload'
+  | 'invalid_claims'
+  | 'workspace_missing'
+  | 'no_active_grant'
+  | 'token_predates_grant'
+  | 'grant_expired'
+  | 'feature_disabled';
+
 interface Trace {
+  grantType?: 'authorization_code' | 'refresh_token' | 'other';
+  resourcePresent?: boolean;
+  refreshTokenIssued?: boolean;
+  accessReason?: Rejection;
   error?: string;
   clientReason?: string;
   assertionPresent?: boolean;
 }
 const context = new AsyncLocalStorage<Trace>();
 
+export function noteTokenRequest(grant: unknown, resource: unknown): void {
+  const trace = context.getStore();
+  if (!trace) return;
+  trace.grantType = grant === 'authorization_code' || grant === 'refresh_token' ? grant : 'other';
+  trace.resourcePresent = resource !== undefined;
+}
+
+export function rejectAccess(reason: Rejection): null {
+  const trace = context.getStore();
+  if (trace) trace.accessReason = reason;
+  return null;
+}
+
+function jwtFailure(error: unknown): Rejection {
+  if (!error || typeof error !== 'object' || !('code' in error)) return 'verification_failed';
+  switch (error.code) {
+    case 'ERR_JWT_EXPIRED':
+      return 'token_expired';
+    case 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED':
+      return 'invalid_signature';
+    case 'ERR_JWKS_NO_MATCHING_KEY':
+      return 'unknown_signing_key';
+    case 'ERR_JWT_CLAIM_VALIDATION_FAILED':
+      if ('claim' in error && error.claim === 'aud') return 'invalid_audience';
+      if ('claim' in error && error.claim === 'iss') return 'invalid_issuer';
+      return 'invalid_claims';
+    default:
+      return 'verification_failed';
+  }
+}
+
+// Better Auth masks several JOSE failures. Only inspect an ambiguous rejection
+// inside a traced request. Even a successful diagnostic check must return null.
+export async function rejectBearer(error: unknown, check: () => Promise<unknown>): Promise<null> {
+  if (!context.getStore()) return null;
+  if (error instanceof Error) {
+    if (error.message === 'token expired') return rejectAccess('token_expired');
+    if (error.message === 'no token payload') return rejectAccess('no_token_payload');
+    if (error.message === 'invalid access token') {
+      try {
+        await check();
+      } catch (detail) {
+        return rejectAccess(jwtFailure(detail));
+      }
+    }
+  }
+  return rejectAccess(jwtFailure(error));
+}
+
 // Better Auth may return an APIError or a plain OAuth error. Never retain raw fields.
 export function noteOAuthError(result: unknown, assertionPresent = false): void {
   const trace = context.getStore();
   if (!trace || !result || typeof result !== 'object') return;
   const body = 'body' in result ? result.body : result;
+  if (trace.grantType && body && typeof body === 'object' && 'access_token' in body) {
+    trace.refreshTokenIssued = 'refresh_token' in body && typeof body.refresh_token === 'string';
+  }
   if (
     body &&
     typeof body === 'object' &&
@@ -113,11 +184,24 @@ export function mcpDiagnostics(req: Request, res: Response, next: NextFunction):
           clientReason: trace.clientReason,
           assertionPresent: trace.assertionPresent,
         }),
-      ...(path === '/mcp' && { hasAuthorization }),
+      ...(path === '/api/auth/oauth2/token' &&
+        trace.grantType && {
+          grantType: trace.grantType,
+          resourcePresent: trace.resourcePresent,
+          ...(trace.refreshTokenIssued !== undefined && {
+            refreshTokenIssued: trace.refreshTokenIssued,
+          }),
+        }),
+      ...(path === '/mcp' && {
+        hasAuthorization,
+        ...(status === 401 && {
+          accessReason:
+            trace.accessReason ?? (hasAuthorization ? 'unclassified' : 'missing_authorization'),
+        }),
+      }),
     };
     if (status === null || status >= 400 || trace.error) logger.warn(event);
     else logger.log(event);
   });
-  if (path === '/mcp') return next();
   context.run(trace, next);
 }
