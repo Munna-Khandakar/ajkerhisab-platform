@@ -1,7 +1,13 @@
 import { EventEmitter } from 'node:events';
 import { Logger } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { mcpDiagnostics, noteOAuthError } from './mcp-diagnostics.js';
+import {
+  mcpDiagnostics,
+  noteOAuthError,
+  noteTokenRequest,
+  rejectBearer,
+  rejectAccess,
+} from './mcp-diagnostics.js';
 
 const secret = 'private-value-never-logged';
 function observe(
@@ -10,6 +16,7 @@ function observe(
   location?: string,
   finished = true,
   description = secret,
+  run?: () => void,
 ) {
   const req = {
     path,
@@ -23,8 +30,8 @@ function observe(
     writableFinished: finished,
     getHeader: () => location,
   });
-  const next = vi.fn(() =>
-    noteOAuthError({ body: { error: location, error_description: description } }),
+  const next = vi.fn(
+    run ?? (() => noteOAuthError({ body: { error: location, error_description: description } })),
   );
   mcpDiagnostics(req, res as unknown as Response, next);
   expect(next).toHaveBeenCalledOnce();
@@ -85,6 +92,56 @@ describe('MCP diagnostics', () => {
         outcome: 'unauthorized',
       },
       { status: null, outcome: 'disconnected' },
+    ]);
+  });
+  it('records grant type and issuance without request or response contents', () => {
+    const token = (grant: string) =>
+      observe('/api/auth/oauth2/token', 200, undefined, true, secret, () => {
+        noteTokenRequest(grant, secret);
+        noteOAuthError({ access_token: secret, refresh_token: secret });
+      });
+    const close = token('refresh_token');
+    token(secret)();
+    close();
+    expect(events).toMatchObject([
+      { grantType: 'other' },
+      { grantType: 'refresh_token', resourcePresent: true, refreshTokenIssued: true },
+    ]);
+  });
+
+  it.each([
+    ['ERR_JWT_CLAIM_VALIDATION_FAILED', 'aud', 'invalid_audience'],
+    ['ERR_JWT_CLAIM_VALIDATION_FAILED', 'iss', 'invalid_issuer'],
+    ['ERR_JWS_SIGNATURE_VERIFICATION_FAILED', secret, 'invalid_signature'],
+    [secret, secret, 'verification_failed'],
+  ])('classifies %s / %s without logging raw claims', async (code, claim, accessReason) => {
+    let result: Promise<null> | undefined;
+    const close = observe('/mcp', 401, undefined, true, secret, () => {
+      result = rejectBearer(new Error('invalid access token'), async () => {
+        await Promise.resolve();
+        throw { code, claim, payload: secret };
+      });
+    });
+    observe('/mcp', 401, undefined, true, secret, () => rejectAccess('no_active_grant'))();
+    await expect(result).resolves.toBeNull();
+    close();
+    expect(events).toMatchObject([{ accessReason: 'no_active_grant' }, { accessReason }]);
+  });
+
+  it('keeps rejections final and skips extra checks for known expiry', async () => {
+    const check = vi.fn(async () => secret);
+    for (const reason of ['token expired', 'invalid access token']) {
+      let result: Promise<null> | undefined;
+      const close = observe('/mcp', 401, undefined, true, secret, () => {
+        result = rejectBearer(new Error(reason), check);
+      });
+      await expect(result).resolves.toBeNull();
+      close();
+    }
+    expect(check).toHaveBeenCalledOnce();
+    expect(events).toMatchObject([
+      { accessReason: 'token_expired' },
+      { accessReason: 'verification_failed' },
     ]);
   });
   it('ignores unrelated routes', () => {

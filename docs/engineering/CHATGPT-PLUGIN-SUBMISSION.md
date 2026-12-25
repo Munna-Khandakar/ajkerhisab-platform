@@ -244,6 +244,15 @@ logs are filtered, or a proxy failed before the API received it.
   failures use HTTP categories. For `invalid_client`, check `assertionPresent` and
   `clientReason`. A missing signed assertion and a failed JWKS fetch require different
   investigations. Unknown descriptions map to `other` and are never printed. Avoid assuming a particular cause from a 400 alone.
+- For a scan retry, look for `grantType=refresh_token` on the token POST. `resourcePresent`
+  indicates an explicit resource parameter. When a token response is visible to the hook,
+  `refreshTokenIssued` indicates whether it includes a refresh token. A missing field is
+  inconclusive. A 200 cannot prove which access token the scanner used next.
+- On an MCP 401, check `accessReason`. A first `token_expired` can trigger normal renewal.
+  If the retry also fails, compare its reason. `no_token_payload` means the verifier obtained
+  no usable payload. `invalid_signature`, `invalid_issuer` and `invalid_audience` indicate
+  JWT checks. `no_active_grant`, `grant_expired` and `token_predates_grant` indicate grant
+  checks. `unclassified` means the request ended without a recorded verifier reason.
 - `/mcp` can return 401 with `hasAuthorization=false` during initial discovery. Check for a
   subsequent authorized request. HTTP success alone cannot establish JSON-RPC tool success.
 

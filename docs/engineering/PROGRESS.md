@@ -1,5 +1,9 @@
 # Progress
 
+## MCP scan diagnostics (2026-12-25)
+
+- Added sanitized token exchange and MCP rejection details to [McpDiagnostics](CHATGPT-PLUGIN-SUBMISSION.md#diagnosing-a-portal-connection-failure). Locally verified expiry and refresh for both ChatGPT authentication methods. The hosted scan failure still needs production logs.
+
 ## ChatGPT client authentication (2026-12-25)
 
 - Reproduced the portal authentication mismatch with a local test client. Added request-specific PKCE and signed exchange support under [ADR-0012](../adr/0012-chatgpt-cimd.md). Existing diagnostics stay enabled pending hosted validation. No migration or new environment variable.

@@ -9,7 +9,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { verifyBearerToken } from 'better-auth/oauth2';
+import { verifyBearerToken, verifyJwsAccessToken } from 'better-auth/oauth2';
 import {
   AI_GRANT_IDLE_DAYS,
   MAX_LISTED_AI_APPLICATIONS,
@@ -56,6 +56,7 @@ import { AUTH } from '../auth/auth.tokens.js';
 import { DATABASE } from '../database/database.module.js';
 import { FeaturesService } from '../features/features.service.js';
 import { endGrants, expireIdleGrants, personalWorkspaceId } from './grant-lifecycle.js';
+import { rejectAccess, rejectBearer } from '../../common/mcp-diagnostics.js';
 import { safeError } from '../../common/safe-error.js';
 
 export const AI_CONNECT_FEATURE = 'ai-connect';
@@ -416,17 +417,19 @@ export class AiConnectService {
    */
   async verifyAccessToken(token: string): Promise<AiAccess | null> {
     let claims: Awaited<ReturnType<typeof verifyBearerToken>>;
+    let source: ReturnType<typeof getLocalJwksSource>;
+    const verifyOptions = { issuer: oauthIssuer(this.env), audience: mcpResource(this.env) };
     try {
       // In-process signing keys: no HTTP request to our own JWKS endpoint.
       const context = (await this.auth.$context) as unknown as Parameters<
         typeof getLocalJwksSource
       >[0];
-      claims = await verifyBearerToken(token, {
-        verifyOptions: { issuer: oauthIssuer(this.env), audience: mcpResource(this.env) },
-        ...getLocalJwksSource(context),
-      });
-    } catch {
-      return null;
+      source = getLocalJwksSource(context);
+      claims = await verifyBearerToken(token, { verifyOptions, ...source });
+    } catch (error) {
+      const local = source;
+      if (!local) return rejectAccess('verification_failed');
+      return rejectBearer(error, () => verifyJwsAccessToken(token, { verifyOptions, ...local }));
     }
     const userId = typeof claims.sub === 'string' ? claims.sub : null;
     const clientId =
@@ -436,21 +439,23 @@ export class AiConnectService {
           ? claims.azp
           : null;
     if (!userId || !clientId || typeof claims.exp !== 'number' || typeof claims.iat !== 'number') {
-      return null;
+      return rejectAccess('invalid_claims');
     }
     const workspaceId = await personalWorkspaceId(this.db, userId);
-    if (!workspaceId) return null;
+    if (!workspaceId) return rejectAccess('workspace_missing');
     const grant = await this.activeGrant(workspaceId, userId, clientId);
-    if (!grant) return null;
+    if (!grant) return rejectAccess('no_active_grant');
     // A token issued before this grant belongs to an earlier, ended one (disconnected, expired
     // or AI Connect switched off) even when the same application reconnected since. `iat` has
     // one-second resolution, so compare whole seconds.
-    if (claims.iat < Math.floor(grant.createdAt.getTime() / 1000)) return null;
+    if (claims.iat < Math.floor(grant.createdAt.getTime() / 1000))
+      return rejectAccess('token_predates_grant');
     if (grant.expiresAt <= new Date()) {
       await this.endGrant(grant, 'expired', 'idle', null);
-      return null;
+      return rejectAccess('grant_expired');
     }
-    if ((await this.features.statusFor(workspaceId, AI_CONNECT_FEATURE)) !== 'enabled') return null;
+    if ((await this.features.statusFor(workspaceId, AI_CONNECT_FEATURE)) !== 'enabled')
+      return rejectAccess('feature_disabled');
     const allowed = new Set(grant.scopes);
     const tokenScopes = typeof claims.scope === 'string' ? claims.scope.split(' ') : [];
     return {
