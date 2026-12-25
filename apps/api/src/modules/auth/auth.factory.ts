@@ -196,7 +196,7 @@ export function createAuth({ env, db, mail, audit, cimdFetch }: AuthDeps) {
       jwt({ disableSettingJwtHeader: true }),
       mcp({
         resource: mcpResource(env),
-        extensions: [{ clientDiscovery: openAiDiscovery(cimdFetch) }],
+        extensions: [{ clientDiscovery: openAiDiscovery(cimdFetch, mcpResource(env)) }],
         generateRefreshToken,
         loginPage: `${webOrigin}/sign-in`,
         consentPage: `${webOrigin}/connect/consent`,
