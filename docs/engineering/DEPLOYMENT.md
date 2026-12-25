@@ -158,6 +158,21 @@ Fork pull request workflows** at "Require approval for first-time contributors" 
 
 ## Open items
 
+### OpenAI plugin domain verification
+
+For a challenge on the API host, set `OPENAI_APPS_CHALLENGE` in the Dokploy API runtime
+environment to the single public token issued by the Plugins dashboard. Keep it out of
+build arguments. Never use an API key, OAuth secret or password here. After an approved
+deployment, check the URL shown by the portal, normally:
+
+```sh
+curl -i https://api.ajkerhisab.com/.well-known/openai-apps-challenge
+```
+
+Expect HTTP 200, `text/plain`, and the token alone. Select Verify in the portal.
+If the portal specifies a different hostname, this API route alone will not serve that host.
+An unset or empty variable returns 404. Whitespace in a token fails startup validation.
+
 ### Optional reviewer account
 
 The owner approved password access for the fixed `demo@ajkerhisab.com` account only

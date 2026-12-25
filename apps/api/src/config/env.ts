@@ -27,6 +27,11 @@ export const envSchema = z
      * which is also the OAuth resource their access tokens are bound to (ADR-0010).
      */
     API_PUBLIC_URL: httpUrl.default('http://localhost:4000'),
+    /** Public domain proof. Reject whitespace instead of silently changing the token. */
+    OPENAI_APPS_CHALLENGE: z
+      .string()
+      .regex(/^[!-~]*$/, 'expected a single printable ASCII token')
+      .optional(),
     /** Additional browser origins allowed to call the API directly (comma-separated). */
     CORS_ORIGINS: z
       .string()

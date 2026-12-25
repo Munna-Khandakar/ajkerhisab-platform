@@ -17,6 +17,7 @@ import { TransactionsModule } from '../transactions/transactions.module.js';
 import { WorkspacesModule } from '../workspaces/workspaces.module.js';
 import { AI_TOOL_LIMITS, AiToolGate, DEFAULT_AI_TOOL_LIMITS } from './ai-tool-gate.js';
 import { AiReadTools } from './ai-read-tools.js';
+import { OpenAiChallengeController } from './openai-challenge.controller.js';
 import { AiToolExplorerController } from './ai-tool-explorer.controller.js';
 import { AiWriteTools } from './ai-write-tools.js';
 import { mcpOptions } from './mcp-options.js';
@@ -47,7 +48,7 @@ import { mcpOptions } from './mcp-options.js';
       useFactory: (env: AppEnv, aiConnect: AiConnectService) => mcpOptions(env, aiConnect),
     }),
   ],
-  controllers: [AiToolExplorerController],
+  controllers: [AiToolExplorerController, OpenAiChallengeController],
   providers: [
     AiToolGate,
     AiReadTools,

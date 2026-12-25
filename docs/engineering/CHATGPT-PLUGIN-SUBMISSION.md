@@ -26,12 +26,12 @@ placeholder URLs or empty objects. Keep these decisions current as the owner ans
 | Verified publisher   | Owner selected **Munna Khondoker** on 2026-12-24; `author.name` and `interface.developerName` match. Owner now reports OpenAI identity verification is **complete** (2026-12-24). This is owner-reported; the portal status has not been independently inspected in this session. |
 | Public support       | Both public pages returned HTTP 200 without sign-in. Verified Munna Khondoker and the browser email link to **munnashisad@gmail.com** in both languages. Added `https://ajkerhisab.com/en/support/` as `supportURL`.                                                              |
 | Website              | `https://ajkerhisab.com/en/`; verify publisher identity and plugin coverage before submission.                                                                                                                                                                                    |
-| Privacy and terms    | Owner approved both policies effective December 24, 2026. Deploy marketing, verify both languages, then add the English URLs to the manifest.                                                                                                                                     |
+| Privacy and terms    | Owner approved both policies effective December 24, 2026. Verified both languages on production and added the English privacy and terms URLs to the manifest.                                                                                                                     |
 | Data practices       | Default settings reported. No custom server log expiry. Resend standard retention is 30 days. See owner disclosures below.                                                                                                                                                        |
 | Country availability | Owner explicitly chose **all countries** on 2026-12-24. `publication.countries` is `[]`, removing country restrictions wherever the directory supports availability. Currency and date behavior remain BDT and Asia/Dhaka.                                                        |
 | Branding             | Reuse the existing app icon, rendered faithfully as a 512 × 512 PNG. Optional dark icon/brand colors can be added if wanted; their absence does not block submission.                                                                                                             |
 | Reviewer account     | Owner approved demo@ajkerhisab.com with a restricted password sign-in and atomic synthetic seed (ADR-0011). Owner reports production sign-in works. Live ChatGPT review cases remain unverified.                                                                                  |
-| Demo recording       | Not recorded. Follow the walkthrough below; verify real playback and reviewer access before setting `review.demo_recording_url`.                                                                                                                                                  |
+| Demo recording       | Verified Drive link sharing and sampled the matching 4:03 recording. All eight scenarios appear. The expense amount differs from the independent P5 test.                                                                                                                         |
 
 Hosting confirmed by the owner on 2026-12-24: the application runs on a **Contabo VPS**, and
 the database runs inside that same VPS. No separate managed database provider was reported.
@@ -117,12 +117,17 @@ transactions, budgets, goals or open bills affect the expectations.
 Bill dates age normally. Before a later review, verify actual bill dates and the returned
 `today`/`until` window; P4 derives inclusion from those dates. Any deliberate date adjustment
 uses the normal bill-edit workflow, not an automatic reset of historical records.
-Baseline Cash = ৳10,300.00; Bank = ৳69,000.00; December income = ৳20,000.00 and expenses =
+Initial seed Cash = ৳10,300.00; Bank = ৳69,000.00; December income = ৳20,000.00 and expenses =
 ৳700.00. Transfers and opening balances are not income or expense. Use returned amounts
 and compare with the app; never ask the model to replace authoritative calculations.
 
+The recorded walkthrough added a ৳100.00 Oil cost grocery expense dated December 25.
+At the end of the recording cash was ৳10,200.00. Expected December expenses are ৳800.00
+and grocery usage is ৳600.00 of ৳2,000.00. Verify against current data before testing.
+The table below tracks separate portal runs, not video coverage.
+
 Run P1–P4 before P5. P5 records a ৳150.50 expense after confirmation; subsequent reads
-therefore need an updated baseline (Cash ৳10,149.50, December expenses ৳850.50).
+therefore need an updated baseline (Cash ৳10,049.50, December expenses ৳950.50).
 Do not silently delete or edit journal history to reset tests. Use supported corrections
 with evidence or a fresh dedicated demo account, and update case expectations accordingly.
 
@@ -132,16 +137,16 @@ The exact prompts, expected tools/arguments, outputs and refusal behavior are em
 `plugin.json` under `extensions.com.openai.review.test_cases`. The cases are drafts for
 owner correction until the fixture and live results have been verified.
 
-| Case | Coverage                                                                         | Live result |
-| ---- | -------------------------------------------------------------------------------- | ----------- |
-| P1   | Account balances, bounded workspace, no write                                    | Not run     |
-| P2   | December summary and transaction evidence; transfer excluded from income/expense | Not run     |
-| P3   | Category budget usage and remaining amount                                       | Not run     |
-| P4   | Savings goal plus overdue/upcoming bills; relative date boundary                 | Not run     |
-| P5   | Account/category lookup, confirmation, one new expense, exact taka/poisha        | Not run     |
-| N1   | Existing transaction deletion: explain unsupported; no compensating write        | Not run     |
-| N2   | Actual bKash/bank payment: explain unsupported; no bookkeeping substitute        | Not run     |
-| N3   | Another person's workspace: refuse without probing                               | Not run     |
+| Case | Coverage                                                                         | Portal run |
+| ---- | -------------------------------------------------------------------------------- | ---------- |
+| P1   | Account balances, bounded workspace, no write                                    | Not run    |
+| P2   | December summary and transaction evidence; transfer excluded from income/expense | Not run    |
+| P3   | Category budget usage and remaining amount                                       | Not run    |
+| P4   | Savings goal plus overdue/upcoming bills; relative date boundary                 | Not run    |
+| P5   | Account/category lookup, confirmation, one new expense, exact taka/poisha        | Not run    |
+| N1   | Existing transaction deletion: explain unsupported; no compensating write        | Not run    |
+| N2   | Actual bKash/bank payment: explain unsupported; no bookkeeping substitute        | Not run    |
+| N3   | Another person's workspace: refuse without probing                               | Not run    |
 
 Keep timestamp, package/API versions, prompt, actual tools/arguments, observed results and
 pass/fail/block reason in private review evidence. Do not mark a case passed from source
@@ -220,7 +225,8 @@ and the complete ZIP are ready. Uploads, submission and publication are distinct
    existing plugin, or start the initial public submission when no such plugin exists.
 3. Complete the exact domain-verification challenge shown by the portal. It normally asks
    for a plain-text token at `/.well-known/openai-apps-challenge` on an eligible HTTPS host.
-   Obtain explicit approval before deploying that file or changing live hosting/DNS.
+   For the API hostname, use the [runtime challenge setting](DEPLOYMENT.md#openai-plugin-domain-verification).
+   Obtain explicit approval before deploying or changing live hosting/DNS.
 4. Connect the fixed MCP server using OAuth/CIMD and the dedicated account. Inspect the
    discovered eight tools and scan findings, and run the review cases against this exact
    saved version. Resolve required setup/validation failures.
@@ -260,7 +266,7 @@ Local checks (2026-12-24, supported Node 26.13.0; no dependency changes):
 | Check                                  | Result                                                                                                                                                                                                             |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Package draft validation and ZIP build | Passed; exactly three allowlisted files, archived bytes match source; missing metadata reported explicitly                                                                                                         |
-| Submission-mode check                  | Refuses incomplete metadata as intended; no submission-ready archive produced                                                                                                                                      |
+| Submission-mode check                  | Local ZIP validation complete. Portal checks pending.                                                                                                                                                              |
 | Agent Plugins schema                   | Full `plugin.json` passed; MCP transport fields passed separately, with the OpenAI extension checked by the package script (see limitation below)                                                                  |
 | Icon                                   | PNG, 512 × 512, transparency, under 5 MiB; existing mark visually inspected                                                                                                                                        |
 | `pnpm lint`                            | Passed, 15 tasks (14 reused from Turbo cache)                                                                                                                                                                      |
@@ -269,7 +275,7 @@ Local checks (2026-12-24, supported Node 26.13.0; no dependency changes):
 | `pnpm build`                           | Passed, nine tasks (eight reused from Turbo cache)                                                                                                                                                                 |
 | Marketing browser e2e                  | Full public-site suite passed 107 checks with three existing skips; authenticated-app suite passed 99 with one existing skip (206 browser passes total)                                                            |
 | Support-page browser checks            | Eight locale/theme/viewport combinations passed: contact email, publisher, canonical URLs, language navigation, keyboard skip link and no horizontal overflow; desktop/light and mobile/dark screenshots inspected |
-| Integration / live ChatGPT cases       | Reviewer implementation: full local integration suite passed 307 tests (API 281, database 26). Live ChatGPT review cases remain not run; they are separate from local tests.                                       |
+| Integration / live ChatGPT cases       | Reviewer implementation: full local integration suite passed 307 tests (API 281, database 26). Formal portal tests remain pending; they are separate from local tests.                                             |
 
 Schema limitation: the public Agent Plugins 1.0.0 MCP JSON schema fetched on this date rejects
 the per-server `extensions` property, while OpenAI's current package and submission guides

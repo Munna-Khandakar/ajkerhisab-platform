@@ -1,5 +1,9 @@
 # Progress
 
+## OpenAI domain verification (2026-12-25)
+
+- Added a public API route for the OpenAI challenge. It serves a configured plain-text proof without caching. Missing or empty configuration returns 404. Production verification is pending.
+
 ## Marketing policies (2026-12-24)
 
 - Finalized owner-approved English and Bangla privacy and terms pages with the December 24, 2026 effective date. Production builds allow indexing. Live publication and plugin URL verification remain pending.
